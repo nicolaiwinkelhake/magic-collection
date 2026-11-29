@@ -149,8 +149,9 @@ und eigene Gruppen-Statistiken. Auf EDHREC wird nur verlinkt (`lib/edhrecLinks.t
   Ranglisten (inkl. Gruppe), Typal, neue Sets.
 - **Phase 5**: Anteil (Inclusion) und Synergie je Karte, Salt (EDHREC-Salt-Liste,
   Tabelle `card_salt`, wöchentlicher Cron `/api/cron/salt`) an Karten und als
-  Deck-Summe; Erklär-Abschnitt „Was bedeuten die Zahlen?“. Durchschnitts-Deck
-  weiterhin nur als Link.
+  Deck-Summe; Erklär-Abschnitt „Was bedeuten die Zahlen?“; Durchschnitts-Deck als
+  eigene Seite `/commanders/[name]/average` (`lib/edhrecAverage.ts`,
+  `/api/commanders/average`).
 
 ## Import in Paketen (idempotent)
 
@@ -235,7 +236,6 @@ pro Deck (nach Farbidentität und schwächsten Kategorien). Dazu Unit-Tests
 ## Backlog / offen
 
 - **Katalog: fehlende Versionen** (z. B. Tormods Krypta „The Dark Italian“) – prüfen.
-- **Durchschnitts-Deck von EDHREC** in der App (bisher nur Link) – möglich, noch nicht gebaut.
 
 ### Bewusst nicht geplant
 - Native iOS-/Android-App (Apple-Entwicklerkonto 99 €/Jahr) – PWA mit Web-Push reicht.
@@ -245,6 +245,11 @@ pro Deck (nach Farbidentität und schwächsten Kategorien). Dazu Unit-Tests
 
 ## Änderungsprotokoll (neueste zuerst)
 
+- **2026-11-29** Durchschnitts-Deck in der App (`/commanders/[name]/average`,
+  `components/AverageDeckClient.tsx`): EDHREC-Liste nach Kartentyp, abgeglichen mit der
+  Sammlung (hast du / fehlt / Teilmenge, Freunde), Kosten der fehlenden Karten, Auswahl
+  Alle/Budget/Teuer (Thema wird von der Commander-Seite übernommen). Aktionen: als neues
+  Deck anlegen (nur Deck, Sammlung unverändert), Fehlende auf die Wunschliste, Liste kopieren.
 - **2026-11-29** EDHREC-Salt (Migration 045, `lib/edhrecSalt.ts`, `/api/salt`,
   `/api/cron/salt` montags 02:23 UTC): 🧂 an Karten ab 1,5 auf Commander-Seiten, Salt
   des Commanders im Kopf, Salt-Summe je Deck ohne Standardländer (`components/SaltPanel.tsx`;

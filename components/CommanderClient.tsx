@@ -351,9 +351,15 @@ export function CommanderClient({
             <a href={data.links.commander} target="_blank" rel="noreferrer" className="text-indigo-400 hover:underline">
               Auf EDHREC öffnen ↗
             </a>
-            <a href={data.links.averageDeck} target="_blank" rel="noreferrer" className="text-indigo-400 hover:underline">
-              Durchschnitts-Deck ↗
-            </a>
+            <Link
+              href={`/commanders/${encodeURIComponent(c.name)}/average${(() => {
+                const q = new URLSearchParams({ ...(c.partner ? { partner: c.partner.name } : {}), ...(sub ? { sub } : {}) }).toString();
+                return q ? `?${q}` : "";
+              })()}`}
+              className="text-indigo-400 hover:underline"
+            >
+              Durchschnitts-Deck →
+            </Link>
             <a href={data.links.combos} target="_blank" rel="noreferrer" className="text-indigo-400 hover:underline">
               Combos ↗
             </a>
