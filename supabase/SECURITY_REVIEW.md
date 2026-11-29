@@ -36,8 +36,11 @@ Daten lesen oder verändern kann. Stand: nach Migration 003.
 - **friends_owning_card / friends_wanting_card**: geben nur `friend_id`,
   E-Mail und Menge zurück, **nur** für Personen mit `status = 'accepted'`.
   Keine vollständige Fremdsammlung. ✅
-- **find_user_by_email**: gibt nur die `id` zurück. Ermöglicht E-Mail-
-  Enumeration (bekannte Einschränkung, für Invite-App vertretbar). ⚠️ dokumentiert
+- **find_user_by_email**: gibt nur die `id` zurück – seit Migration 044 nur
+  noch für bestehende Freunde (accepted). Keine E-Mail-Enumeration mehr. ✅
+- **create_friend_invite / redeem_friend_invite** (Migration 044): Einmal-Codes
+  (8 Zeichen aus 32, ~10¹² Möglichkeiten), 14 Tage gültig, max. 10 offene je
+  Nutzer; Einlösen sperrt die Zeile (`for update`), eigener Code abgelehnt. ✅
 - **my_friendships / my_trades / my_loans**: filtern strikt auf `auth.uid()`. ✅
 - **collections_shared_with_me / shared_collection**: `shared_collection`
   gibt Karten nur zurück, wenn eine Freigabe an den Aufrufer existiert
@@ -55,9 +58,8 @@ Daten lesen oder verändern kann. Stand: nach Migration 003.
 
 ## Gefundene Punkte / Empfehlungen
 
-1. **E-Mail-Enumeration** über `find_user_by_email` (⚠️): akzeptiert für einen
-   geschlossenen Freundeskreis. Falls die App öffentlicher wird, auf
-   Einladungscodes umstellen.
+1. **E-Mail-Enumeration** über `find_user_by_email`: behoben (Migration 044,
+   Freunde nur noch per Einladungscode; Suche nur unter bestehenden Freunden).
 2. **`search_path` gesetzt**: Alle Funktionen nutzen `set search_path = public`
    – gut gegen Search-Path-Hijacking. Beibehalten bei neuen Funktionen.
 3. **Service-Role-Key**: wird nirgends im Client verwendet (nur der `anon`-Key
