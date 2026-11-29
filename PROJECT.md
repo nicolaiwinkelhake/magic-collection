@@ -228,7 +228,6 @@ pro Deck (nach Farbidentität und schwächsten Kategorien). Dazu Unit-Tests
 ## Backlog / offen
 
 - **Katalog: fehlende Versionen** (z. B. Tormods Krypta „The Dark Italian“) – prüfen.
-- **Commander-Legalität je Deck** (100 Karten, Singleton, Farbidentität, Bannliste).
 - **Einladungscodes für Freunde** (einmalig) statt E-Mail-Suche (behebt E-Mail-Enumeration).
 - **EDHREC-Kennzahlen** (Inclusion %, Synergie, Salt) mit Erklärung anzeigen.
 
@@ -240,6 +239,12 @@ pro Deck (nach Farbidentität und schwächsten Kategorien). Dazu Unit-Tests
 
 ## Änderungsprotokoll (neueste zuerst)
 
+- **2026-11-29** Commander-Legalität je Deck (`lib/commanderLegality.ts`,
+  `components/LegalityPanel.tsx`, `/api/legality/banned` = Scryfall `banned:commander`,
+  3 Tage gecacht): 100 Karten, Commander inkl. Partner/Partner with/Friends forever/
+  Background/Doctor's companion, Singleton (Ausnahmen Standardländer, „any number“,
+  „up to seven“), Farbidentität, Bannliste. Abzeichen im Deck-Kopf, Details im Reiter
+  Analyse. Stand beim Bau: 13 von 15 Decks legal, 2 mit doppelter Karte.
 - **2026-11-29** Preise: Ohne Cardmarket-Trendpreis gilt Durchschnitt (30/7 Tage,
   gesamt), zuletzt „ab“-Preis (`lib/cardmarket.ts`) – 6 Karten (neue plst/FDN-
   Jumpstart) haben dadurch einen Preis. Kacheln ohne jeden Marktpreis zeigen „–“
