@@ -245,6 +245,10 @@ pro Deck (nach Farbidentität und schwächsten Kategorien). Dazu Unit-Tests
 
 ## Änderungsprotokoll (neueste zuerst)
 
+- **2026-11-29** Migration 046: `my_price_baselines` nimmt bei fehlendem Preis am Stichtag
+  den ältesten Preis danach (bis gestern). Vorher hatten bei „30 Tage“ nur 614 von 1 642
+  eigenen Drucken einen Vergleich (Preisverlauf vieler Karten erst seit Mitte November),
+  jetzt alle. Abfrage ~0,7 s.
 - **2026-11-29** Commander Spellbook robuster: `find-my-combos` antwortet bei 600 Karten mit
   bis zu 4 MB → Zeitlimit 22 s statt 12 s, zweiter Versuch bei Zeitüberschreitung/5xx/429,
   Fehlergrund im Log. Entdecken merkt sich das letzte Ergebnis (`scryfall_cache`,

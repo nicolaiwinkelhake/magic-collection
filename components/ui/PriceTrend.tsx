@@ -67,7 +67,7 @@ export function PriceTrend({
   const tone = up ? "text-emerald-300 bg-emerald-500/15" : down ? "text-rose-300 bg-rose-500/15" : "text-zinc-300 bg-white/10";
   const arrow = up ? "▲" : down ? "▼" : "•";
   const hint = change
-    ? `Preisentwicklung derselben Karten (${period.label}): ${change.delta >= 0 ? "+" : "−"}${formatEur(Math.abs(change.delta))}. Verglichen: ${change.matched} von ${change.total} Einträgen – neue Drucke kommen nach und nach dazu. Antippen wechselt den Zeitraum.`
+    ? `Preisentwicklung derselben Karten (${period.label}): ${change.delta >= 0 ? "+" : "−"}${formatEur(Math.abs(change.delta))}. Verglichen: ${change.matched} von ${change.total} Einträgen – Drucke, die erst später in den Preisverlauf kamen, ab ihrem ersten bekannten Preis. Antippen wechselt den Zeitraum.`
     : `Für diesen Zeitraum gibt es noch keine Preise. Antippen wechselt den Zeitraum.`;
 
   return (
