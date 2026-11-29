@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 import { AuthShell } from "@/components/ui/AuthShell";
+import { safeNextPath } from "@/lib/safeNextPath";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -31,7 +32,8 @@ export default function LoginPage() {
       return;
     }
 
-    router.push("/collection");
+    // z. B. Einladungslink: /login?next=/friends?code=… → danach dorthin
+    router.push(safeNextPath(new URLSearchParams(window.location.search).get("next")));
     router.refresh();
   }
 

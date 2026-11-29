@@ -22,6 +22,19 @@ export type Release = {
 
 export const RELEASES: Release[] = [
   {
+    id: "2026-11-29b",
+    date: "2026-11-29",
+    title: "Freunde per Einladungscode",
+    items: [
+      {
+        icon: "🎟️",
+        title: "Einladen statt E-Mail suchen",
+        text: "Unter Freunde erzeugst du einen Einladungscode und teilst ihn als Link, z. B. per WhatsApp. Wer ihn einlöst, ist sofort mit dir befreundet. Jeder Code gilt für eine Person und 14 Tage. Die Suche per E-Mail ist weg – so verrät die App nicht mehr, wer registriert ist.",
+        href: "/friends",
+      },
+    ],
+  },
+  {
     id: "2026-11-29",
     date: "2026-11-29",
     title: "Ist mein Deck Commander-legal?",

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { FriendInvites } from "@/components/FriendInvites";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { PageHeader } from "@/components/ui/PageHeader";
@@ -19,14 +19,14 @@ type FriendshipRow = {
 export function FriendsClient({
   friendships,
   sharedWith = [],
+  initialCode = "",
 }: {
   friendships: FriendshipRow[];
   sharedWith?: string[];
+  /** aus einem Einladungslink (/friends?code=…) */
+  initialCode?: string;
 }) {
   const router = useRouter();
-  const [email, setEmail] = useState("");
-  const [loading, setLoading] = useState(false);
-  const [message, setMessage] = useState<string | null>(null);
 
   async function toggleShare(friend: FriendshipRow, on: boolean) {
     if (on) {
@@ -50,36 +50,6 @@ export function FriendsClient({
   const incoming = openRequests(friendships, "incoming");
   const outgoing = openRequests(friendships, "outgoing");
 
-  async function sendRequest(e: React.FormEvent) {
-    e.preventDefault();
-    setLoading(true);
-    setMessage(null);
-
-    const res = await fetch("/api/friends", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ email }),
-    });
-
-    const data = await res.json();
-    setLoading(false);
-
-    if (!res.ok) {
-      haptic("error");
-      setMessage(`Fehler: ${data.error}`);
-      return;
-    }
-
-    haptic("success");
-    setMessage(
-      data.status === "accepted"
-        ? "Ihr seid jetzt Freunde!"
-        : "Anfrage gesendet."
-    );
-    setEmail("");
-    router.refresh();
-  }
-
   async function respond(id: string, action: "accept" | "decline") {
     await fetch(`/api/friends/${id}`, {
       method: "POST",
@@ -94,27 +64,8 @@ export function FriendsClient({
     <main className="page max-w-2xl">
       <PageHeader title="Freunde" subtitle="Freundschaften, Freigaben und Anfragen" />
 
-      <form
-        onSubmit={sendRequest}
-        className="surface p-4 flex gap-3"
-      >
-        <input
-          type="email"
-          required
-          placeholder="E-Mail des Freundes"
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
-          className="input w-auto flex-1 min-w-0"
-        />
-        <button
-          type="submit"
-          disabled={loading}
-          className="btn-primary"
-        >
-          Anfrage senden
-        </button>
-      </form>
-      {message && <p className="text-sm text-zinc-300">{message}</p>}
+      <FriendInvites initialCode={initialCode} />
+
 
       {incoming.length > 0 && (
         <section className="space-y-2">
@@ -163,7 +114,7 @@ export function FriendsClient({
         <h2 className="font-medium text-zinc-300">Deine Freunde</h2>
         {accepted.length === 0 ? (
           <p className="text-zinc-500 text-sm">
-            Noch keine Freunde verbunden. Lade jemanden über seine E-Mail ein.
+            Noch keine Freunde verbunden. Erzeuge oben einen Einladungscode und schick ihn deinem Freund.
           </p>
         ) : (
           accepted.map((f) => {

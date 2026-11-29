@@ -72,6 +72,9 @@ supabase/
 - **wishlist**: Wunschliste (eigene, RLS), Ordner wie Sammlung.
 - **push_subscriptions**, **notification_prefs**, **wishlist_alerts**: Mitteilungen.
 - **catalog_cards** / **catalog_oracle**: Katalog (nächtlich, `catalog_browse()`).
+- **friend_invites**: Einmal-Einladungscodes (14 Tage); `create_friend_invite()`,
+  `redeem_friend_invite()` → Freundschaft beidseitig bestätigt. `find_user_by_email`
+  findet nur noch bestehende Freunde (keine E-Mail-Enumeration mehr).
 - **decks** / **deck_cards**: Commander-Decks und ihre Karten.
 - **friendships**: gegenseitige Bestätigung (`pending`/`accepted`).
 - **trades** / **trade_items**: Handelsvorschläge + Positionen. `from_user_id`
@@ -228,7 +231,6 @@ pro Deck (nach Farbidentität und schwächsten Kategorien). Dazu Unit-Tests
 ## Backlog / offen
 
 - **Katalog: fehlende Versionen** (z. B. Tormods Krypta „The Dark Italian“) – prüfen.
-- **Einladungscodes für Freunde** (einmalig) statt E-Mail-Suche (behebt E-Mail-Enumeration).
 - **EDHREC-Kennzahlen** (Inclusion %, Synergie, Salt) mit Erklärung anzeigen.
 
 ### Bewusst nicht geplant
@@ -239,6 +241,11 @@ pro Deck (nach Farbidentität und schwächsten Kategorien). Dazu Unit-Tests
 
 ## Änderungsprotokoll (neueste zuerst)
 
+- **2026-11-29** Freunde per Einladungscode (Migration 044, `components/FriendInvites.tsx`,
+  `/api/friends/invites`, `/api/friends` = Code einlösen): einmalig, 14 Tage, max. 10
+  offene je Nutzer; Link `/friends?code=…` (ohne Login: Middleware/Login leiten per
+  `next` zurück). E-Mail-Suche für Freunde entfernt; `find_user_by_email` nur noch für
+  bestehende Freunde (Trades, Leihen, Freigaben).
 - **2026-11-29** Commander-Legalität je Deck (`lib/commanderLegality.ts`,
   `components/LegalityPanel.tsx`, `/api/legality/banned` = Scryfall `banned:commander`,
   3 Tage gecacht): 100 Karten, Commander inkl. Partner/Partner with/Friends forever/
@@ -280,8 +287,5 @@ pro Deck (nach Farbidentität und schwächsten Kategorien). Dazu Unit-Tests
 
 - **Snapshot beider Trade-Parteien**: nach `accept_trade` wird nur der eigene
   Wert-Snapshot aktualisiert; der des Partners erst bei dessen nächstem Update.
-- **E-Mail-Enumeration**: `find_user_by_email` verrät, ob eine E-Mail existiert.
-  Für eine Invite-only-App im Freundeskreis vertretbar; bei Bedarf durch
-  Einladungscodes ersetzen.
 - **Tests**: Vitest, > 400 Tests in `tests/`; CI führt Typecheck, Tests und Build aus.
 ```

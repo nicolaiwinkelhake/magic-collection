@@ -43,6 +43,9 @@ export async function middleware(request: NextRequest) {
   // Nicht eingeloggt und versucht geschützte Seite aufzurufen -> Redirect zu Login
   if (!user && !isPublic && !isApi) {
     const redirectUrl = new URL("/login", request.url);
+    // Ziel merken (z. B. Einladungslink /friends?code=…), Login leitet danach dorthin
+    const target = request.nextUrl.pathname + request.nextUrl.search;
+    if (target !== "/" && target !== "/collection") redirectUrl.searchParams.set("next", target);
     return NextResponse.redirect(redirectUrl);
   }
 

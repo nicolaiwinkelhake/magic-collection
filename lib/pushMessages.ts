@@ -79,6 +79,12 @@ export const messages = {
     body: `${by} hat deine Anfrage angenommen.`,
     url: "/friends",
   }),
+  inviteAccepted: (by: string): PushMessage => ({
+    kind: "friends",
+    title: "Einladung angenommen",
+    body: `${by} hat deine Einladung angenommen – ihr seid jetzt Freunde.`,
+    url: "/friends",
+  }),
   shared: (owner: string): PushMessage => ({
     kind: "shares",
     title: "Sammlung geteilt",

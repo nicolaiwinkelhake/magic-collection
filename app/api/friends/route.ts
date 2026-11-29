@@ -3,77 +3,22 @@ import { createClient } from "@/lib/supabase/server";
 import { notify } from "@/lib/push";
 import { messages, nameOf } from "@/lib/pushMessages";
 
+// Freund per Einladungscode hinzufügen (Migration 044). Die frühere Suche per
+// E-Mail ist entfallen – sie verriet, ob eine Adresse registriert ist.
 export async function POST(request: Request) {
   const supabase = createClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
+  if (!user) return NextResponse.json({ error: "Nicht angemeldet" }, { status: 401 });
 
-  if (!user) {
-    return NextResponse.json({ error: "Nicht angemeldet" }, { status: 401 });
+  const { code } = await request.json().catch(() => ({}));
+  if (typeof code !== "string" || !code.trim()) {
+    return NextResponse.json({ error: "Bitte den Einladungscode eingeben" }, { status: 400 });
   }
+  const { data: inviterId, error } = await supabase.rpc("redeem_friend_invite", { p_code: code });
+  if (error) return NextResponse.json({ error: error.message }, { status: 400 });
 
-  const { email } = await request.json();
-
-  if (!email?.trim()) {
-    return NextResponse.json({ error: "E-Mail erforderlich" }, { status: 400 });
-  }
-
-  if (email.trim().toLowerCase() === user.email?.toLowerCase()) {
-    return NextResponse.json(
-      { error: "Du kannst dich nicht selbst hinzufügen" },
-      { status: 400 }
-    );
-  }
-
-  const { data: found, error: lookupError } = await supabase.rpc(
-    "find_user_by_email",
-    { search_email: email.trim() }
-  );
-
-  if (lookupError || !found?.length) {
-    return NextResponse.json(
-      { error: "Kein Nutzer mit dieser E-Mail gefunden" },
-      { status: 404 }
-    );
-  }
-
-  const friendId = found[0].id;
-
-  // Falls die Gegenseite bereits eine Anfrage geschickt hat -> direkt annehmen
-  const { data: existingReverse } = await supabase
-    .from("friendships")
-    .select("id, status")
-    .eq("user_id", friendId)
-    .eq("friend_id", user.id)
-    .maybeSingle();
-
-  if (existingReverse) {
-    await supabase
-      .from("friendships")
-      .update({ status: "accepted" })
-      .eq("id", existingReverse.id);
-
-    await supabase.from("friendships").insert({
-      user_id: user.id,
-      friend_id: friendId,
-      status: "accepted",
-    });
-
-    await notify([friendId], messages.friendAccepted(nameOf(user.email)));
-    return NextResponse.json({ status: "accepted" });
-  }
-
-  const { error } = await supabase.from("friendships").insert({
-    user_id: user.id,
-    friend_id: friendId,
-    status: "pending",
-  });
-
-  if (error) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
-  }
-
-  await notify([friendId], messages.friendRequest(nameOf(user.email)));
-  return NextResponse.json({ status: "pending" });
+  await notify([inviterId as string], messages.inviteAccepted(nameOf(user.email)));
+  return NextResponse.json({ status: "accepted" });
 }
