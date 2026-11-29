@@ -72,6 +72,8 @@ supabase/
 - **wishlist**: Wunschliste (eigene, RLS), Ordner wie Sammlung.
 - **push_subscriptions**, **notification_prefs**, **wishlist_alerts**: Mitteilungen.
 - **catalog_cards** / **catalog_oracle**: Katalog (nächtlich, `catalog_browse()`).
+- **card_salt**: Salt je Kartenname (EDHREC, 0–4), wöchentlich; beim ersten Bedarf
+  automatisch gefüllt (`lib/edhrecSaltServer.ts`).
 - **friend_invites**: Einmal-Einladungscodes (14 Tage); `create_friend_invite()`,
   `redeem_friend_invite()` → Freundschaft beidseitig bestätigt. `find_user_by_email`
   findet nur noch bestehende Freunde (keine E-Mail-Enumeration mehr).
@@ -145,8 +147,10 @@ und eigene Gruppen-Statistiken. Auf EDHREC wird nur verlinkt (`lib/edhrecLinks.t
   Import per Link, Export.
 - **Phase 4 – Entdecken** (`/discover`, Migration 012): baubare Commander,
   Ranglisten (inkl. Gruppe), Typal, neue Sets.
-- **Phase 5 – offen**: Inclusion %/Lift, Durchschnitts-Deck und Salt nur mit
-  ausdrücklicher Erlaubnis von EDHREC.
+- **Phase 5**: Anteil (Inclusion) und Synergie je Karte, Salt (EDHREC-Salt-Liste,
+  Tabelle `card_salt`, wöchentlicher Cron `/api/cron/salt`) an Karten und als
+  Deck-Summe; Erklär-Abschnitt „Was bedeuten die Zahlen?“. Durchschnitts-Deck
+  weiterhin nur als Link.
 
 ## Import in Paketen (idempotent)
 
@@ -231,7 +235,7 @@ pro Deck (nach Farbidentität und schwächsten Kategorien). Dazu Unit-Tests
 ## Backlog / offen
 
 - **Katalog: fehlende Versionen** (z. B. Tormods Krypta „The Dark Italian“) – prüfen.
-- **EDHREC-Kennzahlen** (Inclusion %, Synergie, Salt) mit Erklärung anzeigen.
+- **Durchschnitts-Deck von EDHREC** in der App (bisher nur Link) – möglich, noch nicht gebaut.
 
 ### Bewusst nicht geplant
 - Native iOS-/Android-App (Apple-Entwicklerkonto 99 €/Jahr) – PWA mit Web-Push reicht.
@@ -241,6 +245,11 @@ pro Deck (nach Farbidentität und schwächsten Kategorien). Dazu Unit-Tests
 
 ## Änderungsprotokoll (neueste zuerst)
 
+- **2026-11-29** EDHREC-Salt (Migration 045, `lib/edhrecSalt.ts`, `/api/salt`,
+  `/api/cron/salt` montags 02:23 UTC): 🧂 an Karten ab 1,5 auf Commander-Seiten, Salt
+  des Commanders im Kopf, Salt-Summe je Deck ohne Standardländer (`components/SaltPanel.tsx`;
+  Stufen: < 25 entspannt, ab 25 etwas, ab 40 sehr salzig – eure Decks 18–34). Neuer
+  Abschnitt „Was bedeuten die Zahlen?“ (Anteil, Synergie, Salt, Platz).
 - **2026-11-29** Freunde per Einladungscode (Migration 044, `components/FriendInvites.tsx`,
   `/api/friends/invites`, `/api/friends` = Code einlösen): einmalig, 14 Tage, max. 10
   offene je Nutzer; Link `/friends?code=…` (ohne Login: Middleware/Login leiten per

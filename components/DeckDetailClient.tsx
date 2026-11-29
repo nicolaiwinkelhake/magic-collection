@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { SaltPanel } from "@/components/SaltPanel";
 import { LegalityBadge, LegalityPanel, useCommanderLegality } from "@/components/LegalityPanel";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
@@ -736,6 +737,7 @@ export function DeckDetailClient({
         <div className="surface p-4">
           <ManaBasePanel cards={initialCards} />
         </div>
+        <SaltPanel cards={initialCards} />
         {/* Commander-Bracket / Power-Level */}
         <div className="surface p-4">
           <div className="flex items-center justify-between">

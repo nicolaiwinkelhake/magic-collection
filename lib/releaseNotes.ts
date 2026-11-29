@@ -22,6 +22,25 @@ export type Release = {
 
 export const RELEASES: Release[] = [
   {
+    id: "2026-11-29c",
+    date: "2026-11-29",
+    title: "Salt & Kennzahlen erklärt",
+    items: [
+      {
+        icon: "🧂",
+        title: "Salt – wie sehr nervt eine Karte?",
+        text: "Auf den Commander-Seiten steht an besonders nervigen Karten ein 🧂 mit dem Salt-Wert (EDHREC-Umfrage, 0–4), im Deck unter Analyse die Salt-Summe deines Decks mit den salzigsten Karten.",
+        href: "/decks",
+      },
+      {
+        icon: "📊",
+        title: "Was bedeuten die Zahlen?",
+        text: "Ein neuer Abschnitt auf jeder Commander-Seite erklärt Anteil („in 62 % der Decks“), Synergie, Salt und Platz – mit Beispielen.",
+        href: "/commanders",
+      },
+    ],
+  },
+  {
     id: "2026-11-29b",
     date: "2026-11-29",
     title: "Freunde per Einladungscode",
