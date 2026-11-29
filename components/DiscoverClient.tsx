@@ -245,6 +245,7 @@ function Friends({ onTrade }: { onTrade: (c: FriendCopy) => void }) {
 type SynergyData = {
   poolSize: number;
   combosAvailable: boolean;
+  combosFrom?: string | null;
   complete: Array<{ cards: string[]; produces: string[]; inDeck: string | null }>;
   almost: Array<{ cards: string[]; produces: string[]; missing: string; missingEur: number | null; missingImage: string | null; friends: FriendCopy[] }>;
   unused: Array<{ name: string; deck: string; deckId: string; inclusion: number; synergy: number; image: string | null; eur: number | null }>;
@@ -290,6 +291,11 @@ function Synergies({ onTrade }: { onTrade: (c: FriendCopy) => void }) {
 
       <div className="space-y-2">
         <h3 className="text-sm font-semibold">Combos, die du komplett besitzt</h3>
+        {data.combosFrom && (
+          <p className="text-xs text-zinc-500">
+            Commander Spellbook antwortet gerade nicht – Stand vom {new Date(data.combosFrom).toLocaleDateString("de-DE")}.
+          </p>
+        )}
         {!data.combosAvailable ? (
           <Hint>Commander Spellbook ist gerade nicht erreichbar – bitte später erneut versuchen.</Hint>
         ) : data.complete.length === 0 ? (

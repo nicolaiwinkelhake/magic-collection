@@ -5,6 +5,9 @@
 const API_URL = "https://backend.commanderspellbook.com/find-my-combos";
 const MAX_MAIN_CARDS = 600;
 const FETCH_TIMEOUT_MS = 12000;
+// find-my-combos mit vielen Karten antwortet mit bis zu ~4 MB – mehr Zeit und ein zweiter Versuch
+const FIND_TIMEOUT_MS = 22000;
+const FIND_ATTEMPTS = 2;
 
 export type Combo = {
   cards: string[];
@@ -45,22 +48,33 @@ export async function findCombos(
   const main = Array.from(new Set(mainCardNames)).slice(0, MAX_MAIN_CARDS);
   if (main.length === 0) return null;
 
+  const body = JSON.stringify({
+    main: main.map((card) => ({ card, quantity: 1 })),
+    commanders: commanderNames.map((card) => ({ card, quantity: 1 })),
+  });
+  let results: { included?: SpellbookVariant[]; almostIncluded?: SpellbookVariant[] } | null = null;
+  for (let attempt = 1; attempt <= FIND_ATTEMPTS && !results; attempt++) {
+    try {
+      const res = await fetch(API_URL, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "User-Agent": "MagicCollectionApp/1.0" },
+        body,
+        // Externe API kann langsam/nicht erreichbar sein - darf die ganze Route nicht blockieren.
+        signal: AbortSignal.timeout(FIND_TIMEOUT_MS),
+      });
+      if (!res.ok) {
+        console.warn("Commander Spellbook: HTTP", res.status, `(Versuch ${attempt}, ${main.length} Karten)`);
+        if (res.status < 500 && res.status !== 429) break; // Anfrage selbst fehlerhaft
+      } else {
+        results = (await res.json())?.results ?? null;
+      }
+    } catch (e) {
+      console.warn("Commander Spellbook:", e instanceof Error ? e.name + " " + e.message : e, `(Versuch ${attempt}, ${main.length} Karten)`);
+    }
+    if (!results && attempt < FIND_ATTEMPTS) await new Promise((r) => setTimeout(r, 1500));
+  }
+  if (!results) return null;
   try {
-    const res = await fetch(API_URL, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        main: main.map((card) => ({ card, quantity: 1 })),
-        commanders: commanderNames.map((card) => ({ card, quantity: 1 })),
-      }),
-      // Externe API kann langsam/nicht erreichbar sein - darf die ganze Route nicht blockieren.
-      signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
-    });
-    if (!res.ok) return null;
-    const data = await res.json();
-    const results = data?.results;
-    if (!results) return null;
-
     const owned = new Set([...main, ...commanderNames].map((n) => n.toLowerCase()));
 
     const included: Combo[] = (results.included ?? [])

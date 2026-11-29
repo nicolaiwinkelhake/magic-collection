@@ -245,6 +245,10 @@ pro Deck (nach Farbidentität und schwächsten Kategorien). Dazu Unit-Tests
 
 ## Änderungsprotokoll (neueste zuerst)
 
+- **2026-11-29** Commander Spellbook robuster: `find-my-combos` antwortet bei 600 Karten mit
+  bis zu 4 MB → Zeitlimit 22 s statt 12 s, zweiter Versuch bei Zeitüberschreitung/5xx/429,
+  Fehlergrund im Log. Entdecken merkt sich das letzte Ergebnis (`scryfall_cache`,
+  `spellbook:discover:v1:<user>`) und zeigt es mit Datum, wenn Spellbook nicht antwortet.
 - **2026-11-29** Durchschnitts-Deck in der App (`/commanders/[name]/average`,
   `components/AverageDeckClient.tsx`): EDHREC-Liste nach Kartentyp, abgeglichen mit der
   Sammlung (hast du / fehlt / Teilmenge, Freunde), Kosten der fehlenden Karten, Auswahl

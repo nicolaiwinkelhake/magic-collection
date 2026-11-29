@@ -1,5 +1,5 @@
 import { requireUser, unauthorized } from "@/lib/apiAuth";
-import { findCombos } from "@/lib/commanderSpellbook";
+import { findCombos, type ComboSearchResult } from "@/lib/commanderSpellbook";
 import { getCommander } from "@/lib/edhrec";
 import { isLand } from "@/lib/cardRoles";
 import { commandersOf, loadCardInfo, loadFriendCards, loadMyCards, loadMyDecks, ownership } from "@/lib/discoverData";
@@ -29,7 +29,24 @@ export async function GET() {
     ).values(),
   );
   const pool = [...deckNames, ...rest].slice(0, 600);
-  const combos = pool.length ? await findCombos(pool, []) : null;
+  // Letztes erfolgreiches Ergebnis merken (nur das Nötige): ist Commander Spellbook
+  // langsam oder weg, zeigen wir dieses statt einer Fehlermeldung.
+  const cacheKey = `spellbook:discover:v1:${user.id}`;
+  let combos: ComboSearchResult | null = pool.length ? await findCombos(pool, []) : null;
+  let combosFrom: string | null = null;
+  if (combos) {
+    const slim: ComboSearchResult = {
+      included: combos.included.slice(0, 15),
+      almostIncluded: combos.almostIncluded.filter((c) => c.missing.length === 1).slice(0, 15),
+    };
+    await supabase.rpc("save_scryfall_cache", { p_key: cacheKey, p_data: slim });
+  } else if (pool.length) {
+    const { data: row } = await supabase.from("scryfall_cache").select("data, fetched_at").eq("key", cacheKey).maybeSingle();
+    if (row?.data) {
+      combos = row.data as ComboSearchResult;
+      combosFrom = row.fetched_at as string;
+    }
+  }
 
   const deckWith = (cards: string[]) => decks.find((d) => cards.every((n) => d.cards.some((c) => c.name === n)))?.name ?? null;
   const complete = (combos?.included ?? []).slice(0, 15).map((c) => ({
@@ -79,6 +96,8 @@ export async function GET() {
   return Response.json({
     poolSize: pool.length,
     combosAvailable: combos != null,
+    /** gesetzt, wenn Spellbook nicht antwortete und ein gespeicherter Stand gezeigt wird */
+    combosFrom,
     complete,
     almost,
     unused,
