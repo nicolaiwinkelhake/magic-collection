@@ -22,6 +22,19 @@ export type Release = {
 
 export const RELEASES: Release[] = [
   {
+    id: "2026-11-29e",
+    date: "2026-11-29",
+    title: "Wertentwicklung „gesamt“",
+    items: [
+      {
+        icon: "📈",
+        title: "Neuer Zeitraum: gesamt",
+        text: "Unter dem Sammlungswert wechselst du per Antippen jetzt zwischen gestern, 7 Tagen, 30 Tagen und gesamt. „Gesamt“ vergleicht jede Karte mit ihrem ersten bekannten Preis – auch die Prozente auf den Kacheln.",
+        href: "/collection",
+      },
+    ],
+  },
+  {
     id: "2026-11-29d",
     date: "2026-11-29",
     title: "Durchschnitts-Deck in der App",

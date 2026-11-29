@@ -12,6 +12,8 @@ export const PERIODS = [
   { days: 1, label: "seit gestern" },
   { days: 7, label: "7 Tage" },
   { days: 30, label: "30 Tage" },
+  // „gesamt“: Stichtag weit zurück → erster bekannter Preis jeder Karte (Migration 046/047)
+  { days: 3650, label: "gesamt" },
 ] as const;
 export type PeriodDays = (typeof PERIODS)[number]["days"];
 

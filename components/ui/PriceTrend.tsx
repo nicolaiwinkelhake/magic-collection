@@ -22,7 +22,7 @@ export function usePriceBaselines(): Record<number, Baseline> | null {
 }
 
 // Gewinn/Verlust in Prozent unter dem Gesamtwert. Antippen wechselt den
-// Zeitraum (seit gestern → 7 Tage → 30 Tage); die Wahl merkt sich der Browser.
+// Zeitraum (seit gestern → 7 Tage → 30 Tage → gesamt); die Wahl merkt sich der Browser.
 /** Gewählter Zeitraum (merkt sich der Browser) – geteilt von Gesamtwert und Kacheln. */
 export function usePriceTrendPeriod(): [PeriodDays, (d: PeriodDays) => void] {
   const [days, setDaysState] = useState<PeriodDays>(7);
