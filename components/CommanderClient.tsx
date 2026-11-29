@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { saltLevel } from "@/lib/edhrecSalt";
 import Link from "next/link";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
@@ -58,6 +59,60 @@ const LIST_HELP: Record<string, string> = {
 };
 
 const HELP_KEY = "commander-help-closed";
+const NUMBERS_KEY = "commander-numbers-open";
+const saltText = (v: number) => v.toLocaleString("de-DE", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+/** Salt erst ab hier an der Karte zeigen – sonst stünde an fast jeder Karte etwas */
+const SALT_SHOW = 1.5;
+
+/** Was die Zahlen von EDHREC bedeuten */
+function NumbersHelp({ salt }: { salt: number | null }) {
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    try {
+      if (localStorage.getItem(NUMBERS_KEY) === "1") setOpen(true);
+    } catch {}
+  }, []);
+  function toggle() {
+    const next = !open;
+    setOpen(next);
+    try {
+      localStorage.setItem(NUMBERS_KEY, next ? "1" : "0");
+    } catch {}
+  }
+  return (
+    <section className="rounded-2xl border border-white/10 bg-white/[0.03] p-4">
+      <button type="button" onClick={toggle} aria-expanded={open} className="w-full flex items-center justify-between gap-3 text-left">
+        <span className="font-medium">📊 Was bedeuten die Zahlen?</span>
+        <span className="text-xs text-zinc-400 shrink-0">{open ? "ausblenden" : "anzeigen"}</span>
+      </button>
+      {open && (
+        <dl className="mt-3 space-y-3 text-sm">
+          <div>
+            <dt className="font-medium">„in 62 % der Decks“ – Anteil (Inclusion)</dt>
+            <dd className="text-zinc-400">So viele der bei EDHREC gesammelten Decks mit diesem Commander spielen die Karte. Hoch = Standard, fast jeder nimmt sie. Niedrig = Geschmackssache oder Nische.</dd>
+          </div>
+          <div>
+            <dt className="font-medium">„+27 % Synergie“</dt>
+            <dd className="text-zinc-400">
+              Wie viel häufiger die Karte mit <i>diesem</i> Commander gespielt wird als in allen anderen Decks mit denselben Farben. Beispiel: in 40 % dieser Decks, aber nur in 13 % aller Decks der Farben → +27 %. Positiv = passt gezielt zur Strategie des Commanders. Nahe 0 oder negativ = allgemein gute Karte, die überall läuft (z. B. Sol Ring).
+            </dd>
+          </div>
+          <div>
+            <dt className="font-medium">🧂 Salt (0–4)</dt>
+            <dd className="text-zinc-400">
+              Wie sehr eine Karte Mitspieler nervt – aus einer Umfrage von EDHREC, 0 = gar nicht, 4 = extrem. Typisch salzig sind Karten, die anderen das Spielen verbieten oder lange Züge erzeugen (z. B. Stasis 3,1, Rhystic Study 2,7, Cyclonic Rift 2,4). An Karten steht der Wert ab {saltText(SALT_SHOW)}.
+              {salt != null && <> Dieser Commander selbst hat {saltText(salt)}.</>} Für entspannte Runden lieber wenig Salz; im Deck unter Analyse siehst du die Salt-Summe deines Decks.
+            </dd>
+          </div>
+          <div>
+            <dt className="font-medium">Platz #…</dt>
+            <dd className="text-zinc-400">Beliebtheit des Commanders bei EDHREC – Platz 1 hat die meisten Decks.</dd>
+          </div>
+        </dl>
+      )}
+    </section>
+  );
+}
 
 function HowTo({ name, decks }: { name: string; decks: number | null }) {
   const [open, setOpen] = useState(true);
@@ -289,6 +344,7 @@ export function CommanderClient({
             {c.identity.length ? c.identity.map((x) => COLOR_NAME[x] ?? x).join(" · ") : "Farblos"}
             {c.rank && <> · Platz #{c.rank.toLocaleString("de-DE")} {data.edhrec ? "bei EDHREC" : "(Scryfall-Beliebtheit)"}</>}
             {data.edhrec && data.edhrec.numDecks > 0 && <> · {data.edhrec.numDecks.toLocaleString("de-DE")} Decks{data.edhrec.sub ? " mit dieser Auswahl" : ""}</>}
+            {data.edhrec?.salt != null && <span title="Salt: wie sehr der Commander Mitspieler nervt (EDHREC-Umfrage, 0–4)"> · 🧂 Salt {saltText(data.edhrec.salt)}</span>}
           </p>
           <p className="text-sm text-zinc-300 whitespace-pre-line">{c.oracleText}</p>
           <div className="flex flex-wrap gap-3 text-sm">
@@ -309,6 +365,7 @@ export function CommanderClient({
       </header>
 
       <HowTo name={c.name} decks={data.edhrec?.numDecks ?? null} />
+      {data.edhrec && <NumbersHelp salt={data.edhrec.salt} />}
 
       {data.edhrec && <CommanderStats stats={data.edhrec} />}
 
@@ -628,6 +685,11 @@ export function CommanderClient({
                       {card.synergy !== undefined && Math.abs(card.synergy) >= 0.005 && <> · Synergie {card.synergy > 0 ? "+" : "−"}{Math.abs(Math.round(card.synergy * 100))} %</>}
                     </p>
                   )}
+                  {card.salt !== undefined && (
+                    <p className={card.salt >= 2 ? "text-orange-300" : card.salt >= 1.2 ? "text-amber-200" : "text-zinc-400"}>
+                      🧂 Salt {saltText(card.salt)} von 4 – {saltLevel(card.salt).label}
+                    </p>
+                  )}
                   {card.gameChanger && <p className="text-amber-400">Game Changer</p>}
                   {card.owned > 0 ? (
                     <p className="text-emerald-400">✔ {card.owned}× in deiner Sammlung</p>
@@ -708,6 +770,7 @@ function CardLine({
           <span className="flex items-center gap-1.5 min-w-0">
             <span className="truncate text-sm font-medium">{card.name}</span>
             {card.gameChanger && <span className="shrink-0 text-[10px] text-amber-400" title="Game Changer">GC</span>}
+            {card.salt !== undefined && card.salt >= SALT_SHOW && <span className="shrink-0 text-[10px] text-orange-300 tabular-nums" title="Salt: nervt Mitspieler (0–4)">🧂{saltText(card.salt)}</span>}
           </span>
           <span className="block truncate text-xs text-zinc-400 tabular-nums">
             {pct !== null && <>in {pct} % der Decks</>}
@@ -783,6 +846,7 @@ function CardTile({
         <div className="flex justify-between gap-1">
           <span className="text-zinc-300">{card.eur !== null ? formatEur(card.eur) : "–"}</span>
           {card.gameChanger && <span className="text-amber-400" title="Game Changer">GC</span>}
+          {card.salt !== undefined && card.salt >= SALT_SHOW && <span className="text-orange-300 tabular-nums" title="Salt: nervt Mitspieler (0–4)">🧂{saltText(card.salt)}</span>}
         </div>
         {card.inclusion !== undefined && (
           <p className="text-zinc-300 tabular-nums">

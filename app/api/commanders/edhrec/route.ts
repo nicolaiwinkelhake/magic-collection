@@ -7,6 +7,8 @@ import { getCommanderPage, normalizeSub } from "@/lib/edhrecPage";
 import { resolveCards } from "@/lib/resolveCards";
 import { findCombosWithCard } from "@/lib/commanderSpellbook";
 import { unionIdentity } from "@/lib/colorIdentity";
+import { loadSalt } from "@/lib/edhrecSalt";
+import { ensureSalt } from "@/lib/edhrecSaltServer";
 
 export const maxDuration = 60;
 
@@ -60,7 +62,8 @@ export async function GET(request: Request) {
   const markNames = Array.from(
     new Set([...edhrecNames.map((n) => byEdhrecName.get(n)?.name ?? n), ...combos.flatMap((c) => c.cards)]),
   );
-  const marks = await loadCardMarks(supabase, user.id, markNames);
+  await ensureSalt(supabase);
+  const [marks, salt] = await Promise.all([loadCardMarks(supabase, user.id, markNames), loadSalt(supabase, markNames)]);
 
   const identity = unionIdentity(commanders.map((c) => c.color_identity ?? c.colors ?? []));
   const raw = main.card as unknown as { edhrec_rank?: number };
@@ -94,7 +97,7 @@ export async function GET(request: Request) {
           gameChanger: false,
           releasedAt: null,
         };
-        return { ...base, ...marks.get(base.name)!, inclusion: c.inclusion, synergy: c.synergy };
+        return { ...base, ...marks.get(base.name)!, inclusion: c.inclusion, synergy: c.synergy, salt: salt.get(base.name) };
       }),
     })),
     combos: combos.map((c) => ({
