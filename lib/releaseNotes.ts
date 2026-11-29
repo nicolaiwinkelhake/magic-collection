@@ -22,6 +22,19 @@ export type Release = {
 
 export const RELEASES: Release[] = [
   {
+    id: "2026-11-29d",
+    date: "2026-11-29",
+    title: "Durchschnitts-Deck in der App",
+    items: [
+      {
+        icon: "🃏",
+        title: "Typische Liste je Commander",
+        text: "Auf jeder Commander-Seite führt „Durchschnitts-Deck →“ jetzt zu einer eigenen Seite: die typische 100-Karten-Liste von EDHREC, abgeglichen mit deiner Sammlung – mit Kosten der fehlenden Karten, als neues Deck übernehmen, Fehlende auf die Wunschliste oder als Liste kopieren. Auch für Budget- und teure Decks.",
+        href: "/commanders",
+      },
+    ],
+  },
+  {
     id: "2026-11-29c",
     date: "2026-11-29",
     title: "Salt & Kennzahlen erklärt",
