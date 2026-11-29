@@ -5,7 +5,8 @@ export const dynamic = "force-dynamic";
 
 // Frühere Preise der eigenen Karten für die Prozent-Anzeige in der Sammlung:
 // je Zeitraum (gestern, vor 7, vor 30 Tagen) der Preis jeder Karte an diesem
-// Tag aus dem gemeinsamen Preisverlauf. Eine Datenbankabfrage nur für die
+// Tag aus dem gemeinsamen Preisverlauf – fehlt er, der älteste Preis danach
+// (Migration 046). Eine Datenbankabfrage nur für die
 // eigenen Drucke (Migration 043) – früher seitenweise über den ganzen
 // Preisverlauf, das lief in den Zeitabbruch.
 export async function GET() {
