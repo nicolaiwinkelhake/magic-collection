@@ -19,6 +19,22 @@ describe("Cardmarket-Preisliste", () => {
     expect(prices.size).toBe(2);
   });
 
+  it("ohne jeden Trendpreis: Durchschnitt, zuletzt günstigstes Angebot", () => {
+    const { prices } = parsePriceGuide({
+      priceGuides: [
+        { idProduct: 1, trend: null, "trend-foil": null, avg: null, low: 0.04 },
+        { idProduct: 2, trend: null, avg30: 0.5, avg: 0.7, low: 0.1, "low-foil": 2 },
+        { idProduct: 3, trend: null, "trend-foil": 3, low: 0.1 },
+        { idProduct: 4, trend: null, low: null },
+      ],
+    });
+    expect(prices.get(1)).toEqual({ eur: 0.04, eurFoil: null });
+    expect(prices.get(2)).toEqual({ eur: 0.5, eurFoil: 2 });
+    // Foil-Trend vorhanden → kein erfundener Normalpreis
+    expect(prices.get(3)).toEqual({ eur: null, eurFoil: 3 });
+    expect(prices.has(4)).toBe(false);
+  });
+
   it("Trendpreise ersetzen den Scryfall-Stand, fehlende Seite bleibt", () => {
     const prices = new Map<string, TrendPrice>([
       ["a", { eur: 24.16, eurFoil: 21 }],

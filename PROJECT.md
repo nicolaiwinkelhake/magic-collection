@@ -228,7 +228,6 @@ pro Deck (nach Farbidentität und schwächsten Kategorien). Dazu Unit-Tests
 ## Backlog / offen
 
 - **Katalog: fehlende Versionen** (z. B. Tormods Krypta „The Dark Italian“) – prüfen.
-- **Karten ohne Preis** (Tokens/Embleme, plst, MDD-Basics, MTGO-only-Drucke) – aufräumen.
 - **Commander-Legalität je Deck** (100 Karten, Singleton, Farbidentität, Bannliste).
 - **Einladungscodes für Freunde** (einmalig) statt E-Mail-Suche (behebt E-Mail-Enumeration).
 - **EDHREC-Kennzahlen** (Inclusion %, Synergie, Salt) mit Erklärung anzeigen.
@@ -241,6 +240,13 @@ pro Deck (nach Farbidentität und schwächsten Kategorien). Dazu Unit-Tests
 
 ## Änderungsprotokoll (neueste zuerst)
 
+- **2026-11-29** Preise: Ohne Cardmarket-Trendpreis gilt Durchschnitt (30/7 Tage,
+  gesamt), zuletzt „ab“-Preis (`lib/cardmarket.ts`) – 6 Karten (neue plst/FDN-
+  Jumpstart) haben dadurch einen Preis. Kacheln ohne jeden Marktpreis zeigen „–“
+  (37 Spielsteine/Embleme, 15 MDD-Grundländer). Zwei MTGO-Drucke (me1/vma) bei
+  einem Freund sind vermutlich falsch erfasst. Katalog: italienische Cardmarket-
+  Editionen (The Dark Italian 1837, Legends Italian 1838) wären per `idMetacard`
+  zuordenbar – nicht gebaut, da niemand solche Karten hat.
 - **2026-11-29** Sicherungstabelle `undo_backup_cards_20261110` gelöscht; PROJECT.md
   auf aktuellen Stand gebracht, Pflege-Regel in `CLAUDE.md`.
 - **2026-11-28** Nach dem Hinzufügen zur Sammlung (Katalog, Scanner, Import) Frage

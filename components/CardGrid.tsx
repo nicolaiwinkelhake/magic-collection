@@ -344,7 +344,9 @@ export function CardGrid({
               {view === "details" && (
                 <span className="flex items-center justify-between gap-1 px-0.5 pt-1.5 text-[11px]">
                   {(() => {
-                    const price = formatEur(cardValue({ ...card, quantity: 1 }));
+                    // Ganz ohne Marktpreis (z. B. Spielsteine, Embleme) "–" statt "0,00 €"
+                    const noPrice = card.price_eur == null && card.price_eur_foil == null;
+                    const price = noPrice ? "–" : formatEur(cardValue({ ...card, quantity: 1 }));
                     const pct = percentOf?.(card);
                     const pctText = pct == null ? null : formatPercentShort(pct);
                     // Wenig Platz (3 Kacheln nebeneinander): bei langem Preis + Prozent "Foil" als ✦
@@ -352,7 +354,7 @@ export function CardGrid({
                     return (
                       <>
                         <span className="flex items-baseline gap-1 shrink-0">
-                          <span className="tabular-nums font-medium text-emerald-400">{price}</span>
+                          <span className={`tabular-nums font-medium ${noPrice ? "text-zinc-500" : "text-emerald-400"}`} title={noPrice ? "Kein Marktpreis bei Cardmarket" : undefined}>{price}</span>
                           {pctText && (
                             <span className={`tabular-nums text-[10px] font-semibold ${pctText === "~0 %" ? "text-zinc-500" : pct! > 0 ? "text-emerald-300" : "text-rose-400"}`} title="Preisänderung je Exemplar">
                               {pctText.replace(" %", "%")}
