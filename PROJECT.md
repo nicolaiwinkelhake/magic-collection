@@ -245,6 +245,9 @@ pro Deck (nach Farbidentität und schwächsten Kategorien). Dazu Unit-Tests
 
 ## Änderungsprotokoll (neueste zuerst)
 
+- **2026-11-29** Zeitraum „gesamt“ für Gesamtwert-Anzeige und Kachel-Prozente (`PERIODS`
+  in `lib/priceChange.ts`, Stichtag 3650 Tage = erster bekannter Preis). Migration 047:
+  `my_price_baselines` per Index-Suche je Druck (66 ms statt 1,7 s).
 - **2026-11-29** Migration 046: `my_price_baselines` nimmt bei fehlendem Preis am Stichtag
   den ältesten Preis danach (bis gestern). Vorher hatten bei „30 Tage“ nur 614 von 1 642
   eigenen Drucken einen Vergleich (Preisverlauf vieler Karten erst seit Mitte November),
