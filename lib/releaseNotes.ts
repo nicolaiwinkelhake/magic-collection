@@ -22,6 +22,19 @@ export type Release = {
 
 export const RELEASES: Release[] = [
   {
+    id: "2026-11-29",
+    date: "2026-11-29",
+    title: "Ist mein Deck Commander-legal?",
+    items: [
+      {
+        icon: "⚖️",
+        title: "Legalitäts-Check je Deck",
+        text: "Oben im Deck steht jetzt „✓ Commander-legal“ oder „✗ Nicht legal“. Im Reiter Analyse siehst du, was geprüft wird: 100 Karten, gültiger Commander (auch Partner und Background), jede Karte nur einmal, Farbidentität und die offizielle Bannliste – mit den betroffenen Karten.",
+        href: "/decks",
+      },
+    ],
+  },
+  {
     id: "2026-11-28",
     date: "2026-11-28",
     title: "Wunschliste räumt mit auf",

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { LegalityBadge, LegalityPanel, useCommanderLegality } from "@/components/LegalityPanel";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { fileToEntries, textToEntries, type ParsedSource } from "@/lib/importSource";
@@ -326,6 +327,7 @@ export function DeckDetailClient({
       .catch(() => {});
   }, [initialCards, deck.id]);
 
+  const legality = useCommanderLegality(initialCards);
   const { stats, suggestions } = useMemo(
     () => analyzeDeck(initialCards, deck.color_identity ?? [], roles),
     [initialCards, deck.color_identity, roles]
@@ -577,8 +579,15 @@ export function DeckDetailClient({
             />
           )}
           <div className="min-w-0 flex-1">
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <ColorIdentity colors={deck.color_identity} />
+              <LegalityBadge
+                result={legality.result}
+                onClick={() => {
+                  setTab("analysis");
+                  setTimeout(() => document.getElementById("legalitaet")?.scrollIntoView({ behavior: "smooth" }), 50);
+                }}
+              />
             </div>
             <h1 className="mt-1 text-2xl sm:text-3xl font-semibold leading-tight drop-shadow">{deck.name}</h1>
             <p className="text-sm text-zinc-300 truncate">
@@ -689,6 +698,7 @@ export function DeckDetailClient({
 
       {tab === "analysis" && (
         <>
+        <LegalityPanel result={legality.result} bannedLoaded={legality.bannedLoaded} />
         {/* Analyse */}
         <div className="surface p-4 space-y-4">
           <h2 className="font-medium text-lg">📊 Deck-Analyse</h2>
