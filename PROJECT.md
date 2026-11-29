@@ -7,23 +7,38 @@ damit man jederzeit (auch in einer neuen Session) sauber weiterarbeiten kann.
 
 Private Plattform für einen Freundeskreis: Magic-Sammlungen verwalten,
 Commander-Decks pflegen und analysieren, Karten untereinander handeln und den
-Wertverlauf der Sammlung verfolgen. Kartendaten, Bilder und Cardmarket-Preise
-(EUR) kommen von der kostenlosen Scryfall-API.
+Wertverlauf der Sammlung verfolgen. Kartendaten und Bilder kommen von Scryfall,
+Preise sind Cardmarket-Trendpreise (EUR) aus Cardmarkets öffentlicher Preisliste.
+
+> **Pflege-Regel:** Dieses Dokument wird nach jedem Push/Merge aktualisiert
+> (Abschnitt „Änderungsprotokoll“ + betroffene Abschnitte). Siehe `CLAUDE.md`.
 
 ## Tech-Stack
 
 - **Next.js 14** (App Router), TypeScript
 - **Supabase**: Auth (E-Mail/Passwort) + Postgres mit Row Level Security
-- **Scryfall API**: Karten, Bilder, EUR-Preise (kein eigener Cardmarket-Zugang)
-- **Tailwind CSS**, **recharts** (Charts)
-- Hosting-Empfehlung: Vercel (Frontend/API) + Supabase (DB)
+- **Scryfall**: Karten, Bilder; nächtlicher Katalog aus der Scryfall-Gesamtdatei
+  (`catalog_cards`, ~111 000 Drucke)
+- **Cardmarket Price Guide** (`price_guide_1.json`, öffentlich): Trendpreise
+  je Produkt (alle Sprachen gleich); Fallback Katalog/Scryfall
+- **Tailwind CSS**, **recharts** (Charts), **Tesseract.js** (Scanner-OCR)
+- **Web Push** (VAPID, `web-push`) + Service Worker (`public/sw.js`), PWA
+- Hosting: Vercel (Hobby, Region dub1) + Supabase (Free-Tier, Grenze 500 MB –
+  aktuell ~250 MB, davon ~180 MB Katalog)
 
 ## Verzeichnisstruktur (Kurzüberblick)
 
 ```
 app/
-  collection/        Sammlung (Hub mit Navigation)
-  scan/              Foto-Import (OCR im Browser)
+  collection/        Sammlung (Kacheln mit Preis + % je Karte, Ordner)
+  catalog/           Katalog aller Karten (Filter, Versionen, + Sammlung/Wunschliste)
+  scan/              Scanner (Kamera-OCR, deutsch/englisch, Set/Nummer/Druck)
+  commanders/        Commander-Seiten im EDHREC-Stil (Themen, Listen, Filter)
+  discover/          Entdecken (baubare Commander, Ranglisten, Typal, Sets)
+  sets/              Set-Fortschritt + Wertbewegung 7 Tage
+  sell/              Extern verkaufen (Cardmarket/Kleinanzeigen)
+  news/              „Neu in der App“ (lib/releaseNotes.ts)
+  account/           Konto + Mitteilungs-Einstellungen
   decks/             Deckliste + /decks/[id] Detail mit Analyse & Vorschlägen
   wishlist/          Wunschliste
   loans/             Leih-Tracking
@@ -50,8 +65,13 @@ supabase/
 
 ## Datenmodell
 
-- **cards**: Sammlung pro Nutzer. Eindeutig je `(user_id, scryfall_id, foil)`,
-  Mengen über `quantity`. Preisfelder + `price_updated_at`.
+- **cards**: Sammlung pro Nutzer. Eindeutig je `(user_id, scryfall_id, foil, language)`
+  (Migration 041), Mengen über `quantity`. Preisfelder + `price_updated_at`.
+  Preis-Fallback überall: Normal → Foil (Foil-only-Drucke) bzw. Foil → Normal.
+- **folders** / **folder_entries**: Ordner als Tags (eine Karte in mehreren Ordnern).
+- **wishlist**: Wunschliste (eigene, RLS), Ordner wie Sammlung.
+- **push_subscriptions**, **notification_prefs**, **wishlist_alerts**: Mitteilungen.
+- **catalog_cards** / **catalog_oracle**: Katalog (nächtlich, `catalog_browse()`).
 - **decks** / **deck_cards**: Commander-Decks und ihre Karten.
 - **friendships**: gegenseitige Bestätigung (`pending`/`accepted`).
 - **trades** / **trade_items**: Handelsvorschläge + Positionen. `from_user_id`
@@ -69,12 +89,16 @@ supabase/
    Seiten und transferiert Karten atomar. Es können keine Karten „aus dem Nichts“
    entstehen. Statuswechsel laufen ausschließlich über Funktionen (keine
    Update-Policy auf `trades`), damit niemand `accepted` ohne Transfer setzen kann.
-3. **Preise aus Scryfall statt Cardmarket-API**: spart OAuth/Händler-Onboarding.
-   EUR-Preise sind Cardmarket-Daten, die Scryfall mitliefert.
-4. **Batch-Preisupdate** über `/cards/collection` (75 IDs/Request) statt
-   Einzelabfragen – schnell genug auch für große Sammlungen.
-5. **Wertverlauf** entsteht durch Snapshots beim Import und beim Preis-Update.
-   Für echte Tagesgenauigkeit ohne manuelles Klicken → Cron empfohlen (siehe unten).
+3. **Preise = Cardmarket-Trendpreis** aus der öffentlichen Preisliste (kein
+   OAuth nötig). Nicht-englische Drucke haben bei Scryfall keine Cardmarket-ID →
+   Preis des englischen Drucks mit gleichem Set + Nummer.
+4. **Nächtlicher Preis-Cron** (`/api/cron/prices`, 04:00 UTC): alle Drucke aus
+   Sammlungen, Decks, Wunschlisten und offenen Trades → `apply_card_prices()`
+   schreibt Preise, Preisverlauf und offene Trade-Werte (tagesaktuell).
+5. **Wertverlauf**: tägliche Snapshots; Prozent-Anzeigen vergleichen dieselben
+   Karten (`lib/priceChange.ts`), nicht den Gesamtwert (neue Karten ≠ Gewinn).
+6. **Mobil zuerst**: jede UI-Änderung wird bei 360 und 390 px geprüft
+   (kein horizontaler Überstand, `overflow-x: clip` global).
 
 ## Setup / Resume
 
@@ -94,8 +118,9 @@ Sammlungs-Freigabe an Freunde, Leih-Tracking und Trade-Balance.
 ## EDHREC-ähnliche Funktionen (Phasen 0–4)
 
 Ziel: die EDHREC-Funktionen, die die Gruppe zum Deckbau nutzt, direkt in der
-App – verknüpft mit Sammlung, Decks und Freundeskreis. **Keine EDHREC-Daten**
-(deren ToS verbieten automatisierte Abfragen/Weiterverwendung); stattdessen
+App – verknüpft mit Sammlung, Decks und Freundeskreis. Inzwischen werden die
+EDHREC-Commander-Seiten (JSON) gelesen und 7 Tage gecacht (`lib/edhrec.ts`,
+`lib/edhrecPage.ts`: Anteil/Inclusion und Synergie je Karte). Daneben
 Scryfall (Beliebtheit `edhrec_rank`, Tagger-`otag:`, Game Changer), Commander
 Spellbook (Combos, Bracket-Merkmale, Import per Link), Claude (Themen, Coach)
 und eigene Gruppen-Statistiken. Auf EDHREC wird nur verlinkt (`lib/edhrecLinks.ts`).
@@ -200,6 +225,35 @@ inkl. Bestätigungsschritt (`/scan`), sowie Scryfall-basierte Kartenvorschläge
 pro Deck (nach Farbidentität und schwächsten Kategorien). Dazu Unit-Tests
 (Vitest) für die Kernlogik.
 
+## Backlog / offen
+
+- **Katalog: fehlende Versionen** (z. B. Tormods Krypta „The Dark Italian“) – prüfen.
+- **Karten ohne Preis** (Tokens/Embleme, plst, MDD-Basics, MTGO-only-Drucke) – aufräumen.
+- **Commander-Legalität je Deck** (100 Karten, Singleton, Farbidentität, Bannliste).
+- **Einladungscodes für Freunde** (einmalig) statt E-Mail-Suche (behebt E-Mail-Enumeration).
+- **EDHREC-Kennzahlen** (Inclusion %, Synergie, Salt) mit Erklärung anzeigen.
+
+### Bewusst nicht geplant
+- Native iOS-/Android-App (Apple-Entwicklerkonto 99 €/Jahr) – PWA mit Web-Push reicht.
+- Prozent-Gewinn im Katalog (bräuchte täglichen Preisverlauf für ~100 000 Drucke).
+- Mengen in Decks: es wird nur Commander gespielt (Singleton).
+- Wunschlisten-Frage bei angenommenen Trades.
+
+## Änderungsprotokoll (neueste zuerst)
+
+- **2026-11-29** Sicherungstabelle `undo_backup_cards_20261110` gelöscht; PROJECT.md
+  auf aktuellen Stand gebracht, Pflege-Regel in `CLAUDE.md`.
+- **2026-11-28** Nach dem Hinzufügen zur Sammlung (Katalog, Scanner, Import) Frage
+  „Von der Wunschliste nehmen?“ (`components/WishlistCleanup.tsx`, `lib/wishlistMatch.ts`).
+- **2026-11-27** Migration 043: `my_price_baselines()` + Index – frühere Preise in
+  0,1 s statt > 8 s (vorher Zeitabbruch → keine Prozente).
+- **2026-11-26** Gewinn/Verlust in % je Karte auf den Sammlungs-Kacheln („~0%“ unter 0,5 %).
+- **2026-11-25** Sprache je Eintrag (Migration 041), Scanner erkennt deutsche Karten;
+  Foil-Fallback in Trades (042); Trades tagesaktuell (040).
+- **2026-11** Push-Mitteilungen + Vibration (036/037), Cardmarket-Trendpreise direkt,
+  Statistik mit Zeiträumen + Gewinner/Verlierer (038/039), Sets mit 7-Tage-Bewegung,
+  Commander-Seite im EDHREC-Stil, Wunschliste exportieren (Cardmarket-Wants).
+
 ## Bewusst (noch) nicht gebaut – eigene Projekte
 
 - **Karten-Erkennung per Bild-KI (Edition-genau)**: Der aktuelle Foto-Import
@@ -210,25 +264,13 @@ pro Deck (nach Farbidentität und schwächsten Kategorien). Dazu Unit-Tests
   EDHREC. Die aktuellen Vorschläge nutzen bewusst nur Scryfall-Daten (inkl.
   edhrec_rank zur Sortierung), was rechtlich unbedenklich ist. Bei grünem Licht
   von EDHREC ließen sich synergiebasierte Vorschläge ergänzen.
-- **Echte Push-Benachrichtigungen** (z. B. bei Trade-Anfragen): auf Android via
-  Web-Push machbar, auf iOS nur eingeschränkt und mit Zusatzaufwand
-  (Service-Worker-Push, VAPID-Keys, Backend-Versand).
-- **Preis-Alarme**: Datenmodell/UI wären klein, aber die Zustellung braucht
-  denselben nächtlichen Cron-Job wie die Preis-Snapshots.
 
 ## Bekannte Grenzen / nächste sinnvolle Schritte
 
-- **Automatischer täglicher Preis-Snapshot**: aktuell wird der Verlauf nur beim
-  Import/Preis-Update geschrieben. Sauberer wäre ein Supabase Cron (pg_cron) oder
-  ein Vercel Cron Job, der nachts `record_card_price` + `snapshot_collection_value`
-  für alle Nutzer aufruft. → dafür einen Service-Role-Job bauen.
 - **Snapshot beider Trade-Parteien**: nach `accept_trade` wird nur der eigene
   Wert-Snapshot aktualisiert; der des Partners erst bei dessen nächstem Update.
 - **E-Mail-Enumeration**: `find_user_by_email` verrät, ob eine E-Mail existiert.
   Für eine Invite-only-App im Freundeskreis vertretbar; bei Bedarf durch
   Einladungscodes ersetzen.
-- **Deck-Karten ohne Mengen**: `deck_cards` führt keine `quantity` (Singleton-
-  Format). Für 60-Karten-Formate mit Mehrfachexemplaren müsste das ergänzt werden.
-- **CSV-Import** aus Moxfield/Archidekt wäre ein naheliegendes Komfort-Feature.
-- **Tests**: bisher keine. Für `accept_trade`/Analyse-Heuristik lohnen sich Unit-Tests.
+- **Tests**: Vitest, > 400 Tests in `tests/`; CI führt Typecheck, Tests und Build aus.
 ```

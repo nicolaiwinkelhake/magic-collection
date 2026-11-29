@@ -1,0 +1,14 @@
+# Arbeitsregeln für dieses Repository
+
+Antworten und UI-Texte auf Deutsch.
+
+- **Mobil zuerst:** Jede UI-Änderung bei 360 und 390 px Breite prüfen (kein
+  horizontaler Überstand). Nicht nachfragen – einfach prüfen und anpassen.
+- **PROJECT.md pflegen:** Nach jedem Push/Merge `PROJECT.md` aktualisieren –
+  Eintrag im „Änderungsprotokoll“ (neueste zuerst) und betroffene Abschnitte
+  (Datenmodell, Backlog, Entscheidungen). Die Aktualisierung gehört in denselben PR.
+- **Ablauf:** Ein PR je Feature, nach grüner CI selbst mergen. Migrationen selbst
+  anwenden (rückwärts-inkompatible erst direkt vor dem Merge).
+- **Neuigkeiten:** Sichtbare Neuerungen bekommen einen Eintrag in `lib/releaseNotes.ts`.
+- **Datenschutz:** Keine E-Mail-Adressen in Skripten/Anfragen; Nutzer per ID ansprechen.
+- **Vor unumkehrbarem Löschen von Daten** kurz Bescheid geben.
