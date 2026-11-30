@@ -15,6 +15,9 @@ import { DEFAULT_FILTERS, filterAndSortCards, setCodes } from "@/lib/cardFilters
 import type { DeckUse } from "@/lib/deckUsage";
 import { PriceTrend, usePriceBaselines, usePriceTrendPeriod } from "@/components/ui/PriceTrend";
 import { cardPercent } from "@/lib/priceChange";
+import { BinderView, type MissingSlot } from "@/components/BinderView";
+import { createClient } from "@/lib/supabase/client";
+import { cardKey } from "@/lib/wishlistMatch";
 
 export function CollectionClient({
   initialCards,
@@ -161,6 +164,49 @@ export function CollectionClient({
 
   const filteredCards = useMemo(() => filterAndSortCards(folderCards, filters), [folderCards, filters]);
 
+  // Binder-Ansicht (Sammelalbum, 3×3 je Seite); Wahl merkt sich der Browser
+  const [binder, setBinder] = useState(false);
+  useEffect(() => {
+    try { setBinder(localStorage.getItem("collection-binder") === "1"); } catch {}
+  }, []);
+  const toggleBinder = () => {
+    setBinder((b) => {
+      try { localStorage.setItem("collection-binder", b ? "0" : "1"); } catch {}
+      return !b;
+    });
+  };
+  // Wunschkarten desselben Ordners, die noch fehlen → leere Fächer im Binder
+  const [wishInFolder, setWishInFolder] = useState<MissingSlot[]>([]);
+  useEffect(() => {
+    setWishInFolder([]);
+    if (!binder || folder === ALL || folder === UNSORTED) return;
+    let off = false;
+    createClient()
+      .from("folder_entries")
+      .select("wishlist:wishlist_id(id, name, image_url, price_eur)")
+      .eq("folder_id", folder)
+      .not("wishlist_id", "is", null)
+      .then(({ data }) => {
+        if (off) return;
+        const rows = (data ?? []).flatMap((r) => {
+          const w = (r as { wishlist: MissingSlot | MissingSlot[] | null }).wishlist;
+          return Array.isArray(w) ? w : w ? [w] : [];
+        });
+        setWishInFolder(rows);
+      });
+    return () => { off = true; };
+  }, [binder, folder]);
+  const missingSlots = useMemo(() => {
+    const owned = new Set(initialCards.map((c) => cardKey(c.name)));
+    const seen = new Set<string>();
+    return wishInFolder.filter((w) => {
+      const k = cardKey(w.name);
+      if (owned.has(k) || seen.has(k)) return false;
+      seen.add(k);
+      return true;
+    });
+  }, [wishInFolder, initialCards]);
+
   const totalValue = useMemo(
     () => computeTotalValue(filteredCards),
     [filteredCards]
@@ -273,11 +319,32 @@ export function CollectionClient({
         <p className="text-red-400">Fehler beim Laden: {loadError}</p>
       )}
 
-      <div className="sticky top-[calc(3.5rem+env(safe-area-inset-top))] z-30 -mx-4 px-4 py-3 bg-[#0b0b10]">
+      {/* Im Binder scrollen die Filter mit – sonst verdecken sie auf dem Handy eine Fächer-Reihe */}
+      <div className={`${binder ? "" : "sticky top-[calc(3.5rem+env(safe-area-inset-top))] z-30"} -mx-4 px-4 py-3 bg-[#0b0b10]`}>
         <Filters state={filters} onChange={setFilters} sets={availableSets} />
       </div>
 
-      <CardGrid cards={filteredCards} groupBy={filters.group} folders={folders} deckUses={deckUses} decks={decks} percentOf={percentOf} onFoldersChanged={() => router.refresh()} />
+      <div className="flex justify-end -mb-1">
+        <button
+          type="button"
+          onClick={toggleBinder}
+          aria-pressed={binder}
+          className={`chip h-8 text-xs ${binder ? "chip-active" : ""}`}
+          title="Karten wie in einem Sammelalbum durchblättern"
+        >
+          📖 Binder
+        </button>
+      </div>
+      <CardGrid
+        cards={filteredCards}
+        groupBy={filters.group}
+        folders={folders}
+        deckUses={deckUses}
+        decks={decks}
+        percentOf={percentOf}
+        onFoldersChanged={() => router.refresh()}
+        renderList={binder ? (open) => <BinderView cards={filteredCards} missing={missingSlots} onOpen={open} /> : undefined}
+      />
     </main>
   );
 }

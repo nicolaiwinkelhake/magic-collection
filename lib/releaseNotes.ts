@@ -22,6 +22,19 @@ export type Release = {
 
 export const RELEASES: Release[] = [
   {
+    id: "2026-11-30f",
+    date: "2026-11-30",
+    title: "Binder-Ansicht",
+    items: [
+      {
+        icon: "📖",
+        title: "Durchblättern wie im Sammelalbum",
+        text: "Tippe in der Sammlung auf „📖 Binder“: Deine Karten liegen in 3×3-Fächern, du wischst Seite für Seite. Foils schimmern, unten stehen Wert und belegte Fächer der Seite. In einem Ordner zeigen ausgegraute „fehlt“-Fächer die Wunschkarten desselben Ordners. Auch in geteilten Sammlungen deiner Freunde.",
+        href: "/collection",
+      },
+    ],
+  },
+  {
     id: "2026-11-30e",
     date: "2026-11-30",
     title: "Echte Mana-Symbole",
