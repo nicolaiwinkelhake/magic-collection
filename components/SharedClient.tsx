@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { BinderView } from "@/components/BinderView";
 import { createClient } from "@/lib/supabase/client";
 import { formatEur } from "@/lib/format";
 import type { Card } from "@/lib/types";
@@ -129,16 +128,6 @@ export function SharedClient({ owners, notSharing = [] }: { owners: Owner[]; not
   const [onlyMissing, setOnlyMissing] = useState(false);
   // Neu hinzugefügte Karten der letzten 7 Tage (Zeitpunkt, an dem der Eintrag angelegt wurde)
   const [onlyNew, setOnlyNew] = useState(false);
-  // Binder-Ansicht wie in der eigenen Sammlung (gleiche gemerkte Wahl)
-  const [binder, setBinder] = useState(false);
-  useEffect(() => {
-    try { setBinder(localStorage.getItem("collection-binder") === "1"); } catch {}
-  }, []);
-  const toggleBinder = () =>
-    setBinder((b) => {
-      try { localStorage.setItem("collection-binder", b ? "0" : "1"); } catch {}
-      return !b;
-    });
   const newSince = useMemo(() => Date.now() - NEW_DAYS * 86400000, []);
   const isNew = (c: Card) => !!c.created_at && new Date(c.created_at).getTime() >= newSince;
   const newCount = useMemo(() => cards.filter(isNew).length, [cards, newSince]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -262,7 +251,7 @@ export function SharedClient({ owners, notSharing = [] }: { owners: Owner[]; not
             </div>
           ) : (
             <>
-              <div className={`${binder ? "" : "sticky top-[calc(3.5rem+env(safe-area-inset-top))] z-30"} -mx-4 px-4 py-3 bg-[#0b0b10]`}>
+              <div className="sticky top-[calc(3.5rem+env(safe-area-inset-top))] z-30 -mx-4 px-4 py-3 bg-[#0b0b10]">
                 <Filters state={filters} onChange={setFilters} sets={sets} />
               </div>
               <div className="flex flex-wrap items-center gap-2 -mt-1">
@@ -274,14 +263,6 @@ export function SharedClient({ owners, notSharing = [] }: { owners: Owner[]; not
                   title="Karten, die in den letzten 7 Tagen hinzugekommen sind"
                 >
                   ✨ Neu · 7 Tage ({newCount})
-                </button>
-                <button
-                  onClick={toggleBinder}
-                  aria-pressed={binder}
-                  className={`chip h-8 text-xs shrink-0 ${binder ? "chip-active" : ""}`}
-                  title="Karten wie in einem Sammelalbum durchblättern"
-                >
-                  📖 Binder
                 </button>
                 {ownedCounts && (
                   <button
@@ -322,7 +303,6 @@ export function SharedClient({ owners, notSharing = [] }: { owners: Owner[]; not
               <CardGrid
                 key={selected}
                 cards={filtered}
-                renderList={binder ? (open) => <BinderView cards={filtered} onOpen={open} /> : undefined}
                 groupBy={filters.group}
                 readOnly
                 owned={ownedCounts}
