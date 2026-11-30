@@ -22,6 +22,19 @@ export type Release = {
 
 export const RELEASES: Release[] = [
   {
+    id: "2026-11-30",
+    date: "2026-11-30",
+    title: "Was ist neu bei Freunden?",
+    items: [
+      {
+        icon: "✨",
+        title: "Neu · 7 Tage",
+        text: "In geteilten Sammlungen zeigt der Filter „✨ Neu · 7 Tage“ die Karten, die dein Freund in der letzten Woche hinzugefügt hat – neueste zuerst. Funktioniert auch in „Alle Freunde“ und lässt sich mit „Nur fehlende“ kombinieren.",
+        href: "/shared",
+      },
+    ],
+  },
+  {
     id: "2026-11-29e",
     date: "2026-11-29",
     title: "Wertentwicklung „gesamt“",
