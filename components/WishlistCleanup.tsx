@@ -8,7 +8,9 @@ import { selectAll } from "@/lib/supabase/selectAll";
 import { wishlistMatches } from "@/lib/wishlistMatch";
 import { haptic } from "@/lib/haptics";
 
-type WishRow = { id: string; name: string; image_url: string | null };
+type FolderRef = { name: string } | Array<{ name: string }> | null;
+type WishRow = { id: string; name: string; image_url: string | null; folder_entries?: Array<{ folders: FolderRef }> | null };
+const folderNames = (f: FolderRef) => (Array.isArray(f) ? f.map((x) => x.name) : f ? [f.name] : []);
 
 export function WishlistCleanup({ names, onDone }: { names: string[]; onDone: () => void }) {
   const [matches, setMatches] = useState<WishRow[] | null>(null);
@@ -20,7 +22,7 @@ export function WishlistCleanup({ names, onDone }: { names: string[]; onDone: ()
     let cancelled = false;
     if (!names.length) return onDone();
     const supabase = createClient();
-    selectAll<WishRow>(() => supabase.from("wishlist").select("id, name, image_url").order("id"))
+    selectAll<WishRow>(() => supabase.from("wishlist").select("id, name, image_url, folder_entries(folders(name))").order("id") as never)
       .then((rows) => {
         if (cancelled) return;
         const m = wishlistMatches(rows, names);
@@ -93,6 +95,11 @@ export function WishlistCleanup({ names, onDone }: { names: string[]; onDone: ()
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-sm">{name}</span>
                     {rows.length > 1 && <span className="block text-xs text-zinc-500">{rows.length} Versionen auf der Wunschliste</span>}
+                    {(() => {
+                      // Ordner der Wunschliste übernimmt die Sammlung automatisch (Migration 048)
+                      const folders = Array.from(new Set(rows.flatMap((r) => (r.folder_entries ?? []).flatMap((e) => folderNames(e.folders)))));
+                      return folders.length ? <span className="block truncate text-xs text-indigo-300">📁 {folders.join(", ")} – auch in der Sammlung</span> : null;
+                    })()}
                   </span>
                   <span aria-hidden className={`shrink-0 grid place-items-center w-6 h-6 rounded-md border text-sm ${on ? "bg-indigo-500 border-indigo-400 text-white" : "border-white/20"}`}>
                     {on ? "✓" : ""}

@@ -245,6 +245,10 @@ pro Deck (nach Farbidentität und schwächsten Kategorien). Dazu Unit-Tests
 
 ## Änderungsprotokoll (neueste zuerst)
 
+- **2026-11-30** Migration 048: Trigger auf `cards` (Einfügen oder höhere Menge) übernimmt die
+  Ordner passender Wunschlisten-Einträge (Name/Vorderseite, jede Version) in die Sammlung –
+  gilt für Katalog, Scanner, Import, Trades und Decks. Das Fenster „Von der Wunschliste
+  nehmen?“ zeigt die übernommenen Ordner.
 - **2026-11-30** Geteilte Sammlungen: Filter „✨ Neu · 7 Tage“ (Einträge mit `created_at` der
   letzten 7 Tage, neueste zuerst; kombinierbar mit „Nur fehlende“ und „Alle Freunde“).
   Hinweis: zählt neu angelegte Einträge – ein weiteres Exemplar einer schon vorhandenen

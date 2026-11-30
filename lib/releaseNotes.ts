@@ -22,6 +22,19 @@ export type Release = {
 
 export const RELEASES: Release[] = [
   {
+    id: "2026-11-30b",
+    date: "2026-11-30",
+    title: "Ordner wandern mit",
+    items: [
+      {
+        icon: "📁",
+        title: "Wunschlisten-Ordner gehen in die Sammlung über",
+        text: "Liegt eine Karte auf der Wunschliste in einem Ordner (z. B. „buff“) und kommt sie in deine Sammlung – per Katalog, Scanner, Import, Trade oder Deck, auch in einer anderen Version –, landet sie automatisch im selben Ordner der Sammlung.",
+        href: "/collection",
+      },
+    ],
+  },
+  {
     id: "2026-11-30",
     date: "2026-11-30",
     title: "Was ist neu bei Freunden?",
