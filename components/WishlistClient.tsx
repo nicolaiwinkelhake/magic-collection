@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { statusFor, wishlistTradeStatus, type DeclinedItem, type TradeRow, type WishTradeStatus } from "@/lib/wishlistTradeStatus";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import Image from "next/image";
@@ -45,6 +46,15 @@ export function WishlistClient({
   // lokal, damit Ordner-Zuordnungen sofort sichtbar sind
   const [allItems, setAllItems] = useState<WishItem[]>(initialItems);
   useEffect(() => setAllItems(initialItems), [initialItems]);
+
+  // Trade-Status je Karte: offen angefragt / vom Freund abgelehnt
+  const [tradeStatus, setTradeStatus] = useState<Map<string, WishTradeStatus>>(new Map());
+  useEffect(() => {
+    const sb = createClient();
+    void Promise.all([sb.rpc("my_trades"), sb.from("trade_declined_items").select("trade_id, name, from_user_id")]).then(([t, d]) =>
+      setTradeStatus(wishlistTradeStatus((t.data ?? []) as TradeRow[], (d.data ?? []) as DeclinedItem[])),
+    );
+  }, []);
 
   // Ordner (dieselben wie in der Sammlung); Auswahl wird im Browser gemerkt
   const folders = initialFolders;
@@ -384,16 +394,32 @@ export function WishlistClient({
                     ✕
                   </button>
                 )}
-                {item.price_eur !== null && (
-                  <div className="pointer-events-none absolute bottom-0 inset-x-0 bg-black/70 text-xs px-2 py-1">
-                    {formatEur(item.price_eur)}
-                  </div>
-                )}
-                {owners?.length ? (
-                  <div className="pointer-events-none absolute bottom-6 inset-x-0 bg-emerald-700/90 text-[10px] px-2 py-1 font-medium">
-                    ✅ {owners.map((e) => e.split("@")[0]).join(", ")} hat sie
-                  </div>
-                ) : null}
+                <div className="pointer-events-none absolute bottom-0 inset-x-0 flex flex-col">
+                  {(() => {
+                    const st = statusFor(tradeStatus, item.name);
+                    if (!st) return null;
+                    return (
+                      <>
+                        {st.declined.length > 0 && (
+                          <div className="truncate bg-rose-700/90 text-[10px] px-2 py-1 font-medium" title="Trade-Anfrage abgelehnt">
+                            ✕ abgelehnt von {st.declined.map((d) => d.who).join(", ")}
+                          </div>
+                        )}
+                        {st.requested.length > 0 && (
+                          <div className="truncate bg-amber-600/90 text-[10px] px-2 py-1 font-medium" title="Per Trade angefragt">
+                            ⇄ angefragt bei {st.requested.join(", ")}
+                          </div>
+                        )}
+                      </>
+                    );
+                  })()}
+                  {owners?.length ? (
+                    <div className="truncate bg-emerald-700/90 text-[10px] px-2 py-1 font-medium">
+                      ✅ {owners.map((e) => e.split("@")[0]).join(", ")} hat sie
+                    </div>
+                  ) : null}
+                  {item.price_eur !== null && <div className="bg-black/70 text-xs px-2 py-1">{formatEur(item.price_eur)}</div>}
+                </div>
               </div>
             );
           })}
@@ -408,9 +434,17 @@ export function WishlistClient({
           onClose={() => setViewIndex(null)}
           info={(c) => {
             const owners = ownership[c.name];
-            return owners?.length ? (
-              <p className="text-sm text-emerald-400">✅ {owners.map((e) => e.split("@")[0]).join(", ")} hat sie</p>
-            ) : null;
+            const st = statusFor(tradeStatus, c.name);
+            const fmt = (at: string | null) => (at ? ` am ${new Date(at).toLocaleDateString("de-DE")}` : "");
+            return (
+              <>
+                {owners?.length ? <p className="text-sm text-emerald-400">✅ {owners.map((e) => e.split("@")[0]).join(", ")} hat sie</p> : null}
+                {st?.requested.length ? <p className="text-sm text-amber-300">⇄ Per Trade angefragt bei {st.requested.join(", ")}</p> : null}
+                {st?.declined.map((d) => (
+                  <p key={d.who} className="text-sm text-rose-300">✕ Trade-Anfrage von {d.who} abgelehnt{fmt(d.at)}</p>
+                ))}
+              </>
+            );
           }}
           actions={(c) => {
             const it = allItems.find((i) => i.id === c.key);

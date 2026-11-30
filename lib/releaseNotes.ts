@@ -22,6 +22,19 @@ export type Release = {
 
 export const RELEASES: Release[] = [
   {
+    id: "2026-11-30c",
+    date: "2026-11-30",
+    title: "Trade-Status auf der Wunschliste",
+    items: [
+      {
+        icon: "⇄",
+        title: "Angefragt oder abgelehnt?",
+        text: "Auf der Wunschliste siehst du jetzt an jeder Karte, ob du sie gerade per Trade angefragt hast (orange, „angefragt bei …“) oder ob ein Freund deine Anfrage abgelehnt hat (rot, „abgelehnt von …“) – auch wenn er nur einen Teil des Trades angenommen hat. Fragst du erneut an, verschwindet die Ablehnung.",
+        href: "/wishlist",
+      },
+    ],
+  },
+  {
     id: "2026-11-30b",
     date: "2026-11-30",
     title: "Ordner wandern mit",

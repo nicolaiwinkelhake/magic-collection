@@ -74,6 +74,8 @@ supabase/
 - **catalog_cards** / **catalog_oracle**: Katalog (nächtlich, `catalog_browse()`).
 - **card_salt**: Salt je Kartenname (EDHREC, 0–4), wöchentlich; beim ersten Bedarf
   automatisch gefüllt (`lib/edhrecSaltServer.ts`).
+- **trade_declined_items**: beim teilweisen Annehmen abgewählte Trade-Karten (Migration 050,
+  `accept_trade` merkt sie vor dem Löschen); Wunschliste zeigt daraus „abgelehnt von …“.
 - **user_prompts**: Fragen an einzelne Nutzer mit Ja/Nein (`components/UserPrompts.tsx`,
   `/api/prompts/answer` → `answer_user_prompt()`), Antwort wird je `kind` umgesetzt und
   der Fragende bekommt eine Mitteilung. Fragen werden per SQL angelegt.
@@ -248,6 +250,10 @@ pro Deck (nach Farbidentität und schwächsten Kategorien). Dazu Unit-Tests
 
 ## Änderungsprotokoll (neueste zuerst)
 
+- **2026-11-30** Wunschliste zeigt Trade-Status je Karte (`lib/wishlistTradeStatus.ts`): „⇄ angefragt
+  bei …“ (offen) und „✕ abgelehnt von …“ (Trade abgelehnt oder beim teilweisen Annehmen
+  abgewählt, Migration 050); erneute offene Anfrage bei derselben Person blendet die
+  Ablehnung aus. Teil-Ablehnungen vor dem 30.11. sind nicht mehr rekonstruierbar.
 - **2026-11-30** Migration 049: Fragen an einzelne Nutzer in der App (`user_prompts`), erste Art
   `wishlist_folders_backfill` (`apply_wishlist_folders()` sortiert nachträglich ein). Frage an
   Nils angelegt (16 Karten → Ordner „hat Nico“); bei dir gab es nichts nachzutragen.
