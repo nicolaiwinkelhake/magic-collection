@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { ManaPip } from "@/components/ui/Mana";
 import Image from "next/image";
 import Link from "next/link";
 
@@ -22,11 +23,11 @@ export type RankedCommander = {
 };
 
 const COLORS = [
-  { key: "W", label: "Weiß", dot: "bg-amber-100" },
-  { key: "U", label: "Blau", dot: "bg-sky-500" },
-  { key: "B", label: "Schwarz", dot: "bg-zinc-900 ring-1 ring-white/30" },
-  { key: "R", label: "Rot", dot: "bg-red-500" },
-  { key: "G", label: "Grün", dot: "bg-emerald-500" },
+  { key: "W", label: "Weiß" },
+  { key: "U", label: "Blau" },
+  { key: "B", label: "Schwarz" },
+  { key: "R", label: "Rot" },
+  { key: "G", label: "Grün" },
 ] as const;
 
 export function commanderHref(name: string, pair = false) {
@@ -79,7 +80,7 @@ export function CommanderRanking({ mine, top, rankedUpTo }: { mine: RankedComman
               aria-label={c.label}
               className={`grid place-items-center w-8 h-8 rounded-full transition ${colors.has(c.key) ? "ring-2 ring-violet-300" : "opacity-50"}`}
             >
-              <span className={`w-5 h-5 rounded-full ${c.dot}`} />
+              <ManaPip symbol={c.key} size="lg" title={c.label} />
             </button>
           ))}
         </div>

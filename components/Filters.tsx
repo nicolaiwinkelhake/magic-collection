@@ -120,7 +120,7 @@ export function Filters({
                 title={c.label}
                 className={`rounded-full p-0.5 transition ${on ? "ring-2 ring-white scale-110" : "opacity-50 hover:opacity-90"}`}
               >
-                <ManaPip symbol={c.code} size="sm" title={c.label} />
+                <ManaPip symbol={c.code} size="lg" title={c.label} />
               </button>
             );
           })}
