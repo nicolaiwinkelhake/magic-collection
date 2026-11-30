@@ -79,6 +79,12 @@ export const messages = {
     body: `${by} hat deine Anfrage angenommen.`,
     url: "/friends",
   }),
+  promptAnswered: (by: string, title: string, yes: boolean): PushMessage => ({
+    kind: "friends",
+    title: `${by} hat geantwortet`,
+    body: `„${title}“: ${yes ? "Ja" : "Nein"}`,
+    url: "/friends",
+  }),
   inviteAccepted: (by: string): PushMessage => ({
     kind: "friends",
     title: "Einladung angenommen",
