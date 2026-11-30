@@ -250,6 +250,8 @@ pro Deck (nach Farbidentität und schwächsten Kategorien). Dazu Unit-Tests
 
 ## Änderungsprotokoll (neueste zuerst)
 
+- **2026-11-30** Deck-Analyse: Rollen-Marken bei Tausch- und Ergänzungsvorschlägen
+  (`lib/roleTag.ts`: Rollen wie Ramp/Removal, sonst Kartentyp) – rot für raus, grün für rein.
 - **2026-11-30** Wunschliste zeigt Trade-Status je Karte (`lib/wishlistTradeStatus.ts`): „⇄ angefragt
   bei …“ (offen) und „✕ abgelehnt von …“ (Trade abgelehnt oder beim teilweisen Annehmen
   abgewählt, Migration 050); erneute offene Anfrage bei derselben Person blendet die
