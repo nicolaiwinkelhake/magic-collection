@@ -247,14 +247,11 @@ pro Deck (nach Farbidentität und schwächsten Kategorien). Dazu Unit-Tests
 - Prozent-Gewinn im Katalog (bräuchte täglichen Preisverlauf für ~100 000 Drucke).
 - Mengen in Decks: es wird nur Commander gespielt (Singleton).
 - Wunschlisten-Frage bei angenommenen Trades.
+- Binder-Ansicht (Sammelalbum 3×3) – gebaut, auf Wunsch wieder entfernt (Revert von PR #140).
 
 ## Änderungsprotokoll (neueste zuerst)
 
-- **2026-11-30** Binder-Ansicht (`components/BinderView.tsx`) in Sammlung und geteilten
-  Sammlungen: 3×3-Fächer je Seite, Wischen (scroll-snap) oder ‹ ›, Seitenwert und belegte
-  Fächer, Foil-Schimmer; im Ordner leere „fehlt“-Fächer für Wunschkarten desselben Ordners
-  (die man noch nicht besitzt). Schalter „📖 Binder“ (gemerkt); im Binder scrollen die Filter
-  mit, damit eine ganze Seite auf den Handy-Bildschirm passt.
+- **2026-11-30** Binder-Ansicht (PR #140) auf Wunsch wieder entfernt.
 - **2026-11-30** Echte Mana-Symbole (`lib/manaSymbols.ts`: SVG-Pfade aus der „Mana“-Schrift von
   Andrew Gioia, MIT; Farben wie `ms-cost`). `ManaPip` zeichnet W/U/B/R/G/C als Symbol, Hybrid
   geteilt, Zahlen grau – genutzt in Farbfiltern (Filters, Commander-Rangliste), Manakosten,
