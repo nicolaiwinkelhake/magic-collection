@@ -74,6 +74,9 @@ supabase/
 - **catalog_cards** / **catalog_oracle**: Katalog (nächtlich, `catalog_browse()`).
 - **card_salt**: Salt je Kartenname (EDHREC, 0–4), wöchentlich; beim ersten Bedarf
   automatisch gefüllt (`lib/edhrecSaltServer.ts`).
+- **user_prompts**: Fragen an einzelne Nutzer mit Ja/Nein (`components/UserPrompts.tsx`,
+  `/api/prompts/answer` → `answer_user_prompt()`), Antwort wird je `kind` umgesetzt und
+  der Fragende bekommt eine Mitteilung. Fragen werden per SQL angelegt.
 - **friend_invites**: Einmal-Einladungscodes (14 Tage); `create_friend_invite()`,
   `redeem_friend_invite()` → Freundschaft beidseitig bestätigt. `find_user_by_email`
   findet nur noch bestehende Freunde (keine E-Mail-Enumeration mehr).
@@ -245,6 +248,9 @@ pro Deck (nach Farbidentität und schwächsten Kategorien). Dazu Unit-Tests
 
 ## Änderungsprotokoll (neueste zuerst)
 
+- **2026-11-30** Migration 049: Fragen an einzelne Nutzer in der App (`user_prompts`), erste Art
+  `wishlist_folders_backfill` (`apply_wishlist_folders()` sortiert nachträglich ein). Frage an
+  Nils angelegt (16 Karten → Ordner „hat Nico“); bei dir gab es nichts nachzutragen.
 - **2026-11-30** Migration 048: Trigger auf `cards` (Einfügen oder höhere Menge) übernimmt die
   Ordner passender Wunschlisten-Einträge (Name/Vorderseite, jede Version) in die Sammlung –
   gilt für Katalog, Scanner, Import, Trades und Decks. Das Fenster „Von der Wunschliste
