@@ -1,6 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import type { CardRole } from "@/lib/cardRoles";
+import { roleTags } from "@/lib/roleTag";
 import Link from "next/link";
 import { TradeComposer } from "@/components/TradeComposer";
 import { addToBasket, type Basket } from "@/lib/tradeBasket";
@@ -452,8 +454,14 @@ export function DeckAnalysisClient({ id }: { id: string }) {
                       </span>
                     </span>
                     <span className="min-w-0 flex-1 space-y-0.5">
-                      <span className="block text-xs text-red-300/90 truncate">− {s.out.name}</span>
-                      <span className="block text-sm font-medium truncate">+ {s.in.name}</span>
+                      <span className="flex items-center gap-1.5 min-w-0">
+                        <span className="text-xs text-red-300/90 truncate">− {s.out.name}</span>
+                        <RoleTag roles={s.out.roles} typeLine={s.out.typeLine} tone="out" />
+                      </span>
+                      <span className="flex items-center gap-1.5 min-w-0">
+                        <span className="text-sm font-medium truncate">+ {s.in.name}</span>
+                        <RoleTag roles={s.in.roles} typeLine={s.in.typeLine} tone="in" />
+                      </span>
                       <span className="block text-[11px] text-zinc-400 truncate">{s.in.reason}</span>
                     </span>
                     <span className="text-zinc-500 text-lg" aria-hidden>
@@ -683,7 +691,10 @@ function AddRow({
       <button onClick={onOpen} className="min-w-0 flex-1 flex items-center gap-2 text-left">
         <Thumb src={add.image} alt={add.name} w={28} />
         <span className="min-w-0 flex-1">
-          <span className="block text-sm truncate">{add.name}</span>
+          <span className="flex items-center gap-1.5 min-w-0">
+            <span className="text-sm truncate">{add.name}</span>
+            <RoleTag roles={add.roles} typeLine={add.typeLine} tone="in" />
+          </span>
           <span className="block text-[11px] text-zinc-500 truncate">{add.reason}</span>
         </span>
       </button>
@@ -703,3 +714,19 @@ function AddRow({
 }
 
 const isBasic = (name: string) => /^(Plains|Island|Swamp|Mountain|Forest|Wastes)$/.test(name);
+
+// Was die Karte im Deck macht: Rolle (Ramp, Removal, …) oder Kartentyp
+function RoleTag({ roles, typeLine, tone }: { roles: CardRole[] | null | undefined; typeLine: string | null | undefined; tone: "in" | "out" }) {
+  const { labels, isRole } = roleTags(roles, typeLine);
+  if (!labels.length) return null;
+  const color = !isRole
+    ? "bg-white/[0.06] text-zinc-400"
+    : tone === "out"
+      ? "bg-red-500/15 text-red-200"
+      : "bg-emerald-500/15 text-emerald-200";
+  return (
+    <span className={`shrink-0 rounded px-1.5 py-px text-[10px] font-medium whitespace-nowrap ${color}`} title={isRole ? "Rolle im Deck" : "Kartentyp"}>
+      {labels.join(" · ")}
+    </span>
+  );
+}

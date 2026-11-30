@@ -22,6 +22,19 @@ export type Release = {
 
 export const RELEASES: Release[] = [
   {
+    id: "2026-11-30d",
+    date: "2026-11-30",
+    title: "Was geht raus, was kommt rein?",
+    items: [
+      {
+        icon: "🔁",
+        title: "Rollen bei Tauschvorschlägen",
+        text: "In der Deck-Analyse steht bei jedem Tausch jetzt, welche Aufgabe die Karten haben – z. B. „− Noxious Gearhulk [Removal]“ und „+ Arcane Signet [Ramp]“. Hat eine Karte keine besondere Rolle, steht ihr Kartentyp da.",
+        href: "/discover",
+      },
+    ],
+  },
+  {
     id: "2026-11-30c",
     date: "2026-11-30",
     title: "Trade-Status auf der Wunschliste",
