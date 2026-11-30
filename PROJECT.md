@@ -245,6 +245,10 @@ pro Deck (nach Farbidentität und schwächsten Kategorien). Dazu Unit-Tests
 
 ## Änderungsprotokoll (neueste zuerst)
 
+- **2026-11-30** Geteilte Sammlungen: Filter „✨ Neu · 7 Tage“ (Einträge mit `created_at` der
+  letzten 7 Tage, neueste zuerst; kombinierbar mit „Nur fehlende“ und „Alle Freunde“).
+  Hinweis: zählt neu angelegte Einträge – ein weiteres Exemplar einer schon vorhandenen
+  Karte (nur Menge erhöht) zählt nicht als neu.
 - **2026-11-29** Zeitraum „gesamt“ für Gesamtwert-Anzeige und Kachel-Prozente (`PERIODS`
   in `lib/priceChange.ts`, Stichtag 3650 Tage = erster bekannter Preis). Migration 047:
   `my_price_baselines` per Index-Suche je Druck (66 ms statt 1,7 s).

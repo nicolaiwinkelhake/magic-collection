@@ -27,6 +27,8 @@ const LAST_KEY = "shared-owner";
 const ALL = "*";
 const displayName = (email: string) => email.split("@")[0];
 
+const NEW_DAYS = 7;
+
 export function SharedClient({ owners, notSharing = [] }: { owners: Owner[]; notSharing?: string[] }) {
   const supabase = useMemo(() => createClient(), []);
   const [selected, setSelected] = useState<string>("");
@@ -124,6 +126,11 @@ export function SharedClient({ owners, notSharing = [] }: { owners: Owner[]; not
   // Karten ich schon habe – damit ich keine Trades für eigene Karten anfrage.
   const { own, myDecks } = useMyCollection();
   const [onlyMissing, setOnlyMissing] = useState(false);
+  // Neu hinzugefügte Karten der letzten 7 Tage (Zeitpunkt, an dem der Eintrag angelegt wurde)
+  const [onlyNew, setOnlyNew] = useState(false);
+  const newSince = useMemo(() => Date.now() - NEW_DAYS * 86400000, []);
+  const isNew = (c: Card) => !!c.created_at && new Date(c.created_at).getTime() >= newSince;
+  const newCount = useMemo(() => cards.filter(isNew).length, [cards, newSince]); // eslint-disable-line react-hooks/exhaustive-deps
   const deckUses = useMemo(() => (myDecks ? myDeckUses(cards, myDecks.cards, myDecks.decks) : undefined), [myDecks, cards]);
   const ownedCounts = useMemo(() => {
     if (!own) return undefined;
@@ -137,9 +144,12 @@ export function SharedClient({ owners, notSharing = [] }: { owners: Owner[]; not
   const missingCount = ownedCounts ? cards.filter((c) => !ownedCounts[c.id]).length : 0;
 
   const filtered = useMemo(() => {
-    const list = filterAndSortCards(cards, filters);
-    return onlyMissing && ownedCounts ? list.filter((c) => !ownedCounts[c.id]) : list;
-  }, [cards, filters, onlyMissing, ownedCounts]);
+    let list = filterAndSortCards(cards, filters);
+    if (onlyMissing && ownedCounts) list = list.filter((c) => !ownedCounts[c.id]);
+    // "Neu": nur Karten der letzten 7 Tage, neueste zuerst
+    if (onlyNew) list = list.filter(isNew).sort((a, b) => (b.created_at ?? "").localeCompare(a.created_at ?? ""));
+    return list;
+  }, [cards, filters, onlyMissing, ownedCounts, onlyNew, newSince]); // eslint-disable-line react-hooks/exhaustive-deps
   const sets = useMemo(() => setCodes(cards), [cards]);
   const value = useMemo(() => totalValue(filtered), [filtered]);
   const count = (list: Card[]) => list.reduce((s, c) => s + (c.quantity ?? 1), 0);
@@ -244,8 +254,28 @@ export function SharedClient({ owners, notSharing = [] }: { owners: Owner[]; not
               <div className="sticky top-[calc(3.5rem+env(safe-area-inset-top))] z-30 -mx-4 px-4 py-3 bg-[#0b0b10]">
                 <Filters state={filters} onChange={setFilters} sets={sets} />
               </div>
+              <div className="flex flex-wrap items-center gap-2 -mt-1">
+                <button
+                  onClick={() => setOnlyNew((v) => !v)}
+                  aria-pressed={onlyNew}
+                  disabled={newCount === 0 && !onlyNew}
+                  className={`chip h-8 text-xs shrink-0 disabled:opacity-50 ${onlyNew ? "chip-active" : ""}`}
+                  title="Karten, die in den letzten 7 Tagen hinzugekommen sind"
+                >
+                  ✨ Neu · 7 Tage ({newCount})
+                </button>
+                {ownedCounts && (
+                  <button
+                    onClick={() => setOnlyMissing((v) => !v)}
+                    aria-pressed={onlyMissing}
+                    className={`chip h-8 text-xs shrink-0 ${onlyMissing ? "chip-active" : ""}`}
+                  >
+                    Nur fehlende
+                  </button>
+                )}
+              </div>
               {ownedCounts && (
-                <div className="flex items-center justify-between gap-3 -mt-1">
+                <div className="-mt-1">
                   <p className="text-xs text-zinc-400">
                     <span className="inline-block rounded bg-emerald-600/90 px-1 text-[10px] font-semibold text-white mr-1">✓</span>
                     = hast du selbst
@@ -262,14 +292,10 @@ export function SharedClient({ owners, notSharing = [] }: { owners: Owner[]; not
                     {" · "}
                     {missingCount} {missingCount === 1 ? "Eintrag fehlt" : "Einträge fehlen"} dir
                   </p>
-                  <button
-                    onClick={() => setOnlyMissing((v) => !v)}
-                    aria-pressed={onlyMissing}
-                    className={`chip h-8 text-xs shrink-0 ${onlyMissing ? "chip-active" : ""}`}
-                  >
-                    Nur fehlende
-                  </button>
                 </div>
+              )}
+              {onlyNew && filtered.length === 0 && cards.length > 0 && (
+                <p className="surface p-4 text-sm text-zinc-400">In den letzten 7 Tagen ist hier nichts Passendes dazugekommen.</p>
               )}
               {onlyMissing && filtered.length === 0 && cards.length > 0 && (
                 <p className="surface p-4 text-sm text-zinc-400">Hier fehlt dir nichts – du hast alle passenden Karten schon selbst.</p>
