@@ -1,14 +1,7 @@
 // Farbige Mana-Pips (WUBRG) statt Buchstaben: für Filter, Manakosten in der
 // Listenansicht und die Farbidentität von Decks.
 
-const PIP_STYLE: Record<string, string> = {
-  W: "bg-[#f8f1d8] text-zinc-900",
-  U: "bg-[#3d8fd6] text-white",
-  B: "bg-[#3b3335] text-zinc-100 ring-1 ring-inset ring-zinc-500",
-  R: "bg-[#e0533b] text-white",
-  G: "bg-[#2f9b5c] text-white",
-  C: "bg-[#b8b2ad] text-zinc-900",
-};
+import { MANA_BG, MANA_PATHS } from "@/lib/manaSymbols";
 
 const COLOR_NAME: Record<string, string> = {
   W: "Weiß",
@@ -19,28 +12,53 @@ const COLOR_NAME: Record<string, string> = {
   C: "Farblos",
 };
 
+const DIMS = {
+  xs: "w-3.5 h-3.5 text-[8px]",
+  sm: "w-4 h-4 text-[9px]",
+  md: "w-7 h-7 text-xs",
+  lg: "w-6 h-6 text-[11px]",
+} as const;
+
+/**
+ * Mana-Symbol wie auf den Karten: farbiger Kreis mit dem echten Symbol
+ * (Sonne, Tropfen, Schädel, Feuer, Baum, Farblos-Raute). Hybrid zeigt beide
+ * Farben geteilt, Phyrexia die Farbe; Zahlen/X einen grauen Kreis mit Zahl.
+ */
 export function ManaPip({
   symbol,
   size = "sm",
   title,
 }: {
   symbol: string;
-  size?: "xs" | "sm" | "md";
+  size?: keyof typeof DIMS;
   title?: string;
 }) {
   const s = symbol.toUpperCase();
-  const dims =
-    size === "xs" ? "w-3.5 h-3.5 text-[8px]" : size === "md" ? "w-7 h-7 text-xs" : "w-4 h-4 text-[9px]";
-  // Hybrid-/Phyrexia-Symbole: erste Farbe nehmen, sonst generisch grau.
-  const base = PIP_STYLE[s] ?? PIP_STYLE[s[0]] ?? "bg-zinc-600 text-white";
-  const label = PIP_STYLE[s] ? "" : s.replace("/", "");
+  const parts = s.split("/").filter((x) => MANA_PATHS[x]);
+  const main = parts[0];
+  const hybrid = parts.length >= 2 && parts[0] !== parts[1];
+  const background = hybrid
+    ? `linear-gradient(135deg, ${MANA_BG[parts[0]]} 0 50%, ${MANA_BG[parts[1]]} 50% 100%)`
+    : MANA_BG[main] ?? MANA_BG.C;
   return (
     <span
-      className={`inline-flex shrink-0 items-center justify-center rounded-full font-bold leading-none shadow-sm ${dims} ${base}`}
+      className={`inline-flex shrink-0 items-center justify-center rounded-full font-bold leading-none text-[#111] shadow-[0_1px_1px_rgba(0,0,0,0.5)] ${DIMS[size]}`}
+      style={{ background }}
       title={title ?? COLOR_NAME[s] ?? s}
       aria-hidden={title ? undefined : true}
     >
-      {label}
+      {main && !hybrid ? (
+        <svg viewBox="0 0 32 32" className="w-[72%] h-[72%]" aria-hidden focusable="false">
+          <path d={MANA_PATHS[main]} fill="#111" />
+        </svg>
+      ) : hybrid ? (
+        <svg viewBox="0 0 32 32" className="w-[78%] h-[78%]" aria-hidden focusable="false">
+          <g transform="translate(1 1) scale(0.5)"><path d={MANA_PATHS[parts[0]]} fill="#111" /></g>
+          <g transform="translate(15 15) scale(0.5)"><path d={MANA_PATHS[parts[1]]} fill="#111" /></g>
+        </svg>
+      ) : (
+        s.replace("/", "")
+      )}
     </span>
   );
 }

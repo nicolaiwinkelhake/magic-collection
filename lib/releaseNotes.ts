@@ -22,6 +22,19 @@ export type Release = {
 
 export const RELEASES: Release[] = [
   {
+    id: "2026-11-30e",
+    date: "2026-11-30",
+    title: "Echte Mana-Symbole",
+    items: [
+      {
+        icon: "🌳",
+        title: "Sonne, Tropfen, Schädel, Feuer, Baum",
+        text: "Die Farbfilter (Sammlung, Katalog, geteilte Sammlungen, Commander-Rangliste) zeigen jetzt die echten Mana-Symbole statt bunter Punkte – ebenso Manakosten und Farbidentität von Decks.",
+        href: "/collection",
+      },
+    ],
+  },
+  {
     id: "2026-11-30d",
     date: "2026-11-30",
     title: "Was geht raus, was kommt rein?",

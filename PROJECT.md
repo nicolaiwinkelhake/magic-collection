@@ -250,6 +250,10 @@ pro Deck (nach Farbidentität und schwächsten Kategorien). Dazu Unit-Tests
 
 ## Änderungsprotokoll (neueste zuerst)
 
+- **2026-11-30** Echte Mana-Symbole (`lib/manaSymbols.ts`: SVG-Pfade aus der „Mana“-Schrift von
+  Andrew Gioia, MIT; Farben wie `ms-cost`). `ManaPip` zeichnet W/U/B/R/G/C als Symbol, Hybrid
+  geteilt, Zahlen grau – genutzt in Farbfiltern (Filters, Commander-Rangliste), Manakosten,
+  Farbidentität.
 - **2026-11-30** Deck-Analyse: Rollen-Marken bei Tausch- und Ergänzungsvorschlägen
   (`lib/roleTag.ts`: Rollen wie Ramp/Removal, sonst Kartentyp) – rot für raus, grün für rein.
 - **2026-11-30** Wunschliste zeigt Trade-Status je Karte (`lib/wishlistTradeStatus.ts`): „⇄ angefragt
