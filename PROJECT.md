@@ -251,6 +251,12 @@ pro Deck (nach Farbidentität und schwächsten Kategorien). Dazu Unit-Tests
 
 ## Änderungsprotokoll (neueste zuerst)
 
+- **2026-12-01** Import-Fehler behoben (Migration 051): Ohne „Doppelte erhöhen“ gingen Karten
+  verloren, die im selben Import mehrfach vorkamen und in verschiedenen Paketen landeten
+  (zweites Paket → „schon vorhanden“). `import_cards_batch(…, p_job_started)`: Einträge, die
+  erst seit Importbeginn (Serverzeit des ersten Pakets) existieren, werden erhöht. Nicht
+  gefundene Namen werden jetzt am Paket in `import_batches.result.not_found` vermerkt.
+  Anlass: René (30 übersprungene Zeilen in einem Import in eine leere Sammlung).
 - **2026-11-30** Binder-Ansicht (PR #140) auf Wunsch wieder entfernt.
 - **2026-11-30** Echte Mana-Symbole (`lib/manaSymbols.ts`: SVG-Pfade aus der „Mana“-Schrift von
   Andrew Gioia, MIT; Farben wie `ms-cost`). `ManaPip` zeichnet W/U/B/R/G/C als Symbol, Hybrid
