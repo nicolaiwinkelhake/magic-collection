@@ -22,6 +22,19 @@ export type Release = {
 
 export const RELEASES: Release[] = [
   {
+    id: "2026-12-01",
+    date: "2026-12-01",
+    title: "Karten per Liste entfernen",
+    items: [
+      {
+        icon: "➖",
+        title: "Wie Importieren, nur löschen",
+        text: "In Sammlung und Wunschliste gibt es jetzt „Karten per Liste entfernen“: Liste einfügen (z. B. „2x Sol Ring“, auch deutsche Namen oder „(M11) 149“ für eine bestimmte Version), Vorschau prüfen – mit Hinweis, wenn eine Karte in einem Deck steckt –, dann entfernen. Danke für die Idee, Nils!",
+        href: "/collection",
+      },
+    ],
+  },
+  {
     id: "2026-11-30e",
     date: "2026-11-30",
     title: "Echte Mana-Symbole",

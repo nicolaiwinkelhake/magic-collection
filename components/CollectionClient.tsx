@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { BulkRemove } from "@/components/BulkRemove";
 import { useRouter } from "next/navigation";
 import { Filters, type FilterState } from "@/components/Filters";
 import { CardGrid } from "@/components/CardGrid";
@@ -267,6 +268,11 @@ export function CollectionClient({
         folders={folders}
         defaultFolderId={folder !== ALL && folder !== UNSORTED ? folder : null}
         onFoldersChanged={() => router.refresh()}
+      />
+      <BulkRemove
+        kind="collection"
+        cards={initialCards}
+        deckNames={Object.fromEntries(Object.entries(deckUses ?? {}).map(([id, uses]) => [id, uses.map((u) => u.deckName)]))}
       />
 
       {loadError && (
