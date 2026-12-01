@@ -251,6 +251,10 @@ pro Deck (nach Farbidentität und schwächsten Kategorien). Dazu Unit-Tests
 
 ## Änderungsprotokoll (neueste zuerst)
 
+- **2026-12-01** „Karten per Liste entfernen“ in Sammlung und Wunschliste (Wunsch von Nils):
+  `lib/bulkRemove.ts` (Zuordnung über englischen/deutschen Namen, Set/Nummer, Foil; ohne Angabe
+  zuerst günstigste Nicht-Foil-Version), `components/BulkRemove.tsx` (Vorschau mit Deck-Warnung,
+  nicht gefunden, zu wenig vorhanden), `/api/cards/bulk-remove` (Menge verringern, bei 0 löschen).
 - **2026-12-01** Import-Bericht: Knopf „Übersprungene nachbuchen (n)“ (nur Sammlung, Import ohne
   „Doppelte erhöhen“) – bucht die übersprungenen Zeilen nach Rückfrage erneut mit erhöhter Menge
   (Set/Foil/Scryfall-ID wie im Original). Der Bericht liegt im Browser (localStorage

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { BulkRemove } from "@/components/BulkRemove";
 import { statusFor, wishlistTradeStatus, type DeclinedItem, type TradeRow, type WishTradeStatus } from "@/lib/wishlistTradeStatus";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
@@ -288,6 +289,7 @@ export function WishlistClient({
         defaultFolderId={folder !== ALL && folder !== UNSORTED ? folder : null}
         onFoldersChanged={() => router.refresh()}
       />
+      {allItems.length > 0 && <BulkRemove kind="wishlist" items={allItems} />}
 
       {(friends.any > 0 || friendFilter) && (
         <div className="flex flex-wrap items-center gap-2" aria-label="Filter nach Freunden">
