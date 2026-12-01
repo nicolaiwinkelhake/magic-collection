@@ -251,6 +251,10 @@ pro Deck (nach Farbidentität und schwächsten Kategorien). Dazu Unit-Tests
 
 ## Änderungsprotokoll (neueste zuerst)
 
+- **2026-12-01** Import-Bericht: Knopf „Übersprungene nachbuchen (n)“ (nur Sammlung, Import ohne
+  „Doppelte erhöhen“) – bucht die übersprungenen Zeilen nach Rückfrage erneut mit erhöhter Menge
+  (Set/Foil/Scryfall-ID wie im Original). Der Bericht liegt im Browser (localStorage
+  `import-job-v1`), der Server kennt die Kartennamen der Pakete nicht.
 - **2026-12-01** Import-Fehler behoben (Migration 051): Ohne „Doppelte erhöhen“ gingen Karten
   verloren, die im selben Import mehrfach vorkamen und in verschiedenen Paketen landeten
   (zweites Paket → „schon vorhanden“). `import_cards_batch(…, p_job_started)`: Einträge, die

@@ -258,6 +258,35 @@ export function ImportForm({
     void runJob();
   }
 
+  // Übersprungene Zeilen erneut buchen – diesmal mit erhöhter Menge. Hilft, wenn
+  // Karten fälschlich als „schon vorhanden“ galten (z. B. mehrfach in der Datei
+  // vor der Korrektur vom 01.12.2026).
+  async function rebookSkipped() {
+    const current = jobRef.current;
+    if (!current) return;
+    const skipped = current.batches.flatMap((b) => b.items.filter((it) => b.results[it.i]?.status === "skipped"));
+    if (!skipped.length) return;
+    const n = skipped.reduce((s, it) => s + it.quantity, 0);
+    if (
+      !window.confirm(
+        `${n} übersprungene ${n === 1 ? "Karte" : "Karten"} zusätzlich in die Sammlung buchen?\n\nDie Menge der vorhandenen Einträge wird um diese Exemplare erhöht. Nur sinnvoll, wenn du die Karten wirklich zusätzlich hast (z. B. weil sie mehrfach in der Datei standen).`,
+      )
+    )
+      return;
+    const entries: SourceEntry[] = skipped.map((it) => ({
+      name: it.name,
+      quantity: it.quantity,
+      foil: it.foil,
+      scryfallId: it.scryfallId,
+      set: it.set,
+      collectorNumber: it.collectorNumber,
+      line: it.lines[0] ?? 0,
+    }));
+    const built = await buildJob(entries, { source: `Nachtrag: ${current.source}`, mode: current.mode, allowDuplicates: true });
+    setJob({ ...built, folderId: current.folderId ?? null, folderName: current.folderName ?? null });
+    await runJob();
+  }
+
   function downloadNotImported() {
     if (!job) return;
     const blob = new Blob([notImportedCsv(job)], { type: "text/csv;charset=utf-8" });
@@ -433,6 +462,15 @@ export function ImportForm({
                       className="btn-primary h-9 px-3"
                     >
                       Unterbrochenen Import fortsetzen
+                    </button>
+                  )}
+                  {target === "collection" && !job.allowDuplicates && summary.skipped.items > 0 && (
+                    <button
+                      onClick={() => void rebookSkipped()}
+                      className="bg-zinc-800 border border-amber-500/40 hover:border-amber-400 rounded-md px-3 py-1.5 text-sm text-amber-200"
+                      title="Übersprungene Zeilen erneut buchen und die Menge erhöhen"
+                    >
+                      Übersprungene nachbuchen ({summary.skipped.cards})
                     </button>
                   )}
                   {notImportedCount > 0 && (
