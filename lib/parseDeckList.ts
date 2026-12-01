@@ -3,7 +3,8 @@ export type ParsedEntry = { name: string; quantity: number; foil: boolean; set?:
 // Set-Code + Sammlernummer, wie Moxfield, Archidekt und MTG Arena sie
 // exportieren: "Sol Ring (C21) 263", "Island (ltr) 715", "Opt (PLST) XLN-65",
 // "Forest (UNF) 239★". Die Nummer ist optional ("Sol Ring (C21)").
-const PRINT = /\s*\(([a-z0-9]{2,6})\)(?:\s+([0-9a-z][0-9a-z★†\-]*))?/i;
+// Auch so, wie es auf der Karte steht: "#259" oder "259/342" (Gesamtzahl wird ignoriert).
+const PRINT = /\s*\(([a-z0-9]{2,6})\)(?:\s+#?([0-9a-z][0-9a-z★†\-]*)(?:\/\d+)?)?/i;
 
 // Entfernt Kategorie-Tags und Marker aus Kartennamen.
 // Beispiel: "Sol Ring [Ramp] ^Have^" → "Sol Ring"
