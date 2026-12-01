@@ -7,7 +7,7 @@ import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { haptic } from "@/lib/haptics";
 
-type Prompt = { id: string; title: string; body: string; yes_label: string; no_label: string };
+type Prompt = { id: string; kind: string; title: string; body: string; yes_label: string; no_label: string };
 
 export function UserPrompts() {
   const supabase = useMemo(() => createClient(), []);
@@ -23,7 +23,7 @@ export function UserPrompts() {
     let timer: ReturnType<typeof setInterval> | null = null;
     supabase
       .from("user_prompts")
-      .select("id, title, body, yes_label, no_label")
+      .select("id, kind, title, body, yes_label, no_label")
       .is("answered_at", null)
       .order("created_at")
       .then(({ data }) => {
@@ -45,6 +45,8 @@ export function UserPrompts() {
 
   const current = queue[0];
   if (!visible || !current) return null;
+  // reine Nachricht (kind "info"): nur ein Knopf, Antwort wird nur als „gelesen“ gespeichert
+  const info = current.kind === "info";
 
   async function answer(yes: boolean) {
     setBusy(true);
@@ -83,7 +85,7 @@ export function UserPrompts() {
     >
       <div className="w-full max-w-md rounded-3xl border border-white/10 bg-zinc-900 p-5 space-y-4 shadow-2xl">
         <div className="space-y-2">
-          <p className="text-xs font-semibold uppercase tracking-[0.12em] text-indigo-300">Frage an dich</p>
+          <p className="text-xs font-semibold uppercase tracking-[0.12em] text-indigo-300">{info ? "Nachricht für dich" : "Frage an dich"}</p>
           <h2 className="text-lg font-semibold">{current.title}</h2>
           <p className="text-sm text-zinc-300 whitespace-pre-line">{current.body}</p>
         </div>
@@ -94,6 +96,11 @@ export function UserPrompts() {
             <button type="button" onClick={next} className="btn-primary w-full">Schließen</button>
           </div>
         ) : (
+          info ? (
+            <button type="button" onClick={() => void answer(true)} disabled={busy} className="btn-primary w-full">
+              {busy ? "…" : current.yes_label}
+            </button>
+          ) : (
           <div className="grid grid-cols-2 gap-2">
             <button type="button" onClick={() => void answer(false)} disabled={busy} className="btn-secondary">
               {current.no_label}
@@ -102,6 +109,7 @@ export function UserPrompts() {
               {busy ? "…" : current.yes_label}
             </button>
           </div>
+          )
         )}
       </div>
     </div>

@@ -251,6 +251,9 @@ pro Deck (nach Farbidentität und schwächsten Kategorien). Dazu Unit-Tests
 
 ## Änderungsprotokoll (neueste zuerst)
 
+- **2026-12-01** `user_prompts` kann jetzt auch reine Nachrichten (`kind = 'info'`, ein Knopf,
+  Kopfzeile „Nachricht für dich“) – für Nutzer ohne Push-Mitteilungen. Erste Nachricht an Nils:
+  „🎄 Türchen 1 – Karten per Liste entfernen“.
 - **2026-12-01** „Karten per Liste entfernen“ in Sammlung und Wunschliste (Wunsch von Nils):
   `lib/bulkRemove.ts` (Zuordnung über englischen/deutschen Namen, Set/Nummer, Foil; ohne Angabe
   zuerst günstigste Nicht-Foil-Version), `components/BulkRemove.tsx` (Vorschau mit Deck-Warnung,
