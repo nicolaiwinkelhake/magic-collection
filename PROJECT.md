@@ -251,6 +251,9 @@ pro Deck (nach Farbidentität und schwächsten Kategorien). Dazu Unit-Tests
 
 ## Änderungsprotokoll (neueste zuerst)
 
+- **2026-12-01** „Karten per Liste entfernen“: Vorschau zeigt je Zeile alle passenden Versionen
+  mit −/+ (Vorschlag vorbelegt: günstigste Nicht-Foil); `RemovalPlan.groups`, `stepsFromTakes`.
+  Anlass: 5 Sol-Ring-Versionen, die Vorschau zeigte nur die automatisch gewählte.
 - **2026-12-01** `user_prompts` kann jetzt auch reine Nachrichten (`kind = 'info'`, ein Knopf,
   Kopfzeile „Nachricht für dich“) – für Nutzer ohne Push-Mitteilungen. Erste Nachricht an Nils:
   „🎄 Türchen 1 – Karten per Liste entfernen“.
