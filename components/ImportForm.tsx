@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { ListFormatHelp } from "@/components/ListFormatHelp";
 import { WishlistCleanup } from "@/components/WishlistCleanup";
 import { useRouter } from "next/navigation";
 import { fileToEntries, textToEntries } from "@/lib/importSource";
@@ -358,6 +359,7 @@ export function ImportForm({
             Ein Kartenname pro Zeile. Menge per „2x Name“, Foil per „Name *F*“.
             Gleiche Karten werden zusammengezählt.
           </p>
+          <ListFormatHelp />
           <textarea
             value={text}
             onChange={(e) => setText(e.target.value)}

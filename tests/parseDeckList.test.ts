@@ -67,4 +67,8 @@ describe("parseDeckList – Druck (Set + Nummer)", () => {
   it("verwechselt Foil-Marker nicht mit einem Set", () => {
     expect(parseDeckList("3 Island (foil)")[0]).toEqual({ name: "Island", quantity: 3, foil: true });
   });
+  it("Nummer so, wie sie auf der Karte steht: #259 und 259/342", () => {
+    expect(parseDeckList("Sol Ring (C13) #259")[0]).toMatchObject({ name: "Sol Ring", set: "c13", collectorNumber: "259" });
+    expect(parseDeckList("2 Sol Ring (C13) 259/342 *F*")[0]).toMatchObject({ name: "Sol Ring", quantity: 2, foil: true, set: "c13", collectorNumber: "259" });
+  });
 });

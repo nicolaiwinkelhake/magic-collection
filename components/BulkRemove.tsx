@@ -3,6 +3,7 @@
 // Karten per Liste entfernen – wie Importieren, nur löschen. Liste einfügen
 // (Format wie beim Import), Vorschau prüfen, dann entfernen.
 import { useEffect, useMemo, useState } from "react";
+import { ListFormatHelp } from "@/components/ListFormatHelp";
 import { useRouter } from "next/navigation";
 import { textToEntries } from "@/lib/importSource";
 import { planRemoval, planWishlistRemoval, stepsFromTakes, type RemovableCard, type RemoveEntry } from "@/lib/bulkRemove";
@@ -89,9 +90,10 @@ export function BulkRemove(props: Props) {
       {open && (
         <>
           <p className="text-xs text-zinc-400">
-            Eine Karte pro Zeile wie beim Import, z. B. „2x Sol Ring“, „1 Lightning Bolt (M11) 149“ oder „Counterspell *F*“. Deutsche Namen gehen auch. Du siehst erst eine Vorschau.
-            {props.kind === "collection" ? " Ohne Set wird zuerst die günstigste Nicht-Foil-Version entfernt." : " Entfernt alle Versionen der Karte."}
+            Eine Karte pro Zeile wie beim Import, z. B. „2x Sol Ring“. Du siehst erst eine Vorschau
+            {props.kind === "collection" ? " und kannst dort die Version wählen." : "; entfernt werden alle Versionen der Karte."}
           </p>
+          <ListFormatHelp />
           <textarea
             value={text}
             onChange={(e) => {

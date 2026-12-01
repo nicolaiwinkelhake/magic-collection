@@ -251,6 +251,9 @@ pro Deck (nach Farbidentität und schwächsten Kategorien). Dazu Unit-Tests
 
 ## Änderungsprotokoll (neueste zuerst)
 
+- **2026-12-01** Hilfe „So schreibst du die Liste“ (`components/ListFormatHelp.tsx`) beim Import und
+  beim Entfernen: Format `[Anzahl] Name (SET) Nummer *F*`, Beispiele, wo Set-Kürzel und Nummer auf
+  der Karte bzw. in der App stehen. Parser erkennt jetzt auch „#259“ und „259/342“.
 - **2026-12-01** „Karten per Liste entfernen“: Vorschau zeigt je Zeile alle passenden Versionen
   mit −/+ (Vorschlag vorbelegt: günstigste Nicht-Foil); `RemovalPlan.groups`, `stepsFromTakes`.
   Anlass: 5 Sol-Ring-Versionen, die Vorschau zeigte nur die automatisch gewählte.
