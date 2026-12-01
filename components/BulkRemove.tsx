@@ -2,10 +2,12 @@
 
 // Karten per Liste entfernen – wie Importieren, nur löschen. Liste einfügen
 // (Format wie beim Import), Vorschau prüfen, dann entfernen.
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { textToEntries } from "@/lib/importSource";
-import { planRemoval, planWishlistRemoval, type RemovableCard, type RemoveEntry } from "@/lib/bulkRemove";
+import { planRemoval, planWishlistRemoval, stepsFromTakes, type RemovableCard, type RemoveEntry } from "@/lib/bulkRemove";
+import { formatEur } from "@/lib/format";
+import { basePrice } from "@/lib/valuation";
 import { haptic } from "@/lib/haptics";
 
 type Props =
@@ -23,8 +25,17 @@ export function BulkRemove(props: Props) {
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState<string | null>(null);
 
-  const collectionPlan = useMemo(() => (entries && props.kind === "collection" ? planRemoval(entries, props.cards) : null), [entries, props]);
-  const wishPlan = useMemo(() => (entries && props.kind === "wishlist" ? planWishlistRemoval(entries, props.items) : null), [entries, props]);
+  const cards = props.kind === "collection" ? props.cards : null;
+  const wishItems = props.kind === "wishlist" ? props.items : null;
+  const collectionPlan = useMemo(() => (entries && cards ? planRemoval(entries, cards) : null), [entries, cards]);
+  // Wie viele Exemplare je Eintrag gehen – vorbelegt mit dem Vorschlag, per −/+ änderbar
+  const [takes, setTakes] = useState<Record<string, number>>({});
+  useEffect(() => {
+    setTakes(collectionPlan ? Object.fromEntries(collectionPlan.steps.map((s) => [s.id, s.remove])) : {});
+  }, [collectionPlan]);
+  const steps = useMemo(() => (cards ? stepsFromTakes(cards, takes) : []), [cards, takes]);
+  const setTake = (c: RemovableCard, n: number) => setTakes((t) => ({ ...t, [c.id]: Math.max(0, Math.min(c.quantity, n)) }));
+  const wishPlan = useMemo(() => (entries && wishItems ? planWishlistRemoval(entries, wishItems) : null), [entries, wishItems]);
 
   function preview() {
     setDone(null);
@@ -45,7 +56,7 @@ export function BulkRemove(props: Props) {
       res = await fetch("/api/cards/bulk-remove", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ items: collectionPlan.steps.map((s) => ({ id: s.id, remove: s.remove })) }),
+        body: JSON.stringify({ items: steps.map((s) => ({ id: s.id, remove: s.remove })) }),
       }).catch(() => null);
     } else if (wishPlan) {
       res = await fetch("/api/wishlist", { method: "DELETE", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ids: wishPlan.ids }) }).catch(() => null);
@@ -64,7 +75,7 @@ export function BulkRemove(props: Props) {
     router.refresh();
   }
 
-  const total = collectionPlan ? collectionPlan.steps.reduce((n, s) => n + s.remove, 0) : wishPlan?.ids.length ?? 0;
+  const total = collectionPlan ? steps.reduce((n, s) => n + s.remove, 0) : wishPlan?.ids.length ?? 0;
   const notFound = collectionPlan?.notFound ?? wishPlan?.notFound ?? [];
   const where = props.kind === "collection" ? "Sammlung" : "Wunschliste";
 
@@ -99,23 +110,49 @@ export function BulkRemove(props: Props) {
             </button>
           ) : (
             <div className="space-y-3">
-              {collectionPlan && collectionPlan.steps.length > 0 && (
-                <ul className="max-h-[45dvh] overflow-y-auto rounded-xl border border-white/10 divide-y divide-white/5 text-sm">
-                  {collectionPlan.steps.map((s) => {
-                    const decks = props.kind === "collection" ? props.deckNames?.[s.id] ?? [] : [];
+              {collectionPlan && collectionPlan.groups.length > 0 && (
+                <div className="max-h-[50dvh] overflow-y-auto space-y-2">
+                  {collectionPlan.groups.map((g, gi) => {
+                    const chosen = g.candidates.reduce((n, x) => n + (takes[x.card.id] ?? 0), 0);
                     return (
-                      <li key={s.id} className="px-3 py-2">
-                        <p className="flex items-baseline gap-2 min-w-0">
-                          <span className="shrink-0 tabular-nums text-rose-300">−{s.remove}</span>
-                          <span className="min-w-0 truncate">{s.name}</span>
-                          <span className="shrink-0 text-xs text-zinc-500 uppercase">{s.set}{s.foil ? " · Foil" : ""}</span>
-                          <span className="ml-auto shrink-0 text-xs text-zinc-400">{s.remaining > 0 ? `bleibt ${s.remaining}` : "weg"}</span>
+                      <div key={gi} className="rounded-xl border border-white/10">
+                        <p className="flex items-baseline justify-between gap-2 px-3 pt-2 text-xs text-zinc-400">
+                          <span className="min-w-0 truncate">{lineOf(g.entry)}</span>
+                          {g.candidates.length > 1 && <span className="shrink-0">{g.candidates.length} Versionen · wähle aus</span>}
                         </p>
-                        {decks.length > 0 && <p className="text-xs text-amber-300 truncate">⚠ steckt in {decks.join(", ")}</p>}
-                      </li>
+                        <ul className="divide-y divide-white/5 text-sm">
+                          {g.candidates.map(({ card }) => {
+                            const n = takes[card.id] ?? 0;
+                            const decks = props.kind === "collection" ? props.deckNames?.[card.id] ?? [] : [];
+                            return (
+                              <li key={card.id} className={`px-3 py-2 ${n ? "" : "opacity-60"}`}>
+                                <div className="flex items-center gap-2 min-w-0">
+                                  <span className="min-w-0 flex-1">
+                                    <span className="block truncate">{card.name}</span>
+                                    <span className="block text-xs text-zinc-500 uppercase truncate">
+                                      {card.set_code} {card.collector_number}
+                                      {card.foil ? " · Foil" : ""} · {formatEur(basePrice(card))}
+                                      <span className="normal-case"> · {n ? (card.quantity - n > 0 ? `bleibt ${card.quantity - n}` : "weg") : `hast ${card.quantity}`}</span>
+                                    </span>
+                                  </span>
+                                  <span className="shrink-0 flex items-center gap-1">
+                                    <button type="button" onClick={() => setTake(card, n - 1)} disabled={n <= 0} className="icon-btn w-8 h-8 disabled:opacity-30" aria-label={`${card.name} ${card.set_code}: eins weniger entfernen`}>−</button>
+                                    <span className={`w-6 text-center tabular-nums ${n ? "text-rose-300 font-semibold" : "text-zinc-500"}`}>{n}</span>
+                                    <button type="button" onClick={() => setTake(card, n + 1)} disabled={n >= card.quantity} className="icon-btn w-8 h-8 disabled:opacity-30" aria-label={`${card.name} ${card.set_code}: eins mehr entfernen`}>+</button>
+                                  </span>
+                                </div>
+                                {n > 0 && decks.length > 0 && <p className="text-xs text-amber-300 truncate">⚠ steckt in {decks.join(", ")}</p>}
+                              </li>
+                            );
+                          })}
+                        </ul>
+                        {chosen !== g.entry.quantity && (
+                          <p className="px-3 pb-2 text-xs text-amber-300">Gewählt: {chosen} von {g.entry.quantity}</p>
+                        )}
+                      </div>
                     );
                   })}
-                </ul>
+                </div>
               )}
               {wishPlan && wishPlan.names.length > 0 && (
                 <ul className="max-h-[45dvh] overflow-y-auto rounded-xl border border-white/10 divide-y divide-white/5 text-sm">

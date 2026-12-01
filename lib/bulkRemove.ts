@@ -20,8 +20,12 @@ export type RemovableCard = {
 };
 
 export type RemovalStep = { id: string; name: string; set: string | null; foil: boolean; remove: number; remaining: number };
+/** Je Zeile: alle passenden Versionen mit Vorschlag, wie viele davon gehen */
+export type RemovalGroup = { entry: RemoveEntry; candidates: Array<{ card: RemovableCard; take: number }> };
+
 export type RemovalPlan = {
   steps: RemovalStep[];
+  groups: RemovalGroup[];
   /** Zeilen ohne passenden Eintrag */
   notFound: RemoveEntry[];
   /** Zeilen, von denen weniger vorhanden war als angegeben */
@@ -35,7 +39,7 @@ const matchesName = (c: RemovableCard, key: string) => cardKey(c.name) === key |
 export function planRemoval(entries: RemoveEntry[], cards: RemovableCard[]): RemovalPlan {
   const left = new Map(cards.map((c) => [c.id, c.quantity]));
   const steps = new Map<string, RemovalStep>();
-  const plan: RemovalPlan = { steps: [], notFound: [], short: [], otherVersion: [] };
+  const plan: RemovalPlan = { steps: [], groups: [], notFound: [], short: [], otherVersion: [] };
 
   for (const e of entries) {
     const key = cardKey(e.name);
@@ -56,6 +60,8 @@ export function planRemoval(entries: RemoveEntry[], cards: RemovableCard[]): Rem
     // Ohne genaue Angabe: zuerst Nicht-Foil, dann die günstigste Version (Wertvolles bleibt)
     pool.sort((a, b) => Number(a.foil) - Number(b.foil) || basePrice(a) - basePrice(b));
     let need = e.quantity;
+    const group: RemovalGroup = { entry: e, candidates: pool.map((card) => ({ card, take: 0 })) };
+    plan.groups.push(group);
     for (const c of pool) {
       if (need <= 0) break;
       const have = left.get(c.id) ?? 0;
@@ -63,6 +69,7 @@ export function planRemoval(entries: RemoveEntry[], cards: RemovableCard[]): Rem
       if (take <= 0) continue;
       left.set(c.id, have - take);
       need -= take;
+      group.candidates.find((x) => x.card.id === c.id)!.take = take;
       const s = steps.get(c.id) ?? { id: c.id, name: c.name, set: c.set_code, foil: c.foil, remove: 0, remaining: c.quantity };
       s.remove += take;
       s.remaining = c.quantity - s.remove;
@@ -89,4 +96,14 @@ export function planWishlistRemoval(entries: RemoveEntry[], items: Array<{ id: s
     }
   }
   return { ids: Array.from(ids), names: Array.from(names), notFound };
+}
+
+/** Aus (geänderten) Mengen je Eintrag die Schritte bilden. */
+export function stepsFromTakes(cards: RemovableCard[], takes: Record<string, number>): RemovalStep[] {
+  return cards
+    .filter((c) => (takes[c.id] ?? 0) > 0)
+    .map((c) => {
+      const remove = Math.min(c.quantity, takes[c.id]);
+      return { id: c.id, name: c.name, set: c.set_code, foil: c.foil, remove, remaining: c.quantity - remove };
+    });
 }

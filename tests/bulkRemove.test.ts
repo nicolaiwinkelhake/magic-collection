@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { planRemoval, planWishlistRemoval, type RemovableCard, type RemoveEntry } from "@/lib/bulkRemove";
+import { planRemoval, planWishlistRemoval, stepsFromTakes, type RemovableCard, type RemoveEntry } from "@/lib/bulkRemove";
 
 const card = (id: string, name: string, o: Partial<RemovableCard> = {}): RemovableCard => ({
   id, name, name_de: null, set_code: "m11", collector_number: "1", foil: false, quantity: 1, price_eur: 1, price_eur_foil: 3, ...o,
@@ -44,6 +44,13 @@ describe("Karten per Liste entfernen", () => {
     expect(p.notFound.map((x) => x.name)).toEqual(["Black Lotus"]);
     expect(p.steps).toEqual([{ id: "a", name: "Sol Ring", set: "m11", foil: false, remove: 2, remaining: 0 }]);
     expect(p.short).toEqual([{ entry: e("Sol Ring", 3), found: 1 }]);
+  });
+
+  it("Gruppen: alle Versionen als Auswahl, Vorschlag vorbelegt; Schritte aus geänderten Mengen", () => {
+    const cards = [card("a", "Sol Ring", { set_code: "c13", price_eur: 1.2 }), card("b", "Sol Ring", { set_code: "who", foil: true }), card("c", "Sol Ring", { set_code: "soc", price_eur: 1.4 })];
+    const p = planRemoval([e("Sol Ring")], cards);
+    expect(p.groups[0].candidates.map((x) => [x.card.id, x.take])).toEqual([["a", 1], ["c", 0], ["b", 0]]);
+    expect(stepsFromTakes(cards, { a: 0, b: 1, c: 1 }).map((s) => s.id)).toEqual(["b", "c"]);
   });
 
   it("Wunschliste: alle Versionen einer Karte", () => {
