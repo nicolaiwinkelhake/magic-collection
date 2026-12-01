@@ -86,14 +86,15 @@ async function sendBatch(
   batch: ImportBatch,
   allowDuplicates: boolean,
   folderId: string | null,
-): Promise<ImportBatch> {
+  jobStartedAt: string | null,
+): Promise<ImportBatch & { createdAt?: string | null }> {
   let lastError = "Unbekannter Fehler";
   for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
     try {
       const res = await fetch(endpoint, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ batchKey: batch.key, allowDuplicates, folderId, items: batch.items }),
+        body: JSON.stringify({ batchKey: batch.key, allowDuplicates, folderId, jobStartedAt, items: batch.items }),
       });
       const data = await res.json().catch(() => ({}));
       // Ohne Ergebnisliste (z. B. Umleitung auf eine HTML-Seite) gilt das
@@ -101,7 +102,7 @@ async function sendBatch(
       if (res.ok && Array.isArray(data.results)) {
         const results: ImportBatch["results"] = {};
         for (const r of data.results ?? []) results[r.i] = { status: r.status, cardName: r.cardName };
-        return { ...batch, status: "done", replayed: data.replayed, error: undefined, results };
+        return { ...batch, status: "done", replayed: data.replayed, error: undefined, results, createdAt: data.createdAt ?? null };
       }
       lastError = data.error ?? `Server antwortet mit ${res.status}`;
       if (res.status === 401) return { ...batch, status: "error", error: "Nicht angemeldet – bitte neu einloggen" };
@@ -181,9 +182,14 @@ export function ImportForm({
         const batch = current.batches[idx];
         if (batch.status === "done") continue;
         setActiveBatch(idx);
-        const updated = await sendBatch(cfg.endpoint, batch, current.allowDuplicates, current.folderId ?? null);
+        const { createdAt, ...updated } = await sendBatch(cfg.endpoint, batch, current.allowDuplicates, current.folderId ?? null, current.startedAt ?? null);
         const latest = jobRef.current!;
-        setJob({ ...latest, batches: latest.batches.map((b, j) => (j === idx ? updated : b)) });
+        setJob({
+          ...latest,
+          // erster gebuchter Paket-Zeitpunkt = Importbeginn (Serverzeit)
+          startedAt: latest.startedAt ?? createdAt ?? null,
+          batches: latest.batches.map((b, j) => (j === idx ? updated : b)),
+        });
       }
     } finally {
       setActiveBatch(null);

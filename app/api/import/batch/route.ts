@@ -34,6 +34,10 @@ export async function POST(request: Request) {
   const folderId: string | null =
     typeof body?.folderId === "string" && /^[0-9a-f-]{36}$/i.test(body.folderId) ? body.folderId : null;
   const items: BatchItem[] = Array.isArray(body?.items) ? body.items : [];
+  // Serverzeit des ersten Pakets dieses Imports (Migration 051): Karten, die erst
+  // in diesem Import angelegt wurden, zählen bei Mehrfachnennung immer mit.
+  const jobStartedAt: string | null =
+    typeof body?.jobStartedAt === "string" && !Number.isNaN(Date.parse(body.jobStartedAt)) ? body.jobStartedAt : null;
 
   if (!/^[a-f0-9-]{16,128}$/i.test(batchKey)) {
     return Response.json({ error: "Ungültiger Paket-Schlüssel" }, { status: 400 });
@@ -101,6 +105,7 @@ export async function POST(request: Request) {
   const groups = Array.from(rows.values());
   const statusByItem = new Map<number, string>();
   let replayed = false;
+  let createdAt: string | null = null;
 
   if (groups.length) {
     const { data, error } = await supabase.rpc("import_cards_batch", {
@@ -108,12 +113,14 @@ export async function POST(request: Request) {
       p_rows: groups.map((g) => g.row),
       p_allow_duplicates: allowDuplicates,
       p_folder_id: folderId,
+      p_job_started: jobStartedAt,
     });
     if (error) {
       console.error("Import: Speichern fehlgeschlagen", error);
       return Response.json({ error: `Speichern fehlgeschlagen: ${error.message}` }, { status: 500 });
     }
     replayed = Boolean(data?.replayed);
+    createdAt = typeof data?.created_at === "string" ? data.created_at : null;
     for (const r of (data?.rows ?? []) as Array<{ i: number; status: string }>) {
       for (const member of groups[r.i]?.members ?? []) statusByItem.set(member, r.status);
     }
@@ -128,5 +135,14 @@ export async function POST(request: Request) {
     };
   });
 
-  return Response.json({ results, replayed });
+  // Nicht gefundene Namen am Paket vermerken (zur Fehlersuche, z. B. „es fehlen Karten“)
+  const notFound = items.filter((it) => !resolved.has(it.i)).map((it) => [it.quantity, it.name, it.set, it.collectorNumber].filter(Boolean).join(" "));
+  if (notFound.length && groups.length && !replayed) {
+    const { data: row } = await supabase.from("import_batches").select("result").eq("user_id", user.id).eq("batch_key", batchKey).maybeSingle();
+    if (row?.result) {
+      await supabase.from("import_batches").update({ result: { ...(row.result as object), not_found: notFound } }).eq("user_id", user.id).eq("batch_key", batchKey);
+    }
+  }
+
+  return Response.json({ results, replayed, createdAt });
 }

@@ -44,6 +44,8 @@ export type ImportJob = {
   folderId?: string | null;
   /** Anzeigename des Zielordners für den Bericht */
   folderName?: string | null;
+  /** Serverzeit des ersten gebuchten Pakets – Mehrfachnennungen in diesem Import zählen mit */
+  startedAt?: string | null;
 };
 
 export type SourceEntry = {
