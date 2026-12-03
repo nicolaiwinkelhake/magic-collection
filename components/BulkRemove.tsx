@@ -82,10 +82,22 @@ export function BulkRemove(props: Props) {
 
   return (
     <div className={`rounded-xl border border-white/10 ${open ? "bg-zinc-900/80 p-4 space-y-3" : "bg-white/5"}`}>
-      <button type="button" onClick={() => setOpen((v) => !v)} aria-expanded={open} className={`w-full flex items-center gap-3 text-left ${open ? "" : "px-4 py-3"}`}>
-        <span className="grid place-items-center w-8 h-8 rounded-full bg-rose-500/20 text-rose-200 shrink-0" aria-hidden>−</span>
-        <span className="min-w-0 flex-1 font-medium">Karten per Liste entfernen</span>
-        <span className="text-zinc-500 text-sm" aria-hidden>{open ? "▲" : "▼"}</span>
+      {/* gleicher Aufbau wie „Karten importieren“ (Schriftgröße, Symbol, Pfeil) */}
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        aria-expanded={open}
+        className={`w-full flex items-center justify-between gap-3 text-sm font-medium ${open ? "" : "px-4 py-3"}`}
+      >
+        <span className="flex items-center gap-2">
+          <span className="grid place-items-center w-7 h-7 rounded-full bg-rose-500 text-white text-lg leading-none" aria-hidden>
+            −
+          </span>
+          Karten per Liste entfernen
+        </span>
+        <span className={`text-zinc-500 transition ${open ? "rotate-180" : ""}`} aria-hidden>
+          ▾
+        </span>
       </button>
       {open && (
         <>
