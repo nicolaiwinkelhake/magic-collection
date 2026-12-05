@@ -68,6 +68,8 @@ supabase/
 - **cards**: Sammlung pro Nutzer. Eindeutig je `(user_id, scryfall_id, foil, language)`
   (Migration 041), Mengen über `quantity`. Preisfelder + `price_updated_at`.
   Preis-Fallback überall: Normal → Foil (Foil-only-Drucke) bzw. Foil → Normal.
+  `for_trade` (Migration 052): Eintrag zum Tauschen freigegeben (⇄-Marke, Filter „⇄ Tausch“,
+  auch in der geteilten Sammlung über `shared_collection`).
 - **folders** / **folder_entries**: Ordner als Tags (eine Karte in mehreren Ordnern).
 - **wishlist**: Wunschliste (eigene, RLS), Ordner wie Sammlung.
 - **push_subscriptions**, **notification_prefs**, **wishlist_alerts**: Mitteilungen.
@@ -251,6 +253,10 @@ pro Deck (nach Farbidentität und schwächsten Kategorien). Dazu Unit-Tests
 
 ## Änderungsprotokoll (neueste zuerst)
 
+- **2026-12-05** Karten zum Tauschen freigeben (Migration 052 `cards.for_trade`): Schalter
+  „Zum Tauschen freigegeben“ im Kartendetail, Mehrfachauswahl „⇄ Tauschen“/„⇄ Nicht tauschen“
+  (`POST /api/cards/for-trade`), gelbe ⇄-Marke auf der Kachel und Filter-Chip „⇄ Tausch“ in
+  Sammlung und geteilter Sammlung (Freunde sehen, was abgegeben wird).
 - **2026-12-05** Trades: Unter eigenen Karten („Du gibst“) steht „🃏 im Deck: …“, wenn die Karte in
   einem eigenen Deck steckt (Name/Vorderseite). Fix: Trade-Karten liefen auf dem Handy rechts aus dem
   Bild (Raster ohne `grid-cols-1`, Spalte wuchs mit langen Namen).

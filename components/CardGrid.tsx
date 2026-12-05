@@ -183,6 +183,26 @@ export function CardGrid({
     router.refresh();
   }
 
+  // Mehrfachauswahl: zum Tauschen freigeben bzw. zurücknehmen (optimistisch)
+  async function setForTrade(ids: string[], value: boolean) {
+    const set = new Set(ids);
+    setLocal((prev) => prev.map((c) => (set.has(c.id) ? { ...c, for_trade: value } : c)));
+    setSelected(new Set());
+    setSelectMode(false);
+    const res = await fetch("/api/cards/for-trade", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ids, value }),
+    }).catch(() => null);
+    if (!res?.ok) {
+      setLocal((prev) => prev.map((c) => (set.has(c.id) ? { ...c, for_trade: !value } : c)));
+      setErrorMsg("Tausch-Freigabe konnte nicht gespeichert werden.");
+      return;
+    }
+    haptic("success");
+    router.refresh();
+  }
+
   async function removeCards(ids: string[]) {
     setBusy(true);
     setErrorMsg(null);
@@ -327,6 +347,7 @@ export function CardGrid({
                 {deckUses[card.id]?.length ? <DeckBadge uses={deckUses[card.id]} /> : null}
                 {owned?.[card.id] ? <OwnedBadge count={owned[card.id]} /> : null}
                 {ownerLabels?.[card.id] ? <OwnerBadge name={ownerLabels[card.id]} shifted={selectMode} /> : null}
+                {card.for_trade ? <TradeBadge shifted={selectMode} lowered={!!ownerLabels?.[card.id]} /> : null}
               </span>
               {selectMode && (
                 <span
@@ -533,6 +554,11 @@ export function CardGrid({
                 secondary: [
                   { label: "Ordner", onClick: () => setFolderIds([...selected]) },
                   ...(decks.length ? [{ label: "Deck", onClick: () => setDeckFor([...selected]) }] : []),
+                  {
+                    // alle gewählten schon freigegeben → zurücknehmen, sonst freigeben
+                    label: ordered.filter((c) => selected.has(c.id)).every((c) => c.for_trade) ? "⇄ Nicht tauschen" : "⇄ Tauschen",
+                    onClick: () => void setForTrade([...selected], !ordered.filter((c) => selected.has(c.id)).every((c) => c.for_trade)),
+                  },
                 ],
               })}
           busy={busy}
@@ -727,9 +753,31 @@ export function CardGrid({
                       {folderNames(editing) || "Keinem Ordner"} ▾
                     </button>
                   </div>
+
+                  <div className="flex items-center justify-between gap-3 px-3 py-2.5">
+                    <span className="min-w-0">
+                      <span className="block text-sm text-zinc-300">Zum Tauschen freigegeben</span>
+                      <span className="block text-[11px] text-zinc-500">Freunde sehen ⇄ und können danach filtern</span>
+                    </span>
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={!!editing.for_trade}
+                      aria-label="Zum Tauschen freigegeben"
+                      disabled={busy}
+                      onClick={() => patch(editing, { for_trade: !editing.for_trade })}
+                      className={`relative shrink-0 w-11 h-6 rounded-full transition disabled:opacity-50 ${editing.for_trade ? "bg-amber-500" : "bg-white/15"}`}
+                    >
+                      <span className={`absolute top-0.5 w-5 h-5 rounded-full bg-white shadow transition-all ${editing.for_trade ? "left-[1.375rem]" : "left-0.5"}`} />
+                    </button>
+                  </div>
                 </div>
 
                   </>
+                )}
+
+                {readOnly && editing.for_trade && (
+                  <p className="rounded-xl bg-amber-500/10 border border-amber-400/25 px-3 py-2 text-sm text-amber-200">⇄ Zum Tauschen freigegeben</p>
                 )}
 
                 {deckUses[editing.id]?.length ? (
@@ -948,3 +996,15 @@ function DeckBadge({ uses }: { uses: DeckUse[] }) {
   );
 }
 
+
+// ⇄ = zum Tauschen freigegeben (Migration 052)
+function TradeBadge({ shifted, lowered }: { shifted: boolean; lowered: boolean }) {
+  return (
+    <span
+      className={`absolute ${lowered ? "top-7" : "top-1.5"} ${shifted ? "left-9" : "left-1.5"} rounded-md bg-amber-500/95 px-1 py-0.5 text-[10px] font-bold text-zinc-950 ring-1 ring-white/30`}
+      title="Zum Tauschen freigegeben"
+    >
+      ⇄
+    </span>
+  );
+}

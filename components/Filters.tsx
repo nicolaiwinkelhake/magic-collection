@@ -31,6 +31,8 @@ export type FilterState = {
   set: string;
   sort: SortKey;
   group: GroupKey;
+  /** nur zum Tauschen freigegebene Karten (Migration 052) */
+  forTrade?: boolean;
 };
 
 // Suchleiste mit Lupe, darunter eine wischbare Chip-Leiste (Farben als
@@ -42,7 +44,10 @@ export function Filters({
   sets,
   setLabels,
   popularSort = false,
+  tradeFilter = false,
 }: {
+  /** Chip „⇄ Tausch“ (nur Sammlung / geteilte Sammlungen) */
+  tradeFilter?: boolean;
   state: FilterState;
   onChange: (next: FilterState) => void;
   sets: string[];
@@ -125,6 +130,18 @@ export function Filters({
             );
           })}
         </div>
+
+        {tradeFilter && (
+          <button
+            type="button"
+            onClick={() => onChange({ ...state, forTrade: !state.forTrade })}
+            aria-pressed={!!state.forTrade}
+            className={chip(!!state.forTrade)}
+            title="Nur Karten, die zum Tauschen freigegeben sind"
+          >
+            ⇄ Tausch
+          </button>
+        )}
 
         {RARITIES.map((r) => (
           <button
