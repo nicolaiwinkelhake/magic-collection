@@ -12,6 +12,7 @@ import { myDeckUses, ownedFor, ownedText, type OwnIndex } from "@/lib/ownedMatch
 import { useMyCollection, type MyDecks } from "@/lib/useMyCollection";
 import { basketCount, basketValue, loadDrafts, saveDrafts, withDraft, type TradeDrafts } from "@/lib/tradeBasket";
 import { haptic } from "@/lib/haptics";
+import { TradeEditor, type EditableTrade } from "@/components/TradeEditor";
 
 type TradeItem = {
   name: string;
@@ -24,11 +25,13 @@ type TradeItem = {
   id?: string;
 };
 
-type TradeAction = "accept" | "complete" | "decline" | "remove_item";
+type TradeAction = "accept" | "complete" | "decline";
 
 type Trade = {
   id: string;
   status: "pending" | "accepted" | "completed" | "declined" | "cancelled";
+  name?: string | null;
+  awaiting_id?: string | null;
   note: string | null;
   created_at: string;
   resolved_at: string | null;
@@ -64,49 +67,15 @@ export function TradesClient({
 }: {
   currentUserId: string;
   trades: Trade[];
-  friends: string[];
+  friends: Array<{ id: string; email: string }>;
 }) {
   const router = useRouter();
   // eigene Sammlung: zeigt bei Karten, die man bekommt, ob man sie schon hat
   const mine = useMyCollection();
-  const [partnerEmail, setPartnerEmail] = useState(friends[0] ?? "");
-  const [give, setGive] = useState("");
-  const [receive, setReceive] = useState("");
-  const [note, setNote] = useState("");
-  const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
-  const [formOpen, setFormOpen] = useState(false);
-
-  async function submitTrade(e: React.FormEvent) {
-    e.preventDefault();
-    setLoading(true);
-    setMessage(null);
-
-    const res = await fetch("/api/trades", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ partnerEmail, give, receive, note }),
-    });
-    const data = await res.json();
-    setLoading(false);
-
-    if (!res.ok) {
-      haptic("error");
-      setMessage(`Fehler: ${data.error}`);
-      return;
-    }
-
-    haptic("success");
-    setGive("");
-    setReceive("");
-    setNote("");
-    setMessage(
-      data.notFound?.length
-        ? `Trade vorgeschlagen. Nicht gefunden: ${data.notFound.join(", ")}`
-        : "Trade vorgeschlagen."
-    );
-    router.refresh();
-  }
+  // Trade-Editor: neu anlegen ("new") oder bestehenden Trade bearbeiten
+  const [editor, setEditor] = useState<"new" | EditableTrade | null>(null);
+  const friendList = friends.map((f) => ({ id: f.id, name: f.email.split("@")[0] }));
 
   async function respond(id: string, action: TradeAction, extra: { itemIds?: string[]; itemId?: string } = {}) {
     const res = await fetch(`/api/trades/${id}`, {
@@ -130,88 +99,38 @@ export function TradesClient({
       <TradeDraftList />
 
       {/* Neuer Trade */}
-      <div className="surface p-4">
-        <button onClick={() => setFormOpen(!formOpen)} aria-expanded={formOpen} className="w-full flex items-center gap-3 text-left font-medium">
-          <span className="grid place-items-center w-8 h-8 rounded-full bg-gradient-to-br from-indigo-400 to-indigo-600 shadow-glow text-lg leading-none" aria-hidden>
-            {formOpen ? "−" : "+"}
-          </span>
-          <span className="flex-1">Neuen Trade vorschlagen</span>
-          <span className={`text-zinc-500 transition ${formOpen ? "rotate-180" : ""}`} aria-hidden>▾</span>
-        </button>
-
-        {formOpen && (
-          <form onSubmit={submitTrade} className="mt-3 space-y-3">
-            {friends.length === 0 ? (
-              <p className="text-sm text-zinc-400">
-                Du brauchst zuerst einen bestätigten Freund.{" "}
-                <Link href="/friends" className="text-indigo-400 hover:underline">
-                  Freund hinzufügen
-                </Link>
-              </p>
-            ) : (
-              <>
-                <div className="space-y-1">
-                  <label className="text-sm text-zinc-400">Handelspartner</label>
-                  <select
-                    value={partnerEmail}
-                    onChange={(e) => setPartnerEmail(e.target.value)}
-                    className="input"
-                  >
-                    {friends.map((f) => (
-                      <option key={f} value={f}>
-                        {f}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div className="grid sm:grid-cols-2 gap-3">
-                  <div className="space-y-1">
-                    <label className="text-sm text-emerald-400">
-                      Ich gebe ab
-                    </label>
-                    <textarea
-                      value={give}
-                      onChange={(e) => setGive(e.target.value)}
-                      rows={4}
-                      placeholder={"1x Sol Ring\nArcane Signet"}
-                      className="input font-mono text-sm"
-                    />
-                  </div>
-                  <div className="space-y-1">
-                    <label className="text-sm text-indigo-400">
-                      Ich bekomme
-                    </label>
-                    <textarea
-                      value={receive}
-                      onChange={(e) => setReceive(e.target.value)}
-                      rows={4}
-                      placeholder={"Cyclonic Rift"}
-                      className="input font-mono text-sm"
-                    />
-                  </div>
-                </div>
-
-                <input
-                  value={note}
-                  onChange={(e) => setNote(e.target.value)}
-                  placeholder="Notiz (optional)"
-                  className="input text-sm"
-                />
-
-                <button
-                  type="submit"
-                  disabled={loading}
-                  className="btn-primary"
-                >
-                  {loading ? "Sende..." : "Trade vorschlagen"}
-                </button>
-              </>
-            )}
-          </form>
+      <div className="surface p-4 space-y-2">
+        {friends.length === 0 ? (
+          <p className="text-sm text-zinc-400">
+            Du brauchst zuerst einen bestätigten Freund.{" "}
+            <Link href="/friends" className="text-indigo-400 hover:underline">
+              Freund hinzufügen
+            </Link>
+          </p>
+        ) : (
+          <button onClick={() => setEditor("new")} className="w-full flex items-center gap-3 text-left font-medium">
+            <span className="grid place-items-center w-8 h-8 rounded-full bg-gradient-to-br from-indigo-400 to-indigo-600 shadow-glow text-lg leading-none" aria-hidden>
+              +
+            </span>
+            <span className="flex-1">Neuen Trade erstellen</span>
+            <span className="text-zinc-500" aria-hidden>›</span>
+          </button>
         )}
-        {message && <p className="text-sm text-zinc-300 mt-2">{message}</p>}
+        {message && <p className="text-sm text-zinc-300">{message}</p>}
       </div>
+      {editor && (
+        <TradeEditor
+          currentUserId={currentUserId}
+          friends={friendList}
+          trade={editor === "new" ? undefined : editor}
+          onClose={() => setEditor(null)}
+          onSaved={(msg) => {
+            setEditor(null);
+            setMessage(msg);
+            router.refresh();
+          }}
+        />
+      )}
 
       {/* Historie */}
       <section className="space-y-4">
@@ -225,6 +144,7 @@ export function TradesClient({
               trade={trade}
               currentUserId={currentUserId}
               onRespond={respond}
+              onEdit={(t) => setEditor(t)}
               own={mine.own}
               myDecks={mine.myDecks}
             />
@@ -239,12 +159,14 @@ function TradeCard({
   trade,
   currentUserId,
   onRespond,
+  onEdit,
   own,
   myDecks,
 }: {
   trade: Trade;
   currentUserId: string;
   onRespond: (id: string, action: TradeAction, extra?: { itemIds?: string[]; itemId?: string }) => void;
+  onEdit: (t: EditableTrade) => void;
   own: OwnIndex | null;
   myDecks: MyDecks | null;
 }) {
@@ -253,8 +175,10 @@ function TradeCard({
   // Offener Trade: Anfragender kann einzelne Karten entfernen, der Partner
   // wählt, welche Karten er annimmt (anfangs alle).
   const pending = trade.status === "pending";
-  const canPick = pending && trade.partner_id === currentUserId && trade.items.every((i) => i.id);
-  const canRemove = pending && trade.proposer_id === currentUserId && trade.items.every((i) => i.id);
+  // Wer zustimmen muss: anfangs der Partner, nach einem Gegenangebot die andere Seite
+  const awaiting = trade.awaiting_id ?? trade.partner_id;
+  const myTurn = pending && awaiting === currentUserId;
+  const canPick = myTurn && trade.items.every((i) => i.id);
   const [picked, setPicked] = useState<Set<string>>(() => new Set(trade.items.map((i) => i.id ?? "")));
   const isPicked = (i: TradeItem) => !canPick || picked.has(i.id ?? "");
   const togglePick = (i: TradeItem) =>
@@ -265,14 +189,6 @@ function TradeCard({
       return n;
     });
   const pickedCount = trade.items.filter(isPicked).length;
-  const [busyItem, setBusyItem] = useState<string | null>(null);
-  async function removeItem(i: TradeItem) {
-    const last = trade.items.length === 1;
-    if (!confirm(last ? `„${i.name}“ entfernen? Es ist die letzte Karte – der Trade wird damit zurückgezogen.` : `„${i.name}“ aus dem Trade entfernen?`)) return;
-    setBusyItem(i.id!);
-    await onRespond(trade.id, "remove_item", { itemId: i.id });
-    setBusyItem(null);
-  }
   // Kartendetail: antippen zeigt Bild, Set und Nummer zum Raussuchen
   const [viewing, setViewing] = useState<number | null>(null);
   const ordered = [...myItems, ...theirItems];
@@ -340,18 +256,8 @@ function TradeCard({
           )}
         </span>
         <span className={`shrink-0 tabular-nums ${isPicked(i) ? "text-zinc-500" : "text-zinc-600 line-through"}`}>{formatEur(i.price)}</span>
-        {!canRemove && <span className="shrink-0 text-zinc-600" aria-hidden>›</span>}
+        <span className="shrink-0 text-zinc-600" aria-hidden>›</span>
       </button>
-      {canRemove && (
-        <button
-          onClick={() => void removeItem(i)}
-          disabled={busyItem !== null}
-          aria-label={`${i.name} aus dem Trade entfernen`}
-          className="shrink-0 grid place-items-center w-8 h-8 rounded-full text-zinc-500 hover:text-red-300 hover:bg-red-500/10 disabled:opacity-40"
-        >
-          {busyItem === i.id ? "…" : "✕"}
-        </button>
-      )}
     </li>
   );
 
@@ -363,10 +269,19 @@ function TradeCard({
     : trade.proposer_email;
 
   // Annehmen darf nur der Partner eines offenen Trades
-  const canAccept =
-    trade.status === "pending" && trade.partner_id === currentUserId;
-  const canCancel =
-    trade.status === "pending" && trade.proposer_id === currentUserId;
+  const canAccept = myTurn;
+  const canCancel = pending && !myTurn;
+  const canEdit = trade.status === "pending" || trade.status === "accepted";
+  const edit = () =>
+    onEdit({
+      id: trade.id,
+      name: trade.name ?? null,
+      note: trade.note,
+      status: trade.status,
+      otherId: trade.proposer_id === currentUserId ? trade.partner_id : trade.proposer_id,
+      otherName: otherEmail.split("@")[0],
+      items: trade.items,
+    });
   // Angenommen = vereinbart; beide können durchführen (Karten umbuchen) oder absagen
   const agreed = trade.status === "accepted";
   const [completing, setCompleting] = useState(false);
@@ -381,14 +296,20 @@ function TradeCard({
 
   return (
     <div className="surface p-4 space-y-3">
-      <div className="flex items-center justify-between">
-        <div>
-          <span className="text-sm text-zinc-400">
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          {trade.name && <p className="font-semibold truncate">{trade.name}</p>}
+          <span className="block text-sm text-zinc-400 truncate">
             mit {otherEmail.split("@")[0]} · {formatDate(trade.created_at)}
           </span>
+          {pending && (
+            <span className={`block text-xs ${myTurn ? "text-amber-300" : "text-zinc-500"}`}>
+              {myTurn ? "Du bist dran: annehmen, ablehnen oder ändern" : `Wartet auf ${otherEmail.split("@")[0]}`}
+            </span>
+          )}
         </div>
         <span
-          className={`text-xs rounded-full px-2 py-0.5 border ${STATUS_STYLE[trade.status]}`}
+          className={`shrink-0 text-xs rounded-full px-2 py-0.5 border ${STATUS_STYLE[trade.status]}`}
         >
           {STATUS_LABEL[trade.status]}
         </span>
@@ -470,8 +391,8 @@ function TradeCard({
         </p>
       )}
 
-      {(canAccept || canCancel) && (
-        <div className="flex gap-2 pt-1">
+      {(canAccept || canCancel || canEdit) && (
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 pt-1">
           {canAccept && (
             <button
               onClick={() => {
@@ -485,12 +406,17 @@ function TradeCard({
               {canPick && pickedCount < trade.items.length ? `Annehmen (${pickedCount} von ${trade.items.length})` : "Annehmen"}
             </button>
           )}
-          <button
+          {pending && <button
             onClick={() => onRespond(trade.id, "decline")}
             className="text-red-400 hover:underline text-sm"
           >
             {canCancel ? "Zurückziehen" : "Ablehnen"}
-          </button>
+          </button>}
+          {canEdit && (
+            <button onClick={edit} className="text-indigo-300 hover:underline text-sm">
+              ✏️ Bearbeiten
+            </button>
+          )}
         </div>
       )}
       {canAccept && (

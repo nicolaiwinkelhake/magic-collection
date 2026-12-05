@@ -89,7 +89,9 @@ supabase/
 - **trades** / **trade_items**: Handelsvorschläge + Positionen. Status (Migration 053):
   `pending` → `accepted` (Partner nimmt an = Einigung, keine Kartenbewegung) → `completed`
   (`complete_trade()`, einer der beiden, bucht um, `completed_at`); `declined`/`cancelled`
-  (vereinbarte Trades können beide absagen). `from_user_id`
+  (vereinbarte Trades können beide absagen). Migration 055: `name` (optional) und `awaiting_id`
+  (wer zustimmen muss – anfangs der Partner; nach `edit_trade()` mit Kartenänderung die andere Seite,
+  Status wieder `pending`). accept/decline richten sich nach `awaiting_id`. `from_user_id`
   je Position bestimmt die Richtung. Preis zum Trade-Zeitpunkt wird festgehalten.
 - **card_price_history**: globaler Preisverlauf je `(scryfall_id, captured_on)`.
 - **collection_value_history**: Tages-Snapshot des Gesamtwerts je Nutzer.
@@ -256,6 +258,12 @@ pro Deck (nach Farbidentität und schwächsten Kategorien). Dazu Unit-Tests
 
 ## Änderungsprotokoll (neueste zuerst)
 
+- **2026-12-05** Trades erstellen/benennen/bearbeiten (Migration 055): `components/TradeEditor.tsx`
+  (Bottom-Sheet: Name, Partner, Suche in eigener und geteilter Sammlung, „Per Name hinzufügen“,
+  Wertbilanz) ersetzt das Textformular in „Trades“; „✏️ Bearbeiten“ an offenen/vereinbarten Trades
+  (Karten entfernen ↶/✕, hinzufügen). `edit_trade()` → Gegenangebot, `awaiting_id` = andere Seite,
+  Push „Trade geändert“. Trade-Karte zeigt Name und „Du bist dran“/„Wartet auf …“.
+  Positionsaufbau in `lib/tradeItemsServer.ts` (Anlegen + Bearbeiten). Inline-✕ des Anfragenden entfällt.
 - **2026-12-05** Farbfilter „Farblos“ (◇, Code `C`) in `Filters` (Sammlung, Geteilt, Katalog) und
   `CommanderRanking`; schließt Farben aus und umgekehrt. Treffer = Karten ohne Farbe. Migration 054:
   `catalog_browse` versteht `p_colors = '{C}'` (Bedingung gezielt ersetzt).
