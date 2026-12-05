@@ -16,6 +16,8 @@ export type Card = {
   oracle_text: string | null;
   quantity: number;
   foil: boolean;
+  /** zum Tauschen freigegeben (Migration 052) */
+  for_trade?: boolean;
   price_eur: number | null;
   price_eur_foil: number | null;
   price_updated_at: string | null;

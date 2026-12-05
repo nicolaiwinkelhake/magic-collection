@@ -22,6 +22,25 @@ export type Release = {
 
 export const RELEASES: Release[] = [
   {
+    id: "2026-12-05",
+    date: "2026-12-05",
+    title: "Karten zum Tauschen freigeben",
+    items: [
+      {
+        icon: "⇄",
+        title: "Tausch-Freigabe",
+        text: "Markiere im Kartendetail oder per Mehrfachauswahl, welche Karten du abgeben würdest. Sie tragen ein gelbes ⇄ – Freunde sehen das in deiner geteilten Sammlung und filtern mit „⇄ Tausch“ danach.",
+        href: "/collection",
+      },
+      {
+        icon: "🃏",
+        title: "Trades: Karte im Deck?",
+        text: "Bei deinen Karten in einem Trade steht jetzt, ob sie in einem deiner Decks stecken.",
+        href: "/trades",
+      },
+    ],
+  },
+  {
     id: "2026-12-01",
     date: "2026-12-01",
     title: "Karten per Liste entfernen",

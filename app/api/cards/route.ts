@@ -8,7 +8,7 @@ export async function PATCH(request: Request) {
   const { supabase, user } = await requireUser();
   if (!user) return unauthorized();
 
-  const { id, quantity, foil, condition, language, scryfallId } = await request.json();
+  const { id, quantity, foil, condition, language, scryfallId, for_trade } = await request.json();
   if (!id) return NextResponse.json({ error: "Keine Karte angegeben" }, { status: 400 });
 
   const { data: row, error: rowError } = await supabase
@@ -32,6 +32,7 @@ export async function PATCH(request: Request) {
     updates.quantity = q;
   }
   if (condition !== undefined) updates.condition = condition;
+  if (for_trade !== undefined) updates.for_trade = Boolean(for_trade);
   const targetLanguage =
     language !== undefined && typeof language === "string" && /^[a-z]{2,3}$/i.test(language) ? language.toUpperCase() : ((row.language as string) ?? "EN");
   if (language !== undefined) updates.language = targetLanguage;
