@@ -28,6 +28,7 @@ const COLORS = [
   { key: "B", label: "Schwarz" },
   { key: "R", label: "Rot" },
   { key: "G", label: "Grün" },
+  { key: "C", label: "Farblos" },
 ] as const;
 
 export function commanderHref(name: string, pair = false) {
@@ -45,15 +46,21 @@ export function CommanderRanking({ mine, top, rankedUpTo }: { mine: RankedComman
     let l = tab === "mine" ? mine : top;
     if (tab === "top" && onlyOwned) l = l.filter((c) => c.owned);
     // Farbfilter wie bei EDHREC: Farbidentität enthält alle gewählten Farben
-    if (colors.size) l = l.filter((c) => Array.from(colors).every((k) => c.colors.includes(k)));
+    if (colors.has("C")) l = l.filter((c) => c.colors.length === 0);
+    else if (colors.size) l = l.filter((c) => Array.from(colors).every((k) => c.colors.includes(k)));
     return l;
   }, [tab, mine, top, colors, onlyOwned]);
 
   const ownedInTop = top.filter((c) => c.owned).length;
+  // Farblos (C) schließt Farben aus – und umgekehrt
   const toggle = (k: string) => setColors((s) => {
     const n = new Set(s);
     if (n.has(k)) n.delete(k);
-    else n.add(k);
+    else if (k === "C") return new Set(["C"]);
+    else {
+      n.delete("C");
+      n.add(k);
+    }
     return n;
   });
 

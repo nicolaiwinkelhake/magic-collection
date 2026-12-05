@@ -10,6 +10,7 @@ const COLOR_OPTIONS = [
   { code: "B", label: "Schwarz" },
   { code: "R", label: "Rot" },
   { code: "G", label: "Grün" },
+  { code: "C", label: "Farblos" },
 ];
 
 const RARITIES = [
@@ -59,9 +60,12 @@ export function Filters({
   const [moreOpen, setMoreOpen] = useState(false);
 
   function toggleColor(code: string) {
+    // Farblos (C) schließt Farben aus – und umgekehrt
     const colors = state.colors.includes(code)
       ? state.colors.filter((c) => c !== code)
-      : [...state.colors, code];
+      : code === "C"
+        ? ["C"]
+        : [...state.colors.filter((c) => c !== "C"), code];
     onChange({ ...state, colors });
   }
 

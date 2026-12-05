@@ -256,6 +256,9 @@ pro Deck (nach Farbidentität und schwächsten Kategorien). Dazu Unit-Tests
 
 ## Änderungsprotokoll (neueste zuerst)
 
+- **2026-12-05** Farbfilter „Farblos“ (◇, Code `C`) in `Filters` (Sammlung, Geteilt, Katalog) und
+  `CommanderRanking`; schließt Farben aus und umgekehrt. Treffer = Karten ohne Farbe. Migration 054:
+  `catalog_browse` versteht `p_colors = '{C}'` (Bedingung gezielt ersetzt).
 - **2026-12-05** Deck-Import: Schalter „Auch in die Sammlung buchen“ (Standard an, Wahl in
   localStorage `deck-import-to-collection`). Aus → `addToCollection: false`, kein Ordner; beim
   Ersetzen wird dann auch nichts aus der Sammlung abgezogen.

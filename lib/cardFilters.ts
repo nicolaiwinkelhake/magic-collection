@@ -54,7 +54,10 @@ export function filterAndSortCards<T extends FilterableCard>(cards: T[], filters
     if (filters.set && card.set_code !== filters.set) return false;
     if (type && !card.type_line?.toLowerCase().includes(type)) return false;
     // Farben: genau die gewählten (Blau = nur einfarbig blau; Blau + Weiß = nur blau-weiß)
-    if (filters.colors.length) {
+    if (filters.colors.includes("C")) {
+      // Farblos: keine Farbe (Artefakte, Eldrazi, Länder …)
+      if ((card.colors ?? []).length) return false;
+    } else if (filters.colors.length) {
       const cardColors = new Set(card.colors ?? []);
       if (cardColors.size !== filters.colors.length || !filters.colors.every((c) => cardColors.has(c))) return false;
     }
