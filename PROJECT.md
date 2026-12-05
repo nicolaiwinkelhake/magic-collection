@@ -251,6 +251,9 @@ pro Deck (nach Farbidentität und schwächsten Kategorien). Dazu Unit-Tests
 
 ## Änderungsprotokoll (neueste zuerst)
 
+- **2026-12-05** Trades: Unter eigenen Karten („Du gibst“) steht „🃏 im Deck: …“, wenn die Karte in
+  einem eigenen Deck steckt (Name/Vorderseite). Fix: Trade-Karten liefen auf dem Handy rechts aus dem
+  Bild (Raster ohne `grid-cols-1`, Spalte wuchs mit langen Namen).
 - **2026-12-03** „Karten per Liste entfernen“: Kopfzeile wie „Karten importieren“ (14 px, gleiches
   Symbol und Pfeil, rotes −).
 - **2026-12-01** Hilfe „So schreibst du die Liste“ (`components/ListFormatHelp.tsx`) beim Import und
