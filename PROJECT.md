@@ -256,6 +256,11 @@ pro Deck (nach Farbidentität und schwächsten Kategorien). Dazu Unit-Tests
 
 ## Änderungsprotokoll (neueste zuerst)
 
+- **2026-12-05** Deck-Import wie Sammlung: neue `components/DeckImport.tsx` (Kopf/Ordnerwahl inkl.
+  „+ Neuer Ordner“, `ListFormatHelp`, Link/Liste/CSV, Bericht mit „ins Deck gelegt“/„nicht gefunden“/
+  „mehrfach“ und „Nicht gefundene korrigieren“). `POST /api/decks/[id]/cards` liefert zusätzlich
+  `added` und `notFoundEntries`. Fix: Deck-Seite sprang nach `router.refresh` auf „Analyse“ zurück –
+  Reiter (`deck-tab:<id>`) und Bericht (`deck-import-report:<id>`) liegen in sessionStorage.
 - **2026-12-05** Trade annehmen ≠ durchführen (Migration 053): `accept_trade` setzt nur noch
   „Vereinbart“ (Bestand wird geprüft, nichts bewegt); neu `complete_trade()` bucht die Karten um
   (beide Seiten dürfen, nur einmal), `decline_trade` sagt vereinbarte Trades ab. `my_trades` liefert

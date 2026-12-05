@@ -255,7 +255,12 @@ export async function POST(
     await supabase.rpc("record_card_price", { p_scryfall_id: card.id, p_eur: eur, p_eur_foil: eurFoil });
   }
 
-  return NextResponse.json({ inserted, notFound, repeated });
+  // Für den Import-Bericht: was ins Deck kam und was nicht gefunden wurde (mit Menge)
+  const added = Array.from(groups.values()).map(({ card, foil, qty }) => ({
+    name: card.name, quantity: qty, foil, set: card.set ?? null, number: card.collector_number ?? null,
+  }));
+  const notFoundEntries = items.filter((it) => !resolved.has(it.i)).map((it) => ({ name: it.name || it.scryfallId!, quantity: it.quantity, foil: it.foil }));
+  return NextResponse.json({ inserted, notFound, repeated, added, notFoundEntries });
 }
 
 function imageUrlOf(card: ScryfallCard): string | null {
