@@ -258,6 +258,10 @@ pro Deck (nach Farbidentität und schwächsten Kategorien). Dazu Unit-Tests
 
 ## Änderungsprotokoll (neueste zuerst)
 
+- **2026-12-05** Sammlung im Trade durchstöbern: `components/TradeCollectionBrowser.tsx`
+  (Vollbild-Overlay über dem Trade-Editor, Filter/Sortierung wie in der Sammlung inkl. „⇄ Tausch“,
+  Raster mit „n/Menge“-Markierung, Antippen legt die Karte in den Trade). Je Seite ein Knopf
+  „Deine Sammlung / Sammlung von … durchstöbern“ in `TradeEditor.tsx`.
 - **2026-12-05** Trades erstellen/benennen/bearbeiten (Migration 055): `components/TradeEditor.tsx`
   (Bottom-Sheet: Name, Partner, Suche in eigener und geteilter Sammlung, „Per Name hinzufügen“,
   Wertbilanz) ersetzt das Textformular in „Trades“; „✏️ Bearbeiten“ an offenen/vereinbarten Trades

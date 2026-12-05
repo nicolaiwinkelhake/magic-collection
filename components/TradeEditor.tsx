@@ -12,8 +12,9 @@ import { formatEur } from "@/lib/format";
 import { addToBasket, basketPayload, basketValue, setBasketQty, type Basket, type BasketCard } from "@/lib/tradeBasket";
 import { Row, Thumb } from "@/components/TradeComposer";
 import { haptic } from "@/lib/haptics";
+import { TradeCollectionBrowser, type BrowsableCard } from "@/components/TradeCollectionBrowser";
 
-const COLS = "id, name, name_de, image_url, foil, quantity, price_eur, price_eur_foil, set_code";
+const COLS = "id, name, name_de, image_url, foil, quantity, price_eur, price_eur_foil, set_code, rarity, type_line, colors, cmc, for_trade";
 
 export type EditableTrade = {
   id: string;
@@ -25,7 +26,7 @@ export type EditableTrade = {
   items: Array<{ id?: string; name: string; image_url: string | null; foil: boolean; quantity: number; price: number | null; from_user_id: string }>;
 };
 
-type Pickable = BasketCard & { name_de?: string | null };
+type Pickable = BrowsableCard;
 
 export function TradeEditor({
   currentUserId,
@@ -55,6 +56,8 @@ export function TradeEditor({
   const [receiveText, setReceiveText] = useState("");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Sammlung durchstöbern: "mine" | "theirs" | null
+  const [browsing, setBrowsing] = useState<"mine" | "theirs" | null>(null);
 
   // Sammlungen erst bei Bedarf laden
   const [mine, setMine] = useState<Pickable[] | null>(null);
@@ -204,6 +207,17 @@ export function TradeEditor({
           onFocus={() => void (mineSide ? loadMine() : loadTheirs())}
           onPick={(c) => setBasket((x) => addToBasket(x, [c]))}
         />
+        <button
+          type="button"
+          onClick={() => {
+            void (mineSide ? loadMine() : loadTheirs());
+            setBrowsing(mineSide ? "mine" : "theirs");
+          }}
+          disabled={!mineSide && !partnerId}
+          className="btn-secondary w-full h-10 text-sm"
+        >
+          {mineSide ? "Deine Sammlung durchstöbern" : `Sammlung von ${partnerName} durchstöbern`}
+        </button>
         <details className="text-sm">
           <summary className="cursor-pointer text-xs text-zinc-400">Per Name hinzufügen (eine Karte pro Zeile)</summary>
           <textarea
@@ -280,6 +294,16 @@ export function TradeEditor({
           </button>
         </div>
       </div>
+      {browsing && (
+        <TradeCollectionBrowser
+          title={browsing === "mine" ? "Deine Sammlung" : `Sammlung von ${partnerName}`}
+          cards={browsing === "mine" ? mine : theirs?.owner === partnerId ? theirs.cards : null}
+          failed={browsing === "mine" ? mineErr : theirsErr}
+          basket={browsing === "mine" ? give : receive}
+          onAdd={(c) => (browsing === "mine" ? setGive : setReceive)((x) => addToBasket(x, [c]))}
+          onClose={() => setBrowsing(null)}
+        />
+      )}
     </div>
   );
 }
