@@ -29,7 +29,7 @@ export const RELEASES: Release[] = [
       {
         icon: "📥",
         title: "Deck-Import wie in der Sammlung",
-        text: "Im Deck unter „Karten“ → „Karten importieren“: gleiche Bedienung wie in der Sammlung mit Format-Hilfe, Ordnerwahl und Bericht. Nicht gefundene Karten lassen sich mit einem Tipp korrigieren und erneut importieren.",
+        text: "Im Deck unter „Karten“ → „Karten importieren“: gleiche Bedienung wie in der Sammlung mit Format-Hilfe, Ordnerwahl und Bericht. Nicht gefundene Karten lassen sich mit einem Tipp korrigieren und erneut importieren. Mit „Auch in die Sammlung buchen“ wählst du, ob die Karten nur ins Deck kommen.",
       },
       {
         icon: "🤝",

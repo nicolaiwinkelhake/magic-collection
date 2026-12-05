@@ -15,6 +15,8 @@ type Report = {
   source: string;
   at: string;
   replaced: boolean;
+  /** false: nur ins Deck, Sammlung unverändert */
+  toCollection?: boolean;
   added: Added[];
   notFound: Missing[];
   repeated: Array<{ name: string; count: number }>;
@@ -41,6 +43,19 @@ export function DeckImport({
   const [folderList, setFolderList] = useState(folders);
   const [folder, setFolder] = useState("");
   const [replace, setReplace] = useState(false);
+  // Karten zusätzlich in die Sammlung buchen? (Wahl wird im Browser gemerkt)
+  const [toCollection, setToCollectionState] = useState(true);
+  useEffect(() => {
+    try {
+      if (localStorage.getItem("deck-import-to-collection") === "0") setToCollectionState(false);
+    } catch {}
+  }, []);
+  const setToCollection = (v: boolean) => {
+    setToCollectionState(v);
+    try {
+      localStorage.setItem("deck-import-to-collection", v ? "1" : "0");
+    } catch {}
+  };
   const [running, setRunning] = useState<{ total: number; attempt: number } | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [report, setReport] = useState<Report | null>(null);
@@ -121,7 +136,7 @@ export function DeckImport({
           res = await fetch(`/api/decks/${deckId}/cards`, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ entries: parsed.entries, replace, folderId: folder || null }),
+            body: JSON.stringify({ entries: parsed.entries, replace, addToCollection: toCollection, folderId: toCollection ? folder || null : null }),
           });
         } catch {
           // Unklar, ob der Server schon geschrieben hat – nicht blind wiederholen.
@@ -141,7 +156,7 @@ export function DeckImport({
           } else setNotice(`Fehler: ${data.error ?? `Server antwortet mit ${res.status}`}`);
           return false;
         }
-        showReport({ source, at: new Date().toISOString(), replaced: replace, added: data.added ?? [], notFound, repeated: data.repeated ?? [] });
+        showReport({ source, at: new Date().toISOString(), replaced: replace, toCollection, added: data.added ?? [], notFound, repeated: data.repeated ?? [] });
         router.refresh();
         return true;
       }
@@ -182,6 +197,18 @@ export function DeckImport({
 
       {open && (
         <div className="mt-3 space-y-3">
+          <label className="flex items-start gap-2 text-sm cursor-pointer">
+            <input type="checkbox" checked={toCollection} onChange={(e) => setToCollection(e.target.checked)} disabled={busy} className="rounded mt-0.5" />
+            <span>
+              <span className="text-zinc-200">Auch in die Sammlung buchen</span>
+              <span className="block text-xs text-zinc-500">
+                {toCollection
+                  ? "Die Karten kommen ins Deck und zusätzlich in deine Sammlung."
+                  : "Nur ins Deck – deine Sammlung bleibt unverändert (z. B. wenn du die Karten schon hast oder erst planst)."}
+              </span>
+            </span>
+          </label>
+          {toCollection && (
           <label className="flex flex-wrap items-center gap-2 text-sm">
             <span className="text-zinc-400">In der Sammlung ablegen in</span>
             <select
@@ -211,9 +238,9 @@ export function DeckImport({
               <option value="__new">+ Neuer Ordner …</option>
             </select>
           </label>
+          )}
           <p className="text-sm text-zinc-400">
-            Ein Kartenname pro Zeile. Menge per „2x Name“, Foil per „Name *F*“. Die Karten kommen ins Deck und
-            zusätzlich in deine Sammlung.
+            Ein Kartenname pro Zeile. Menge per „2x Name“, Foil per „Name *F*“.
           </p>
           <ListFormatHelp />
           <div className="flex gap-2">
@@ -258,7 +285,10 @@ export function DeckImport({
           </div>
           <label className="flex items-start gap-2 text-sm text-zinc-400 cursor-pointer">
             <input type="checkbox" checked={replace} onChange={(e) => setReplace(e.target.checked)} disabled={busy} className="rounded mt-0.5" />
-            <span>Deckliste ersetzen (bisherige Karten außer dem Commander werden entfernt und aus der Sammlung abgezogen)</span>
+            <span>
+              Deckliste ersetzen (bisherige Karten außer dem Commander werden entfernt
+              {toCollection ? " und aus der Sammlung abgezogen" : "; die Sammlung bleibt unverändert"})
+            </span>
           </label>
           {notice && <p className="text-sm text-amber-400">{notice}</p>}
 
@@ -277,7 +307,7 @@ export function DeckImport({
           {report && (
             <section className="border-t border-zinc-800 pt-3 space-y-3" aria-live="polite">
               <h3 className="font-medium">
-                Import „{report.source}“{report.replaced && " · Deckliste ersetzt"}{" "}
+                Import „{report.source}“{report.replaced && " · Deckliste ersetzt"}{report.toCollection === false && " · nur Deck"}{" "}
                 <span className="text-xs text-zinc-500">{new Date(report.at).toLocaleString("de-DE")}</span>
               </h3>
               <ul className="grid grid-cols-2 sm:grid-cols-3 gap-2 text-sm">
