@@ -27,6 +27,12 @@ export const RELEASES: Release[] = [
     title: "Karten zum Tauschen freigeben",
     items: [
       {
+        icon: "✏️",
+        title: "Trades erstellen, benennen und bearbeiten",
+        text: "In „Trades“ legst du neue Trades direkt an: Karten aus deiner Sammlung und der geteilten Sammlung deines Freundes suchen (oder per Name eintragen) und dem Trade einen Namen geben. Offene und vereinbarte Trades lassen sich bearbeiten – Karten raus- und reinnehmen. Danach ist die andere Seite dran und nimmt den neuen Stand an.",
+        href: "/trades",
+      },
+      {
         icon: "◇",
         title: "Farbfilter „Farblos“",
         text: "Neben den fünf Farben gibt es jetzt das farblose Mana-Symbol als Filter – in Sammlung, geteilter Sammlung, Katalog und Commander-Rangliste. Es zeigt Karten ohne Farbe (Artefakte, Eldrazi, Länder …).",

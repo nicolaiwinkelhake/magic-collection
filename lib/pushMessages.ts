@@ -57,7 +57,13 @@ export const messages = {
   tradeAccepted: (by: string): PushMessage => ({
     kind: "trades",
     title: "Trade angenommen 🎉",
-    body: `${by} hat deinen Trade angenommen. Nach dem Tausch auf „Durchführen“ tippen.`,
+    body: `${by} hat den Trade angenommen. Nach dem Tausch auf „Durchführen“ tippen.`,
+    url: "/trades",
+  }),
+  tradeEdited: (by: string): PushMessage => ({
+    kind: "trades",
+    title: "Trade geändert ✏️",
+    body: `${by} hat einen Trade geändert – bitte prüfen und annehmen oder ablehnen.`,
     url: "/trades",
   }),
   tradeCompleted: (by: string): PushMessage => ({
@@ -75,7 +81,7 @@ export const messages = {
   tradeDeclined: (by: string): PushMessage => ({
     kind: "trades",
     title: "Trade abgelehnt",
-    body: `${by} hat deinen Trade abgelehnt.`,
+    body: `${by} hat den Trade abgelehnt.`,
     url: "/trades",
   }),
   friendRequest: (from: string): PushMessage => ({

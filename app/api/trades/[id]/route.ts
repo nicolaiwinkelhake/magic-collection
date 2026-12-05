@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { notify } from "@/lib/push";
 import { messages, nameOf } from "@/lib/pushMessages";
+import { buildFromCollections, buildFromText } from "@/lib/tradeItemsServer";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -19,7 +20,8 @@ export async function POST(
   }
 
   // "accept" (optional itemIds: nur diese Karten; Einigung, keine Kartenbewegung)
-  // | "complete" (Karten umbuchen) | "decline" (offen: ablehnen/zurückziehen,
+  // | "complete" (Karten umbuchen) | "edit" (name, note, removeItemIds,
+  // giveCards/receiveCards [{id, quantity}], giveText/receiveText) | "decline" (offen: ablehnen/zurückziehen,
   // angenommen: absagen) | "remove_item" (itemId)
   const body = await request.json().catch(() => ({}));
   const action = body.action;
@@ -43,8 +45,37 @@ export async function POST(
       return NextResponse.json({ error: error.message }, { status: 400 });
     }
     // Annehmen bewegt noch keine Karten – erst „complete“
-    await notifyProposer(supabase, params.id, user.id, messages.tradeAccepted(nameOf(user.email)));
+    await notifyOther(supabase, params.id, user.id, messages.tradeAccepted(nameOf(user.email)));
     return NextResponse.json({ status: "accepted" });
+  }
+
+  if (action === "edit") {
+    const { data: t } = await supabase.from("trades").select("proposer_id, partner_id").eq("id", params.id).maybeSingle();
+    if (!t) return NextResponse.json({ error: "Trade nicht gefunden" }, { status: 404 });
+    const other = t.proposer_id === user.id ? t.partner_id : t.proposer_id;
+    const fromCols = await buildFromCollections(supabase, user.id, other, body.giveCards, body.receiveCards);
+    if ("error" in fromCols) return NextResponse.json({ error: fromCols.error }, { status: fromCols.status });
+    const fromText = await buildFromText(body.giveText, body.receiveText, user.id, other);
+    const add = [...fromCols.items, ...fromText.items].map((i) => ({
+      from_user_id: i.from_user_id,
+      scryfall_id: i.scryfall_id,
+      name: i.name,
+      image_url: i.image_url,
+      foil: i.foil,
+      quantity: i.quantity,
+      price: i.price_eur_at_trade,
+    }));
+    const remove = Array.isArray(body.removeItemIds) ? body.removeItemIds.filter(isId) : [];
+    const { data: notifyId, error } = await supabase.rpc("edit_trade", {
+      p_trade_id: params.id,
+      p_name: typeof body.name === "string" ? body.name : null,
+      p_note: typeof body.note === "string" ? body.note : null,
+      p_remove: remove,
+      p_add: add,
+    });
+    if (error) return NextResponse.json({ error: error.message }, { status: 400 });
+    if (notifyId) await notify([notifyId as string], messages.tradeEdited(nameOf(user.email)));
+    return NextResponse.json({ status: "pending", changed: !!notifyId, notFound: fromText.notFound });
   }
 
   if (action === "complete") {
@@ -56,7 +87,7 @@ export async function POST(
   }
 
   if (action === "decline") {
-    const { data: before } = await supabase.from("trades").select("status").eq("id", params.id).maybeSingle();
+    const { data: before } = await supabase.from("trades").select("status, awaiting_id, partner_id").eq("id", params.id).maybeSingle();
     const { error } = await supabase.rpc("decline_trade", {
       p_trade_id: params.id,
     });
@@ -64,23 +95,11 @@ export async function POST(
       return NextResponse.json({ error: error.message }, { status: 400 });
     }
     if (before?.status === "accepted") await notifyOther(supabase, params.id, user.id, messages.tradeCancelled(nameOf(user.email)));
-    else await notifyProposer(supabase, params.id, user.id, messages.tradeDeclined(nameOf(user.email)));
+    else if ((before?.awaiting_id ?? before?.partner_id) === user.id) await notifyOther(supabase, params.id, user.id, messages.tradeDeclined(nameOf(user.email)));
     return NextResponse.json({ status: "resolved" });
   }
 
   return NextResponse.json({ error: "Unbekannte Aktion" }, { status: 400 });
-}
-
-// Der Anfragende erfährt, wie sein Partner entschieden hat (nicht, wenn er
-// seinen eigenen Trade zurückzieht).
-async function notifyProposer(
-  supabase: ReturnType<typeof createClient>,
-  tradeId: string,
-  actorId: string,
-  msg: Parameters<typeof notify>[1],
-) {
-  const { data } = await supabase.from("trades").select("proposer_id, partner_id").eq("id", tradeId).maybeSingle();
-  if (data && data.partner_id === actorId && data.proposer_id !== actorId) await notify([data.proposer_id], msg);
 }
 
 // Die jeweils andere Seite des Trades benachrichtigen.

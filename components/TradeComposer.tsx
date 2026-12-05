@@ -124,7 +124,7 @@ export function TradeComposer({
             <div className="mx-auto grid place-items-center w-14 h-14 rounded-full bg-emerald-500/20 text-2xl">✓</div>
             <div>
               <p className="text-lg font-semibold">Trade an {partner.name} geschickt</p>
-              <p className="text-sm text-zinc-400">Sobald {partner.name} annimmt, werden die Karten in beiden Sammlungen umgebucht.</p>
+              <p className="text-sm text-zinc-400">Nimmt {partner.name} an, seid ihr euch einig – umgebucht wird nach dem Tausch mit „Durchführen“.</p>
             </div>
             <div className="flex flex-col sm:flex-row gap-2 justify-center">
               <Link href="/trades" className="btn-primary">
@@ -240,7 +240,7 @@ export function TradeComposer({
   );
 }
 
-function Thumb({ card }: { card: BasketCard }) {
+export function Thumb({ card }: { card: BasketCard }) {
   return (
     <span className="relative shrink-0 w-9 h-[3.2rem] rounded-[4px] overflow-hidden bg-zinc-800">
       {card.image_url && <Image src={card.image_url} alt="" width={36} height={50} className="w-full h-full object-cover" />}
@@ -249,7 +249,7 @@ function Thumb({ card }: { card: BasketCard }) {
   );
 }
 
-function Row({ item, onQty }: { item: Basket[number]; onQty: (q: number) => void }) {
+export function Row({ item, onQty }: { item: Basket[number]; onQty: (q: number) => void }) {
   const { card, qty } = item;
   const unit = (card.foil ? card.price_eur_foil ?? card.price_eur : card.price_eur) ?? null;
   return (

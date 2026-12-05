@@ -14,7 +14,7 @@ export default async function TradesPage() {
   const { data: trades } = await supabase.rpc("my_trades");
   const { data: friendships } = await supabase.rpc("my_friendships");
 
-  const friends = uniqueFriends(friendships ?? []).map((f) => f.other_user_email);
+  const friends = uniqueFriends(friendships ?? []).map((f) => ({ id: f.other_user_id, email: f.other_user_email }));
 
   return (
     <TradesClient
