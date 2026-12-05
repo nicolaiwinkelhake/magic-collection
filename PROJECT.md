@@ -256,6 +256,9 @@ pro Deck (nach Farbidentität und schwächsten Kategorien). Dazu Unit-Tests
 
 ## Änderungsprotokoll (neueste zuerst)
 
+- **2026-12-05** Deck-Import: Schalter „Auch in die Sammlung buchen“ (Standard an, Wahl in
+  localStorage `deck-import-to-collection`). Aus → `addToCollection: false`, kein Ordner; beim
+  Ersetzen wird dann auch nichts aus der Sammlung abgezogen.
 - **2026-12-05** Deck-Import wie Sammlung: neue `components/DeckImport.tsx` (Kopf/Ordnerwahl inkl.
   „+ Neuer Ordner“, `ListFormatHelp`, Link/Liste/CSV, Bericht mit „ins Deck gelegt“/„nicht gefunden“/
   „mehrfach“ und „Nicht gefundene korrigieren“). `POST /api/decks/[id]/cards` liefert zusätzlich
