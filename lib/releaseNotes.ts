@@ -27,6 +27,11 @@ export const RELEASES: Release[] = [
     title: "Karten zum Tauschen freigeben",
     items: [
       {
+        icon: "📥",
+        title: "Deck-Import wie in der Sammlung",
+        text: "Im Deck unter „Karten“ → „Karten importieren“: gleiche Bedienung wie in der Sammlung mit Format-Hilfe, Ordnerwahl und Bericht. Nicht gefundene Karten lassen sich mit einem Tipp korrigieren und erneut importieren.",
+      },
+      {
         icon: "🤝",
         title: "Trade annehmen ≠ durchführen",
         text: "Annehmen heißt jetzt nur: ihr seid euch einig. Erst wenn ihr die Karten wirklich getauscht habt, tippt einer von euch auf „Durchführen“ – dann werden sie aus der einen Sammlung entfernt und der anderen hinzugefügt. Vereinbarte Trades lassen sich noch absagen.",

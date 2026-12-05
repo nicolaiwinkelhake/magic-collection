@@ -5,7 +5,7 @@ import { SaltPanel } from "@/components/SaltPanel";
 import { LegalityBadge, LegalityPanel, useCommanderLegality } from "@/components/LegalityPanel";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { fileToEntries, textToEntries, type ParsedSource } from "@/lib/importSource";
+import { DeckImport } from "@/components/DeckImport";
 import Image from "next/image";
 import {
   LineChart,
@@ -55,6 +55,7 @@ export function DeckDetailClient({
   missing = [],
   valueHistory = [],
   folders = [],
+  initialTab,
 }: {
   deck: Deck;
   initialCards: DeckCard[];
@@ -62,9 +63,28 @@ export function DeckDetailClient({
   valueHistory?: { captured_on: string; total_value_eur: number }[];
   /** eigene Ordner der Sammlung – Ziel für importierte Karten */
   folders?: { id: string; name: string }[];
+  /** Reiter aus der Adresse (?tab=…) – bleibt so auch nach einem Neuladen erhalten */
+  initialTab?: string;
 }) {
   const router = useRouter();
-  const [tab, setTab] = useState<DeckTab>("analysis");
+  const [tab, setTabState] = useState<DeckTab>(() => DECK_TABS.find((t) => t.key === initialTab)?.key ?? "analysis");
+  // Reiter je Deck merken: router.refresh (z. B. nach einem Import) baut die
+  // Seite neu auf – ohne das spränge sie zurück auf „Analyse“.
+  const tabKey = `deck-tab:${deck.id}`;
+  const setTab = (t: DeckTab) => {
+    setTabState(t);
+    try {
+      sessionStorage.setItem(tabKey, t);
+    } catch {}
+  };
+  useEffect(() => {
+    if (initialTab) return;
+    try {
+      const saved = sessionStorage.getItem(tabKey);
+      const t = DECK_TABS.find((x) => x.key === saved)?.key;
+      if (t) setTabState(t);
+    } catch {}
+  }, [tabKey, initialTab]);
   // Kartendetail zum Durchwischen: Deckliste bzw. Vorschläge einer Kategorie
   const [viewKey, setViewKey] = useState<string | null>(null);
   // Druck einer Deckkarte ändern (Migration 017)
@@ -97,15 +117,6 @@ export function DeckDetailClient({
   const [suggestView, setSuggestView] = useState<{ category: string; index: number } | null>(null);
   const [exportMsg, setExportMsg] = useState<string | null>(null);
   const [cardView, setCardView] = useCardView(true);
-  const csvRef = useRef<HTMLInputElement>(null);
-  const [importText, setImportText] = useState("");
-  const [importing, setImporting] = useState(false);
-  const [importProgress, setImportProgress] = useState<{ total: number; attempt: number } | null>(null);
-  const [importMessage, setImportMessage] = useState<string | null>(null);
-  const [importOpen, setImportOpen] = useState(false);
-  const [replaceMode, setReplaceMode] = useState(false);
-  // Ordner, dem die Karten beim Import in der Sammlung zugeordnet werden (leer = keiner)
-  const [importFolder, setImportFolder] = useState<string>("");
   const [ownership, setOwnership] = useState<FriendOwnership>({});
   const [loadingOwnership, setLoadingOwnership] = useState(false);
   const [suggestGroups, setSuggestGroups] = useState<
@@ -435,106 +446,6 @@ export function DeckDetailClient({
       .then((data) => setOwnership(data.result ?? {}))
       .finally(() => setLoadingOwnership(false));
   }, [initialCards]);
-
-  async function handleCsvFile(e: React.ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0];
-    if (csvRef.current) csvRef.current.value = "";
-    if (!file) return;
-    let content: string;
-    try {
-      content = await file.text();
-    } catch {
-      setImportMessage("Die Datei konnte nicht gelesen werden.");
-      return;
-    }
-    await runDeckImport(fileToEntries(content));
-  }
-
-  // Deckliste über einen Link laden und ins Textfeld übernehmen (dann wie
-  // gewohnt importieren).
-  const [importUrl, setImportUrl] = useState("");
-  const [loadingUrl, setLoadingUrl] = useState(false);
-  async function loadFromUrl() {
-    setLoadingUrl(true);
-    setImportMessage(null);
-    const res = await fetch(`/api/deck-list-from-url?url=${encodeURIComponent(importUrl.trim())}`).catch(() => null);
-    const data = await res?.json().catch(() => null);
-    setLoadingUrl(false);
-    if (!res?.ok || !data) {
-      setImportMessage(`Fehler: ${data?.error ?? "Link konnte nicht geladen werden"}`);
-      return;
-    }
-    setImportText(data.text);
-    const cmd = (data.commanders as string[]).filter((c) => c !== deck.commander_name && c !== deck.partner_name);
-    setImportMessage(
-      `${data.text.split("\n").length} Zeilen geladen – prüfen und auf „Importieren“ klicken.` +
-        (cmd.length ? ` Hinweis: Das verlinkte Deck hat als Commander ${cmd.join(" + ")}.` : "")
-    );
-  }
-
-  async function handleImport() {
-    if (!importText.trim()) return;
-    const ok = await runDeckImport(textToEntries(importText));
-    if (ok) setImportText("");
-  }
-
-  // Gleiche Erkennung wie Sammlung/Wunschliste (Textliste, ManaBox-/Moxfield-
-  // CSV mit IDs, andere CSVs). Der Server löst erst alle Karten auf und
-  // schreibt danach; meldet er 503 (Scryfall kurz weg), wurde noch nichts
-  // geändert und ein neuer Versuch ist gefahrlos.
-  async function runDeckImport(parsed: ParsedSource): Promise<boolean> {
-    if (parsed.problem) {
-      setImportMessage(parsed.problem);
-      return false;
-    }
-    if (replaceMode && !confirm("Bestehende Deckliste wirklich durch diese Karten ersetzen? Der Commander bleibt erhalten.")) {
-      return false;
-    }
-    const total = parsed.entries.reduce((n, e) => n + e.quantity, 0);
-    setImporting(true);
-    setImportMessage(null);
-    try {
-      for (let attempt = 1; attempt <= 3; attempt++) {
-        setImportProgress({ total, attempt });
-        let res: Response;
-        try {
-          res = await fetch(`/api/decks/${deck.id}/cards`, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ entries: parsed.entries, replace: replaceMode, folderId: importFolder || null }),
-          });
-        } catch {
-          // Unklar, ob der Server schon geschrieben hat – nicht blind wiederholen.
-          setImportMessage("Verbindung abgebrochen. Bitte prüfe die Kartenliste, bevor du es erneut versuchst.");
-          router.refresh();
-          return false;
-        }
-        const data = await res.json().catch(() => ({}));
-        if (res.status === 503 && attempt < 3) {
-          await new Promise((r) => setTimeout(r, 2000 * attempt));
-          continue;
-        }
-        if (!res.ok) {
-          let msg = `Fehler: ${data.error ?? `Server antwortet mit ${res.status}`}`;
-          if (data.notFound?.length) msg += ` Nicht gefunden: ${data.notFound.join(", ")}`;
-          setImportMessage(msg);
-          return false;
-        }
-        let msg = `${data.inserted} Karte(n) hinzugefügt.`;
-        if (data.repeated?.length) {
-          msg += ` Mehrfach vorhanden: ${data.repeated.map((r: { name: string; count: number }) => `${r.name} (${r.count}x)`).join(", ")}.`;
-        }
-        if (data.notFound?.length) msg += ` Nicht gefunden: ${data.notFound.join(", ")}`;
-        setImportMessage(msg);
-        router.refresh();
-        return true;
-      }
-      return false;
-    } finally {
-      setImporting(false);
-      setImportProgress(null);
-    }
-  }
 
   return (
     <main className="max-w-6xl mx-auto px-4 py-4 sm:py-8 space-y-4">
@@ -1024,115 +935,11 @@ export function DeckDetailClient({
           {exportMsg && <span className="self-center text-emerald-300">{exportMsg}</span>}
         </div>
         {/* Import */}
-        <div className="surface p-4">
-          <button onClick={() => setImportOpen(!importOpen)} aria-expanded={importOpen} className="w-full flex items-center gap-3 text-left font-medium">
-          <span className="grid place-items-center w-8 h-8 rounded-full bg-gradient-to-br from-indigo-400 to-indigo-600 shadow-glow text-lg leading-none" aria-hidden>
-            {importOpen ? "−" : "+"}
-          </span>
-          <span className="flex-1">Karten zum Deck hinzufügen</span>
-          <span className={`text-zinc-500 transition ${importOpen ? "rotate-180" : ""}`} aria-hidden>▾</span>
-        </button>
-          {importOpen && (
-            <div className="mt-3 space-y-3">
-              <div className="flex flex-wrap gap-2">
-                <input
-                  value={importUrl}
-                  onChange={(e) => setImportUrl(e.target.value)}
-                  placeholder="Link zu Moxfield, Archidekt, TappedOut …"
-                  aria-label="Deck-Link"
-                  className="input w-auto flex-1 min-w-0 min-w-[220px] text-sm"
-                />
-                <button
-                  onClick={loadFromUrl}
-                  disabled={!importUrl.trim() || loadingUrl}
-                  className="bg-zinc-800 border border-zinc-700 hover:border-zinc-500 rounded-md px-3 py-2 text-sm disabled:opacity-50"
-                >
-                  {loadingUrl ? "Lade…" : "Liste von Link laden"}
-                </button>
-              </div>
-              <textarea
-                value={importText}
-                onChange={(e) => setImportText(e.target.value)}
-                rows={6}
-                placeholder={"Sol Ring\n1x Arcane Signet\nSwords to Plowshares"}
-                className="input font-mono text-sm"
-              />
-              <div className="flex flex-wrap items-center gap-3">
-                <button
-                  onClick={handleImport}
-                  disabled={importing || !importText.trim()}
-                  className="btn-primary"
-                >
-                  {importing ? "Importiere..." : "Hinzufügen"}
-                </button>
-                <span className="text-zinc-600 text-sm">oder</span>
-                <label
-                  className={`bg-zinc-800 border border-zinc-700 hover:border-zinc-500 transition rounded-md px-4 py-2 text-sm ${
-                    importing ? "opacity-50 pointer-events-none" : "cursor-pointer"
-                  }`}
-                >
-                  {importing ? "Importiere..." : "CSV-Datei wählen"}
-                  <input
-                    ref={csvRef}
-                    type="file"
-                    accept=".csv,text/csv"
-                    onChange={handleCsvFile}
-                    disabled={importing}
-                    className="hidden"
-                  />
-                </label>
-              </div>
-              {folders.length > 0 && (
-                <label className="flex flex-wrap items-center gap-2 text-sm">
-                  <span className="text-zinc-400">Karten in der Sammlung ablegen in</span>
-                  <select
-                    value={importFolder}
-                    onChange={(e) => setImportFolder(e.target.value)}
-                    disabled={importing}
-                    className="rounded-lg bg-zinc-800 border border-white/10 px-2 py-1.5 outline-none"
-                  >
-                    <option value="">Kein Ordner</option>
-                    {folders.map((f) => (
-                      <option key={f.id} value={f.id}>
-                        📁 {f.name}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-              )}
-              <label className="flex items-center gap-2 text-sm text-zinc-400 cursor-pointer w-fit">
-                <input
-                  type="checkbox"
-                  checked={replaceMode}
-                  onChange={(e) => setReplaceMode(e.target.checked)}
-                  className="rounded"
-                />
-                Deckliste ersetzen (bestehende Nicht-Commander-Karten werden entfernt, Sammlungsmenge entsprechend reduziert)
-              </label>
-              <p className="text-xs text-zinc-500">
-                Liste („2x Sol Ring“) oder CSV aus ManaBox, Moxfield, Archidekt … – CSVs mit Scryfall-ID werden exakt zugeordnet.
-              </p>
-              {importProgress && (
-                <div className="space-y-1" aria-live="polite">
-                  <div
-                    className="relative h-3 w-full overflow-hidden rounded-full bg-zinc-800"
-                    role="progressbar"
-                    aria-label="Deck-Import läuft"
-                  >
-                    <div className="absolute inset-y-0 w-2/5 rounded-full bg-indigo-400 animate-[indeterminate_1.2s_ease-in-out_infinite]" />
-                  </div>
-                  <p className="text-xs text-zinc-400">
-                    {importProgress.total} Karten werden nachgeschlagen und ins Deck gelegt …
-                    {importProgress.attempt > 1 && ` (Scryfall antwortete nicht – Versuch ${importProgress.attempt} von 3)`}
-                  </p>
-                </div>
-              )}
-              {importMessage && (
-                <p className="text-sm text-zinc-300">{importMessage}</p>
-              )}
-            </div>
-          )}
-        </div>
+        <DeckImport
+          deckId={deck.id}
+          commanders={[deck.commander_name, deck.partner_name].filter((c): c is string => !!c)}
+          folders={folders}
+        />
 
         {/* Rollen-Kategorien */}
         <div className="surface p-4">

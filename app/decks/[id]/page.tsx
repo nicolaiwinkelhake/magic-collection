@@ -8,8 +8,10 @@ export const dynamic = "force-dynamic";
 
 export default async function DeckDetailPage({
   params,
+  searchParams,
 }: {
   params: { id: string };
+  searchParams?: { tab?: string };
 }) {
   const supabase = createClient();
   const {
@@ -61,6 +63,7 @@ export default async function DeckDetailPage({
       missing={missing}
       valueHistory={valueHistory ?? []}
       folders={labelFolders(folders ?? [])}
+      initialTab={searchParams?.tab}
     />
   );
 }
