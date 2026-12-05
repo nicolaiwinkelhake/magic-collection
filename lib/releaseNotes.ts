@@ -27,6 +27,12 @@ export const RELEASES: Release[] = [
     title: "Karten zum Tauschen freigeben",
     items: [
       {
+        icon: "🤝",
+        title: "Trade annehmen ≠ durchführen",
+        text: "Annehmen heißt jetzt nur: ihr seid euch einig. Erst wenn ihr die Karten wirklich getauscht habt, tippt einer von euch auf „Durchführen“ – dann werden sie aus der einen Sammlung entfernt und der anderen hinzugefügt. Vereinbarte Trades lassen sich noch absagen.",
+        href: "/trades",
+      },
+      {
         icon: "⇄",
         title: "Tausch-Freigabe",
         text: "Markiere im Kartendetail oder per Mehrfachauswahl, welche Karten du abgeben würdest. Sie tragen ein gelbes ⇄ – Freunde sehen das in deiner geteilten Sammlung und filtern mit „⇄ Tausch“ danach.",

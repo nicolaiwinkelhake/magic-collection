@@ -29,7 +29,7 @@ export function WishlistExport({ items, folders, onClose }: { items: ExportItem[
       .rpc("my_trades")
       .then(({ data }) => {
         for (const t of (data ?? []) as Array<{ status: string; i_am_proposer: boolean; proposer_id: string; items: Array<{ name: string; from_user_id: string }> }>) {
-          if (t.status !== "pending" || !t.i_am_proposer) continue;
+          if ((t.status !== "pending" && t.status !== "accepted") || !t.i_am_proposer) continue;
           for (const it of t.items ?? []) if (it.from_user_id !== t.proposer_id) names.add(it.name);
         }
         setRequested(names);

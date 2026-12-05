@@ -86,7 +86,10 @@ supabase/
   findet nur noch bestehende Freunde (keine E-Mail-Enumeration mehr).
 - **decks** / **deck_cards**: Commander-Decks und ihre Karten.
 - **friendships**: gegenseitige Bestätigung (`pending`/`accepted`).
-- **trades** / **trade_items**: Handelsvorschläge + Positionen. `from_user_id`
+- **trades** / **trade_items**: Handelsvorschläge + Positionen. Status (Migration 053):
+  `pending` → `accepted` (Partner nimmt an = Einigung, keine Kartenbewegung) → `completed`
+  (`complete_trade()`, einer der beiden, bucht um, `completed_at`); `declined`/`cancelled`
+  (vereinbarte Trades können beide absagen). `from_user_id`
   je Position bestimmt die Richtung. Preis zum Trade-Zeitpunkt wird festgehalten.
 - **card_price_history**: globaler Preisverlauf je `(scryfall_id, captured_on)`.
 - **collection_value_history**: Tages-Snapshot des Gesamtwerts je Nutzer.
@@ -253,6 +256,11 @@ pro Deck (nach Farbidentität und schwächsten Kategorien). Dazu Unit-Tests
 
 ## Änderungsprotokoll (neueste zuerst)
 
+- **2026-12-05** Trade annehmen ≠ durchführen (Migration 053): `accept_trade` setzt nur noch
+  „Vereinbart“ (Bestand wird geprüft, nichts bewegt); neu `complete_trade()` bucht die Karten um
+  (beide Seiten dürfen, nur einmal), `decline_trade` sagt vereinbarte Trades ab. `my_trades` liefert
+  `completed_at`. UI: Kasten „Ihr seid euch einig …“ mit „✓ Durchführen“/„Absagen“, Status
+  „Durchgeführt“; Push an die andere Seite. Wunschliste/Export zählen vereinbarte Trades als angefragt.
 - **2026-12-05** Karten zum Tauschen freigeben (Migration 052 `cards.for_trade`): Schalter
   „Zum Tauschen freigegeben“ im Kartendetail, Mehrfachauswahl „⇄ Tauschen“/„⇄ Nicht tauschen“
   (`POST /api/cards/for-trade`), gelbe ⇄-Marke auf der Kachel und Filter-Chip „⇄ Tausch“ in

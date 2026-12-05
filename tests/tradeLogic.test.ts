@@ -11,18 +11,20 @@ const A = "user-a"; // proposer
 const B = "user-b"; // partner
 
 function trade(items: Trade["items"], over: Partial<Trade> = {}): Trade {
-  return { proposerId: A, partnerId: B, status: "pending", items, ...over };
+  return { proposerId: A, partnerId: B, status: "accepted", items, ...over };
 }
 
 describe("applyTrade – Berechtigung & Status", () => {
-  it("nur der Partner darf annehmen", () => {
+  it("nur Beteiligte dürfen durchführen", () => {
     const t = trade([]);
-    expect(() => applyTrade([], t, A)).toThrow(TradeError);
+    expect(() => applyTrade([], t, "user-c")).toThrow(TradeError);
+    expect(() => applyTrade([], t, A)).not.toThrow();
+    expect(() => applyTrade([], t, B)).not.toThrow();
   });
 
-  it("nicht offene Trades können nicht angenommen werden", () => {
-    const t = trade([], { status: "accepted" });
-    expect(() => applyTrade([], t, B)).toThrow(/nicht mehr offen/);
+  it("nur angenommene Trades werden durchgeführt – und nur einmal", () => {
+    expect(() => applyTrade([], trade([], { status: "pending" }), B)).toThrow(/angenommene/);
+    expect(() => applyTrade([], trade([], { status: "completed" }), B)).toThrow(/schon durchgeführt/);
   });
 });
 
