@@ -27,6 +27,10 @@ describe("filterAndSortCards", () => {
     expect(filterAndSortCards(cards, DEFAULT_FILTERS).map((x) => x.name)).toEqual(["Counterspell", "Lightning Bolt", "Atraxa", "Sol Ring"]);
   });
 
+  it("Farblos findet nur Karten ohne Farbe", () => {
+    expect(filterAndSortCards(cards, { ...DEFAULT_FILTERS, colors: ["C"] }).map((x) => x.name)).toEqual(["Sol Ring"]);
+  });
+
   it("sucht deutsch und englisch, filtert Farbe, Seltenheit, Typ, Set", () => {
     expect(filterAndSortCards(cards, { ...DEFAULT_FILTERS, search: "blitz" }).map((x) => x.name)).toEqual(["Lightning Bolt"]);
     // Farben: genau die gewählten – Blau zeigt keine mehrfarbigen Karten mit Blau

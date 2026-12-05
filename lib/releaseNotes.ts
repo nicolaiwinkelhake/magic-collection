@@ -27,6 +27,11 @@ export const RELEASES: Release[] = [
     title: "Karten zum Tauschen freigeben",
     items: [
       {
+        icon: "◇",
+        title: "Farbfilter „Farblos“",
+        text: "Neben den fünf Farben gibt es jetzt das farblose Mana-Symbol als Filter – in Sammlung, geteilter Sammlung, Katalog und Commander-Rangliste. Es zeigt Karten ohne Farbe (Artefakte, Eldrazi, Länder …).",
+      },
+      {
         icon: "📥",
         title: "Deck-Import wie in der Sammlung",
         text: "Im Deck unter „Karten“ → „Karten importieren“: gleiche Bedienung wie in der Sammlung mit Format-Hilfe, Ordnerwahl und Bericht. Nicht gefundene Karten lassen sich mit einem Tipp korrigieren und erneut importieren. Mit „Auch in die Sammlung buchen“ wählst du, ob die Karten nur ins Deck kommen.",
