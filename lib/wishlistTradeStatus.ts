@@ -35,9 +35,9 @@ export function wishlistTradeStatus(trades: TradeRow[], declinedItems: DeclinedI
   };
   const mine = trades.filter((t) => t.i_am_proposer);
   const byId = new Map(mine.map((t) => [t.id, t]));
-  // offen angefragt
+  // offen angefragt (oder angenommen, aber noch nicht durchgeführt)
   for (const t of mine) {
-    if (t.status !== "pending") continue;
+    if (t.status !== "pending" && t.status !== "accepted") continue;
     for (const it of t.items ?? []) {
       if (it.from_user_id !== t.partner_id) continue;
       const s = get(it.name);

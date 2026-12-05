@@ -24,12 +24,15 @@ type TradeItem = {
   id?: string;
 };
 
+type TradeAction = "accept" | "complete" | "decline" | "remove_item";
+
 type Trade = {
   id: string;
-  status: "pending" | "accepted" | "declined" | "cancelled";
+  status: "pending" | "accepted" | "completed" | "declined" | "cancelled";
   note: string | null;
   created_at: string;
   resolved_at: string | null;
+  completed_at?: string | null;
   proposer_id: string;
   partner_id: string;
   proposer_email: string;
@@ -40,14 +43,16 @@ type Trade = {
 
 const STATUS_LABEL: Record<string, string> = {
   pending: "Offen",
-  accepted: "Angenommen",
+  accepted: "Vereinbart",
+  completed: "Durchgeführt",
   declined: "Abgelehnt",
   cancelled: "Zurückgezogen",
 };
 
 const STATUS_STYLE: Record<string, string> = {
   pending: "bg-amber-900/40 text-amber-300 border-amber-800",
-  accepted: "bg-emerald-900/40 text-emerald-300 border-emerald-800",
+  accepted: "bg-sky-900/40 text-sky-300 border-sky-800",
+  completed: "bg-emerald-900/40 text-emerald-300 border-emerald-800",
   declined: "bg-red-900/40 text-red-300 border-red-800",
   cancelled: "bg-zinc-800 text-zinc-400 border-zinc-700",
 };
@@ -103,7 +108,7 @@ export function TradesClient({
     router.refresh();
   }
 
-  async function respond(id: string, action: "accept" | "decline" | "remove_item", extra: { itemIds?: string[]; itemId?: string } = {}) {
+  async function respond(id: string, action: TradeAction, extra: { itemIds?: string[]; itemId?: string } = {}) {
     const res = await fetch(`/api/trades/${id}`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -115,7 +120,7 @@ export function TradesClient({
       setMessage(`Fehler: ${data.error}`);
       return;
     }
-    haptic(action === "accept" ? "success" : "tap");
+    haptic(action === "accept" || action === "complete" ? "success" : "tap");
     router.refresh();
   }
 
@@ -239,7 +244,7 @@ function TradeCard({
 }: {
   trade: Trade;
   currentUserId: string;
-  onRespond: (id: string, action: "accept" | "decline" | "remove_item", extra?: { itemIds?: string[]; itemId?: string }) => void;
+  onRespond: (id: string, action: TradeAction, extra?: { itemIds?: string[]; itemId?: string }) => void;
   own: OwnIndex | null;
   myDecks: MyDecks | null;
 }) {
@@ -362,6 +367,17 @@ function TradeCard({
     trade.status === "pending" && trade.partner_id === currentUserId;
   const canCancel =
     trade.status === "pending" && trade.proposer_id === currentUserId;
+  // Angenommen = vereinbart; beide können durchführen (Karten umbuchen) oder absagen
+  const agreed = trade.status === "accepted";
+  const [completing, setCompleting] = useState(false);
+  async function complete() {
+    const give = myItems.reduce((n, i) => n + i.quantity, 0);
+    const get = theirItems.reduce((n, i) => n + i.quantity, 0);
+    if (!confirm(`Trade jetzt durchführen?\n\n${give} Karte(n) werden aus deiner Sammlung entfernt und ${get} Karte(n) hinzugefügt – bei ${otherEmail.split("@")[0]} umgekehrt.\n\nNur tun, wenn ihr die Karten wirklich getauscht habt.`)) return;
+    setCompleting(true);
+    await onRespond(trade.id, "complete");
+    setCompleting(false);
+  }
 
   return (
     <div className="surface p-4 space-y-3">
@@ -423,6 +439,37 @@ function TradeCard({
         );
       })()}
 
+      {agreed && (
+        <div className="rounded-xl border border-sky-400/25 bg-sky-500/[0.08] p-3 space-y-2">
+          <p className="text-sm text-sky-100">
+            Ihr seid euch einig. Die Karten liegen noch in euren Sammlungen – nach dem echten Tausch auf
+            „Durchführen“ tippen, dann werden sie umgebucht.
+          </p>
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+            <button
+              onClick={() => void complete()}
+              disabled={completing}
+              className="bg-emerald-600 hover:bg-emerald-500 transition rounded-md px-3 py-1.5 text-sm font-medium disabled:opacity-40"
+            >
+              {completing ? "Buche um …" : "✓ Durchführen"}
+            </button>
+            <button
+              onClick={() => {
+                if (confirm("Vereinbarten Trade absagen? Es werden keine Karten bewegt.")) onRespond(trade.id, "decline");
+              }}
+              className="text-red-400 hover:underline text-sm"
+            >
+              Absagen
+            </button>
+          </div>
+        </div>
+      )}
+      {trade.status === "completed" && (
+        <p className="text-xs text-emerald-300">
+          ✓ Durchgeführt{trade.completed_at ? ` am ${formatDate(trade.completed_at)}` : ""} – die Karten sind in beiden Sammlungen umgebucht.
+        </p>
+      )}
+
       {(canAccept || canCancel) && (
         <div className="flex gap-2 pt-1">
           {canAccept && (
@@ -445,6 +492,9 @@ function TradeCard({
             {canCancel ? "Zurückziehen" : "Ablehnen"}
           </button>
         </div>
+      )}
+      {canAccept && (
+        <p className="text-xs text-zinc-500">Annehmen heißt: ihr seid euch einig. Umgebucht wird erst mit „Durchführen“ nach dem Tausch.</p>
       )}
       {viewing !== null && viewerCards[viewing] && (
         <CardViewer

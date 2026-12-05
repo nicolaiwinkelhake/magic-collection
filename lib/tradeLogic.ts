@@ -1,5 +1,5 @@
-// Reine Nachbildung der Transfer-Regeln von accept_trade() (siehe
-// supabase/migrations/002_trades_history.sql). Zweck: die kritische Logik
+// Reine Nachbildung der Transfer-Regeln von complete_trade() (siehe
+// supabase/migrations/053_trade_complete.sql; Annehmen bewegt keine Karten). Zweck: die kritische Logik
 // – Bestandsprüfung und Mengenverschiebung zwischen zwei Sammlungen – ohne
 // laufende Datenbank testbar zu machen. Die SQL-Funktion bleibt die Quelle
 // der Wahrheit; dieser Nachbau hält dieselben Invarianten fest.
@@ -22,7 +22,7 @@ export type TradeItem = {
 export type Trade = {
   proposerId: string;
   partnerId: string;
-  status: "pending" | "accepted" | "declined" | "cancelled";
+  status: "pending" | "accepted" | "completed" | "declined" | "cancelled";
   items: TradeItem[];
 };
 
@@ -32,18 +32,19 @@ function key(userId: string, scryfallId: string, foil: boolean) {
 
 export class TradeError extends Error {}
 
-// Wendet einen Trade an. Wirft bei fehlender Berechtigung, nicht offenem
-// Status oder unzureichendem Bestand. Gibt den neuen Kartenbestand zurück.
+// Führt einen angenommenen Trade durch. Wirft bei fehlender Berechtigung
+// (nur die beiden Beteiligten), falschem Status oder unzureichendem Bestand. Gibt den neuen Kartenbestand zurück.
 export function applyTrade(
   cards: OwnedCard[],
   trade: Trade,
   actingUserId: string
 ): OwnedCard[] {
-  if (trade.partnerId !== actingUserId) {
-    throw new TradeError("Nur der Handelspartner kann den Trade annehmen");
+  if (actingUserId !== trade.partnerId && actingUserId !== trade.proposerId) {
+    throw new TradeError("Keine Berechtigung für diesen Trade");
   }
-  if (trade.status !== "pending") {
-    throw new TradeError("Dieser Trade ist nicht mehr offen");
+  if (trade.status === "completed") throw new TradeError("Dieser Trade wurde schon durchgeführt");
+  if (trade.status !== "accepted") {
+    throw new TradeError("Nur angenommene Trades können durchgeführt werden");
   }
 
   // Arbeitskopie als Map

@@ -23,9 +23,9 @@ describe("Trade-Status auf der Wunschliste", () => {
     expect(statusFor(map, "Sol Ring")).toEqual({ requested: [], declined: [{ who: "nils", at: "2026-11-20" }] });
     expect(statusFor(map, "rhystic study")?.declined[0].who).toBe("rene");
     expect(statusFor(map, "Delver of Secrets")?.requested).toEqual(["rene"]);
-    // eigene angebotene Karten und angenommene Karten zählen nicht
+    // eigene angebotene Karten zählen nicht; vereinbart (noch nicht durchgeführt) gilt als angefragt
     expect(statusFor(map, "Mein Angebot")).toBeUndefined();
-    expect(statusFor(map, "Counterspell")).toBeUndefined();
+    expect(statusFor(map, "Counterspell")?.requested).toEqual(["rene"]);
   });
 
   it("erneut bei derselben Person angefragt → nicht mehr abgelehnt; Trades anderer zählen nicht", () => {
@@ -35,11 +35,13 @@ describe("Trade-Status auf der Wunschliste", () => {
         trade({ id: "t0", status: "declined", partner_id: NILS, resolved_at: "2026-11-10", items: [{ name: "Sol Ring", from_user_id: NILS }] }),
         trade({ id: "t9", status: "declined", partner_id: RENE, i_am_proposer: false, items: [{ name: "Brainstorm", from_user_id: RENE }] }),
         trade({ id: "t8", status: "cancelled", partner_id: RENE, items: [{ name: "Ponder", from_user_id: RENE }] }),
+        trade({ id: "t7", status: "completed", partner_id: RENE, items: [{ name: "Opt", from_user_id: RENE }] }),
       ],
       [],
     );
     expect(statusFor(map, "Sol Ring")).toEqual({ requested: ["nils"], declined: [] });
     expect(statusFor(map, "Brainstorm")).toBeUndefined();
     expect(statusFor(map, "Ponder")).toBeUndefined();
+    expect(statusFor(map, "Opt")).toBeUndefined();
   });
 });
