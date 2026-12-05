@@ -27,6 +27,12 @@ export const RELEASES: Release[] = [
     title: "Karten zum Tauschen freigeben",
     items: [
       {
+        icon: "🔎",
+        title: "Sammlung im Trade durchstöbern",
+        text: "Im Trade-Fenster öffnet „Sammlung von … durchstöbern“ die ganze Sammlung deines Freundes (oder deine eigene) mit Suche und Filtern – inklusive „⇄ Tausch“ für freigegebene Karten. Antippen legt die Karte direkt in den Trade, aus dem du kommst.",
+        href: "/trades",
+      },
+      {
         icon: "✏️",
         title: "Trades erstellen, benennen und bearbeiten",
         text: "In „Trades“ legst du neue Trades direkt an: Karten aus deiner Sammlung und der geteilten Sammlung deines Freundes suchen (oder per Name eintragen) und dem Trade einen Namen geben. Offene und vereinbarte Trades lassen sich bearbeiten – Karten raus- und reinnehmen. Danach ist die andere Seite dran und nimmt den neuen Stand an.",
