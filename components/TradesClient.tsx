@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { cardKey } from "@/lib/wishlistMatch";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { formatEur, formatDate } from "@/lib/format";
@@ -280,6 +281,21 @@ function TradeCard({
     price_eur_foil: i.foil ? i.price : null,
     scryfall_id: i.scryfall_id ?? null,
   }));
+  // Eigene Karten, die in einem meiner Decks stecken (Name/Vorderseite)
+  const decksWith = useMemo(() => {
+    const map = new Map<string, string[]>();
+    if (!myDecks) return map;
+    const names = new Map(myDecks.decks.map((d) => [d.id, d.name]));
+    for (const c of myDecks.cards) {
+      const k = cardKey(c.name);
+      const n = names.get(c.deck_id);
+      if (!n) continue;
+      const list = map.get(k) ?? [];
+      if (!list.includes(n)) list.push(n);
+      map.set(k, list);
+    }
+    return map;
+  }, [myDecks]);
   const itemRow = (i: TradeItem, idx: number) => (
     <li key={idx} className={`flex items-center gap-1 ${isPicked(i) ? "" : "opacity-45"}`}>
       {canPick && (
@@ -302,12 +318,19 @@ function TradeCard({
           {i.image_url && <Image src={i.image_url} alt="" width={32} height={44} className="w-full h-full object-cover" />}
           {i.foil && <span className="absolute inset-0 bg-gradient-to-tr from-fuchsia-500/30 via-transparent to-cyan-300/30" aria-hidden />}
         </span>
-        <span className="min-w-0 flex-1 truncate">
+        <span className="min-w-0 flex-1">
+          <span className="block truncate">
           {i.quantity}× {i.name}
           {i.foil ? <span className="text-fuchsia-300"> Foil</span> : ""}
           {idx >= myItems.length && own && ownedFor(own, i).any > 0 && (
             <span className="ml-1.5 rounded bg-emerald-600/90 px-1 text-[10px] font-semibold text-white align-[1px]" title="Hast du schon">
               ✓ {ownedFor(own, i).any}
+            </span>
+          )}
+          </span>
+          {idx < myItems.length && (decksWith.get(cardKey(i.name))?.length ?? 0) > 0 && (
+            <span className="block truncate text-[11px] text-amber-300" title="Diese Karte steckt in deinem Deck">
+              🃏 im Deck: {decksWith.get(cardKey(i.name))!.join(", ")}
             </span>
           )}
         </span>
@@ -355,8 +378,8 @@ function TradeCard({
         </span>
       </div>
 
-      <div className="grid sm:grid-cols-2 gap-3 text-sm">
-        <div>
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
+        <div className="min-w-0">
           <p className="text-emerald-400 mb-1">
             Du gibst · {formatEur(sum(myItems))}
           </p>
@@ -365,7 +388,7 @@ function TradeCard({
             {myItems.length === 0 && <li className="text-zinc-600">–</li>}
           </ul>
         </div>
-        <div>
+        <div className="min-w-0">
           <p className="text-indigo-400 mb-1">
             Du bekommst · {formatEur(sum(theirItems))}
           </p>
