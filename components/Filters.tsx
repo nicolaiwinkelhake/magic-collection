@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { createPortal } from "react-dom";
+import { useState } from "react";
+import { ActiveChips, FilterButton, FilterSection, FilterSheetFrame, Segmented, chipCls } from "@/components/ui/FilterKit";
 import { ManaPip } from "@/components/ui/Mana";
 import { GROUP_LABEL, type GroupKey } from "@/lib/collectionGroups";
 import {
@@ -47,11 +47,6 @@ const toggle = <T,>(list: T[] | undefined, v: T): T[] => {
   const l = list ?? [];
   return l.includes(v) ? l.filter((x) => x !== v) : [...l, v];
 };
-
-const chipCls = (active: boolean) =>
-  `shrink-0 inline-flex items-center gap-1.5 rounded-full border px-3 h-8 text-xs font-medium transition ${
-    active ? "bg-indigo-500/20 border-indigo-400/60 text-white" : "bg-white/5 border-white/10 text-zinc-300 hover:border-white/20"
-  }`;
 
 // Kompakte Filterleiste: Suche + Knopf „Filter“ (mit Anzahl aktiver Filter),
 // darunter eine wischbare Zeile mit Farben, Schnell-Chips und den aktiven
@@ -182,30 +177,13 @@ export function Filters({
             className="w-full h-11 rounded-xl bg-white/5 border border-white/10 pl-10 pr-3 outline-none placeholder:text-zinc-500 focus:border-indigo-400/70 focus:bg-white/[0.07] transition"
           />
         </div>
-        <button
-          type="button"
-          onClick={() => setOpen(true)}
-          aria-haspopup="dialog"
-          className={`shrink-0 h-11 rounded-xl border px-3 inline-flex items-center gap-1.5 text-sm font-semibold transition ${
-            active ? "bg-indigo-500/20 border-indigo-400/60 text-white" : "bg-white/5 border-white/10 text-zinc-200"
-          }`}
-        >
-          <svg viewBox="0 0 24 24" className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden>
-            <path d="M4 6h16M7 12h10M10 18h4" />
-          </svg>
-          Filter
-          {active > 0 && <span className="rounded-full bg-indigo-400 text-[11px] font-bold text-zinc-950 px-1.5 leading-[18px]">{active}</span>}
-        </button>
+        <FilterButton active={active} onClick={() => setOpen(true)} />
       </div>
 
       <div className="flex items-center gap-2 overflow-x-auto no-scrollbar">
         {pips()}
         {extraChips}
-        {activeChips.map((c) => (
-          <button key={c.key} type="button" onClick={c.clear} aria-label={`${c.label} entfernen`} className={chipCls(true)}>
-            {c.label} <span className="text-indigo-300" aria-hidden>✕</span>
-          </button>
-        ))}
+        <ActiveChips chips={activeChips} />
         {tradeFilter && (
           <button type="button" onClick={() => set({ forTrade: !state.forTrade })} aria-pressed={!!state.forTrade} className={chipCls(!!state.forTrade)} title="Nur Karten, die zum Tauschen freigegeben sind">
             ⇄ Tausch
@@ -297,62 +275,26 @@ function FilterSheet({
 }) {
   const set = (patch: Partial<FilterState>) => onChange({ ...state, ...patch });
   const desc = isDesc(state);
-  const [mounted, setMounted] = useState(false);
-  useEffect(() => {
-    setMounted(true);
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
-    window.addEventListener("keydown", onKey);
-    const prev = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    return () => {
-      window.removeEventListener("keydown", onKey);
-      document.body.style.overflow = prev;
-    };
-  }, [onClose]);
-  if (!mounted) return null;
-
   const sorts: SortKey[] = [...(popularSort ? (["popular"] as SortKey[]) : []), "newest", "name", "color", "cmc", "price", "set"];
   const mode = state.colorMode ?? "exact";
   const section = (title: string, body: React.ReactNode, note?: string) => (
-    <section className="py-3 border-b border-white/[0.06] last:border-0">
-      <h3 className="text-xs text-zinc-400 mb-2">{title}</h3>
+    <FilterSection title={title} note={note}>
       {body}
-      {note && <p className="mt-1.5 text-[11px] text-zinc-500">{note}</p>}
-    </section>
+    </FilterSection>
   );
   const seg = <K extends string>(options: Array<{ key: K; label: string }>, value: K, onPick: (k: K) => void, label: string) => (
-    <div className="mt-2 flex rounded-xl bg-white/5 border border-white/10 p-0.5" role="radiogroup" aria-label={label}>
-      {options.map((o) => (
-        <button
-          key={o.key}
-          type="button"
-          role="radio"
-          aria-checked={value === o.key}
-          onClick={() => onPick(o.key)}
-          className={`flex-1 min-w-0 truncate rounded-[10px] py-1.5 text-xs transition ${value === o.key ? "bg-indigo-500 text-white font-semibold" : "text-zinc-400"}`}
-        >
-          {o.label}
-        </button>
-      ))}
-    </div>
+    <Segmented options={options} value={value} onPick={onPick} label={label} />
   );
   const shown = count?.shown;
 
-  return createPortal(
-    <div className="fixed inset-0 z-[90] flex items-end sm:items-center justify-center bg-black/70" role="dialog" aria-modal="true" aria-label="Filter" onClick={onClose}>
-      <div
-        className="w-full sm:max-w-lg max-h-[88dvh] flex flex-col rounded-t-[2rem] sm:rounded-3xl bg-zinc-900 border border-white/10 pb-[env(safe-area-inset-bottom)] animate-[sheet_280ms_cubic-bezier(.2,.8,.2,1)] sm:animate-none"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="mx-auto mt-2.5 h-1.5 w-10 rounded-full bg-white/15 sm:hidden" aria-hidden />
-        <div className="flex items-center justify-between px-5 pt-2 pb-3 border-b border-white/[0.06]">
-          <h2 className="text-lg font-semibold">Filter</h2>
-          <button type="button" onClick={() => onChange(resetFilters(state))} className="text-sm text-indigo-300 disabled:opacity-40" disabled={activeFilterCount(state) === 0}>
-            Zurücksetzen
-          </button>
-        </div>
+  return (
+    <FilterSheetFrame
+      onClose={onClose}
+      onReset={() => onChange(resetFilters(state))}
+      resetDisabled={activeFilterCount(state) === 0}
+      doneLabel={shown != null ? `${shown.toLocaleString("de-DE")} ${shown === 1 ? "Karte" : "Karten"} anzeigen` : "Fertig"}
+    >
 
-        <div className="flex-1 overflow-y-auto overscroll-contain px-5">
           {section(
             "Suche",
             <button type="button" onClick={() => set({ inText: !state.inText })} aria-pressed={!!state.inText} className={chipCls(!!state.inText)}>
@@ -521,15 +463,6 @@ function FilterSheet({
               <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[10px] text-zinc-500">▼</span>
             </label>,
           )}
-        </div>
-
-        <div className="px-5 pt-3 pb-4 border-t border-white/[0.06]">
-          <button type="button" onClick={onClose} className="btn-primary w-full">
-            {shown != null ? `${shown.toLocaleString("de-DE")} ${shown === 1 ? "Karte" : "Karten"} anzeigen` : "Fertig"}
-          </button>
-        </div>
-      </div>
-    </div>,
-    document.body,
+    </FilterSheetFrame>
   );
 }

@@ -1,5 +1,7 @@
 "use client";
 
+import { CardViewToggle } from "@/components/ui/CardView";
+import { ActiveChips, FilterButton, FilterSection, FilterSheetFrame, Segmented, chipCls } from "@/components/ui/FilterKit";
 import { useEffect, useMemo, useState } from "react";
 import { saltLevel } from "@/lib/edhrecSalt";
 import Link from "next/link";
@@ -207,6 +209,7 @@ export function CommanderClient({
       localStorage.setItem("commander-view", v);
     } catch {}
   };
+  const SORT_NAME = { popular: "Beliebtheit", synergy: "Synergie", price: "Preis" } as const;
   const activeFilters = (filters.ownership !== "all" ? 1 : 0) + (filters.maxPrice !== null ? 1 : 0) + (filters.noGameChangers ? 1 : 0);
 
   // Zuerst die EDHREC-Seite; kennt EDHREC den Commander nicht, die Scryfall-Ansicht.
@@ -255,6 +258,7 @@ export function CommanderClient({
       }),
     [data, filters, sort]
   );
+  const shownCount = useMemo(() => new Set(lists.flatMap((l) => l.cards.map((c) => c.name))).size, [lists]);
 
   async function addToWishlist(card: ListCard) {
     setBusy(card.name);
@@ -443,94 +447,102 @@ export function CommanderClient({
           </label>
         </div>
         <div className="flex items-center gap-2">
-          <div className="segmented shrink-0 p-0.5" role="group" aria-label="Ansicht">
-            {(["grid", "list"] as const).map((v) => (
-              <button
-                key={v}
-                type="button"
-                onClick={() => setView(v)}
-                aria-pressed={view === v}
-                className={`segment flex-none h-8 px-3 ${view === v ? "segment-active" : ""}`}
-              >
-                {v === "grid" ? "Bilder" : "Liste"}
-              </button>
-            ))}
-          </div>
-          <label className="min-w-0 flex-1">
-            <span className="sr-only">Sortieren</span>
-            <select value={sort} onChange={(e) => setSort(e.target.value as typeof sort)} className="input h-9 w-full py-0 text-sm">
-              <option value="popular">Beliebtheit</option>
-              <option value="synergy">Synergie</option>
-              <option value="price">Preis</option>
-            </select>
-          </label>
-          <button
-            type="button"
-            onClick={() => setFiltersOpen((v) => !v)}
-            aria-expanded={filtersOpen}
-            className={`chip h-9 text-sm shrink-0 ${activeFilters ? "chip-active" : ""}`}
-          >
-            Filter{activeFilters ? ` (${activeFilters})` : ""}
+          <CardViewToggle mode={view === "list" ? "list" : "details"} onChange={(m) => setView(m === "list" ? "list" : "grid")} modes={["list", "details"]} />
+          <button type="button" onClick={() => setFiltersOpen(true)} className="min-w-0 flex-1 truncate text-left text-xs text-zinc-400">
+            Sortiert: <span className="font-semibold text-indigo-300">{SORT_NAME[sort]}</span>
           </button>
+          <FilterButton active={activeFilters} onClick={() => setFiltersOpen(true)} className="h-9 rounded-xl" />
         </div>
+        {activeFilters > 0 && (
+          <div className="flex items-center gap-2 overflow-x-auto no-scrollbar">
+            <ActiveChips
+              chips={[
+                ...(filters.ownership !== "all"
+                  ? [{ key: "own", label: filters.ownership === "owned" ? "Habe ich" : "Fehlen mir", clear: () => setFilters({ ...filters, ownership: "all" as const }) }]
+                  : []),
+                ...(filters.maxPrice !== null
+                  ? [{ key: "price", label: `bis ${filters.maxPrice} € je Karte`, clear: () => setFilters({ ...filters, maxPrice: null }) }]
+                  : []),
+                ...(filters.noGameChangers ? [{ key: "gc", label: "Ohne Game Changer", clear: () => setFilters({ ...filters, noGameChangers: false }) }] : []),
+              ]}
+            />
+          </div>
+        )}
         {subLoading && <p className="text-xs text-zinc-500" aria-live="polite">Lade Auswahl…</p>}
         {filtersOpen && (
-          <div className="surface p-3 space-y-3 text-sm">
-            <div className="space-y-1.5">
-              <span className="text-xs text-zinc-400">Karten anzeigen</span>
-              <div className="segmented" role="group" aria-label="Besitz">
-                {(["all", "owned", "missing"] as const).map((o) => (
+          <FilterSheetFrame
+            onClose={() => setFiltersOpen(false)}
+            onReset={() => setFilters({ maxPrice: null, noGameChangers: false, ownership: "all" })}
+            resetDisabled={activeFilters === 0}
+            doneLabel={`${shownCount.toLocaleString("de-DE")} ${shownCount === 1 ? "Karte" : "Karten"} anzeigen`}
+          >
+            <FilterSection title="Karten anzeigen">
+              <Segmented
+                className=""
+                label="Besitz"
+                options={[
+                  { key: "all" as const, label: "Alle" },
+                  { key: "owned" as const, label: "Habe ich" },
+                  { key: "missing" as const, label: "Fehlen mir" },
+                ]}
+                value={filters.ownership}
+                onPick={(o) => setFilters({ ...filters, ownership: o })}
+              />
+            </FilterSection>
+            <FilterSection title="Preis je Karte">
+              <div className="flex flex-wrap gap-1.5">
+                {[1, 5, 15, 40].map((p) => (
                   <button
-                    key={o}
+                    key={p}
                     type="button"
-                    onClick={() => setFilters({ ...filters, ownership: o })}
-                    aria-pressed={filters.ownership === o}
-                    className={`segment ${filters.ownership === o ? "segment-active" : ""}`}
+                    onClick={() => setFilters({ ...filters, maxPrice: filters.maxPrice === p ? null : p })}
+                    aria-pressed={filters.maxPrice === p}
+                    className={chipCls(filters.maxPrice === p)}
                   >
-                    {o === "all" ? "Alle" : o === "owned" ? "Habe ich" : "Fehlen mir"}
+                    bis {p} €
                   </button>
                 ))}
               </div>
-            </div>
-            <div className="flex flex-wrap gap-2">
-              <label className="relative chip h-9 text-sm pr-7">
-                <span className="sr-only">Höchstpreis je Karte</span>
-                <select
-                  value={filters.maxPrice ?? ""}
-                  onChange={(e) => setFilters({ ...filters, maxPrice: e.target.value ? Number(e.target.value) : null })}
-                  className="appearance-none bg-transparent outline-none"
-                >
-                  <option value="">Preis: egal</option>
-                  <option value="1">bis 1 € je Karte</option>
-                  <option value="5">bis 5 € je Karte</option>
-                  <option value="15">bis 15 € je Karte</option>
-                  <option value="40">bis 40 € je Karte</option>
-                </select>
-                <span className="pointer-events-none absolute right-2.5 text-[10px] text-zinc-500">▼</span>
-              </label>
+            </FilterSection>
+            <FilterSection title="Power" note="Game Changer sind besonders starke Karten – für entspannte Runden (Bracket 1–2) weglassen">
               <button
                 type="button"
                 onClick={() => setFilters({ ...filters, noGameChangers: !filters.noGameChangers })}
                 aria-pressed={filters.noGameChangers}
-                className={`chip h-9 text-sm ${filters.noGameChangers ? "chip-active" : ""}`}
-                title="Game Changer sind besonders starke Karten – für entspannte Runden (Bracket 1–2) weglassen"
+                className={chipCls(filters.noGameChangers)}
               >
-                {filters.noGameChangers ? "✓ " : ""}Ohne Game Changer
+                Ohne Game Changer
               </button>
-            </div>
+            </FilterSection>
+            <FilterSection title="Sortieren">
+              <div className="flex flex-wrap gap-1.5">
+                {(["popular", "synergy", "price"] as const).map((k) => (
+                  <button key={k} type="button" onClick={() => setSort(k)} aria-pressed={sort === k} className={chipCls(sort === k)}>
+                    {SORT_NAME[k]}
+                  </button>
+                ))}
+              </div>
+            </FilterSection>
             {decks.length > 0 && (
-              <label className="flex items-center gap-2">
-                <span className="shrink-0 text-xs text-zinc-400">＋ Deck legt Karten in</span>
-                <select value={targetDeck} onChange={(e) => setTargetDeck(e.target.value)} className="input h-10 min-w-0 flex-1 py-0">
-                  {decks.map((d) => (
-                    <option key={d.id} value={d.id}>
-                      {d.name}
-                    </option>
-                  ))}
-                </select>
-              </label>
+              <FilterSection title="＋ Deck legt Karten in">
+                <label className="relative block">
+                  <span className="sr-only">Ziel-Deck</span>
+                  <select
+                    value={targetDeck}
+                    onChange={(e) => setTargetDeck(e.target.value)}
+                    className="w-full h-10 appearance-none rounded-xl bg-white/5 border border-white/10 pl-3 pr-8 text-sm text-zinc-100 outline-none"
+                  >
+                    {decks.map((d) => (
+                      <option key={d.id} value={d.id}>
+                        {d.name}
+                      </option>
+                    ))}
+                  </select>
+                  <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[10px] text-zinc-500">▼</span>
+                </label>
+              </FilterSection>
             )}
-          </div>
+          </FilterSheetFrame>
         )}
       </section>
 

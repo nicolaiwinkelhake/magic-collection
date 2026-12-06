@@ -75,7 +75,7 @@ export function TradeCollectionBrowser({
         />
         {!cards && !failed && <p className="text-sm text-zinc-400">Lade Sammlung …</p>}
         {failed && <p className="text-sm text-amber-300">Diese Sammlung ist nicht geteilt – Karten bitte per Name hinzufügen.</p>}
-        <ul className="grid grid-cols-3 sm:grid-cols-5 gap-2">
+        <ul className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 gap-2 sm:gap-3">
           {visible.slice(0, limit).map((c) => {
             const n = inTrade(c.id);
             const full = n >= c.quantity;
@@ -90,9 +90,9 @@ export function TradeCollectionBrowser({
                     haptic("tap");
                   }}
                   aria-label={`${c.name} in den Trade legen${n ? ` (schon ${n})` : ""}`}
-                  className={`relative block w-full text-left ${full ? "opacity-60" : ""}`}
+                  className={`relative block w-full text-left rounded-[10px] ${full ? "opacity-60" : ""}`}
                 >
-                  <span className={`relative block aspect-[63/88] rounded-lg overflow-hidden bg-zinc-800 ${n ? "ring-2 ring-indigo-400" : ""}`}>
+                  <span className={`relative block aspect-[244/340] rounded-[4.75%/3.5%] overflow-hidden bg-zinc-900 shadow-md shadow-black/40 ${n ? "ring-2 ring-indigo-400" : ""}`}>
                     {c.image_url && <Image src={c.image_url} alt="" fill sizes="(min-width: 640px) 20vw, 33vw" className="object-cover" />}
                     {c.foil && <span className="absolute inset-0 bg-gradient-to-tr from-fuchsia-500/30 via-transparent to-cyan-300/30" aria-hidden />}
                     {c.for_trade && (
@@ -109,9 +109,12 @@ export function TradeCollectionBrowser({
                       <span className="absolute top-1 right-1 rounded-full bg-black/70 px-1.5 text-[11px] text-white tabular-nums">×{c.quantity}</span>
                     )}
                   </span>
-                  <span className="mt-1 block truncate text-[11px] text-zinc-300">{c.name}</span>
-                  <span className="block truncate text-[11px] text-zinc-500 tabular-nums">
-                    {price != null ? formatEur(price) : "–"} · <span className="uppercase">{c.set_code}</span>
+                  <span className="flex items-center justify-between gap-1 px-0.5 pt-1.5 text-[11px]">
+                    <span className={`tabular-nums font-medium ${price == null ? "text-zinc-500" : "text-emerald-400"}`}>{price != null ? formatEur(price) : "–"}</span>
+                    <span className="flex items-center gap-1.5 min-w-0 overflow-hidden text-zinc-500">
+                      {c.foil && <span className="shrink-0 text-fuchsia-300">Foil</span>}
+                      <span className="uppercase truncate">{c.set_code}</span>
+                    </span>
                   </span>
                 </button>
               </li>
