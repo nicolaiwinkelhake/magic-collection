@@ -27,6 +27,11 @@ export const RELEASES: Release[] = [
     title: "Neue Filter",
     items: [
       {
+        icon: "☑️",
+        title: "Auswahlleiste aufgeräumt",
+        text: "Beim Auswählen mehrerer Karten steht oben „Alle“ / „Keine“ und die Hauptaktion, darunter Ordner, Deck und Tauschen – nichts überlappt mehr, auch bei großer Schrift.",
+      },
+      {
         icon: "🧭",
         title: "Überall gleich bedienbar",
         text: "Commander-Seite, Sets und das Durchstöbern beim Trade sehen jetzt aus wie die Sammlung: gleiche Kartenkacheln (Preis, Foil, Set), gleicher „Filter“-Knopf mit Blatt von unten und Chips für aktive Filter. Auf der Commander-Seite stecken Habe ich / Fehlen mir, Preis, Game Changer und Sortierung jetzt im Filter-Blatt.",

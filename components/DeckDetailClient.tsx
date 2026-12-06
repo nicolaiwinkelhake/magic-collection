@@ -1202,7 +1202,7 @@ export function DeckDetailClient({
       )}
       {selectMode && tab === "cards" && (
         <>
-          <div className="h-24" aria-hidden />
+          <div className="h-36" aria-hidden />
           <SelectionBar
             count={selected.size}
             total={viewerStacks.filter((st) => !st[0].is_commander).length}

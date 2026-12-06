@@ -680,7 +680,7 @@ export function WishlistClient({
       )}
       {selectMode && (
         <>
-          <div className="h-24" aria-hidden />
+          <div className="h-36" aria-hidden />
           <SelectionBar
             count={selected.size}
             total={items.length}
