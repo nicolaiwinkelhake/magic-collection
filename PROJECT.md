@@ -261,6 +261,8 @@ pro Deck (nach Farbidentität und schwächsten Kategorien). Dazu Unit-Tests
 
 ## Änderungsprotokoll (neueste zuerst)
 
+- **2026-12-06** Filter-Blatt: Suchfeld (inkl. „Im Text“) ganz oben; gemeinsame Komponente `SearchField` in
+  `Filters.tsx`, gleicher `FilterState.search` wie die Leiste – Eingaben werden übernommen.
 - **2026-12-06** `SelectionBar` zweizeilig: oben ✕, Anzahl, „Alle n“/„Keine“ als Knopf und Hauptaktion;
   darunter die Zusatzaktionen (Ordner, Deck, Tauschen) gleich breit mit Umbruch. Behebt überlappendes
   „Alle“ bei vielen Aktionen/großer Schrift. Abstandshalter unter Listen auf `h-36`.

@@ -154,41 +154,7 @@ export function Filters({
   return (
     <div className="space-y-2.5">
       <div className="flex items-center gap-2">
-        <div className="relative min-w-0 flex-1">
-          <svg
-            viewBox="0 0 24 24"
-            className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-zinc-500"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2"
-            strokeLinecap="round"
-            aria-hidden
-          >
-            <circle cx="11" cy="11" r="7" />
-            <path d="M20 20l-3.5-3.5" />
-          </svg>
-          <input
-            type="search"
-            placeholder={state.inText ? "Name oder Kartentext …" : "Karte suchen …"}
-            aria-label={state.inText ? "Name oder Kartentext suchen" : "Kartenname suchen (deutsch oder englisch)"}
-            value={state.search}
-            onChange={(e) => set({ search: e.target.value })}
-            className="w-full h-11 rounded-xl bg-white/5 border border-white/10 pl-10 pr-[5.25rem] outline-none placeholder:text-zinc-500 focus:border-indigo-400/70 focus:bg-white/[0.07] transition [&::-webkit-search-cancel-button]:hidden"
-          />
-          <button
-            type="button"
-            onClick={() => set({ inText: !state.inText })}
-            aria-pressed={!!state.inText}
-            title="Auch in Typzeile und Regeltext (englisch) suchen, z. B. „flying“"
-            className={`absolute right-1.5 top-1/2 -translate-y-1/2 h-8 px-2.5 rounded-lg text-xs font-medium whitespace-nowrap border transition ${
-              state.inText
-                ? "bg-indigo-500/25 border-indigo-400/60 text-indigo-100"
-                : "bg-white/5 border-white/10 text-zinc-400 hover:text-zinc-200"
-            }`}
-          >
-            {state.inText ? "✓ " : ""}Im Text
-          </button>
-        </div>
+        <SearchField state={state} set={set} className="min-w-0 flex-1" />
         <FilterButton active={active} onClick={() => setOpen(true)} />
       </div>
 
@@ -256,6 +222,59 @@ export function Filters({
   );
 }
 
+/** Suchfeld mit „Im Text“-Umschalter – oben über den Karten und im Filter-Blatt (gleicher Zustand). */
+function SearchField({
+  state,
+  set,
+  className = "",
+}: {
+  state: FilterState;
+  set: (patch: Partial<FilterState>) => void;
+  className?: string;
+}) {
+  return (
+    <div className={`relative ${className}`}>
+      <svg
+        viewBox="0 0 24 24"
+        className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-zinc-500"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+        aria-hidden
+      >
+        <circle cx="11" cy="11" r="7" />
+        <path d="M20 20l-3.5-3.5" />
+      </svg>
+      <input
+        type="search"
+        enterKeyHint="search"
+        placeholder={state.inText ? "Name oder Kartentext …" : "Karte suchen …"}
+        aria-label={state.inText ? "Name oder Kartentext suchen" : "Kartenname suchen (deutsch oder englisch)"}
+        value={state.search}
+        onChange={(e) => set({ search: e.target.value })}
+        onKeyDown={(e) => {
+          if (e.key === "Enter") (e.target as HTMLInputElement).blur();
+        }}
+        className="w-full h-11 rounded-xl bg-white/5 border border-white/10 pl-10 pr-[5.25rem] outline-none placeholder:text-zinc-500 focus:border-indigo-400/70 focus:bg-white/[0.07] transition [&::-webkit-search-cancel-button]:hidden"
+      />
+      <button
+        type="button"
+        onClick={() => set({ inText: !state.inText })}
+        aria-pressed={!!state.inText}
+        title="Auch in Typzeile und Regeltext (englisch) suchen, z. B. „flying“"
+        className={`absolute right-1.5 top-1/2 -translate-y-1/2 h-8 px-2.5 rounded-lg text-xs font-medium whitespace-nowrap border transition ${
+          state.inText
+            ? "bg-indigo-500/25 border-indigo-400/60 text-indigo-100"
+            : "bg-white/5 border-white/10 text-zinc-400 hover:text-zinc-200"
+        }`}
+      >
+        {state.inText ? "✓ " : ""}Im Text
+      </button>
+    </div>
+  );
+}
+
 function FilterSheet({
   state,
   onChange,
@@ -306,6 +325,9 @@ function FilterSheet({
       resetDisabled={activeFilterCount(state) === 0}
       doneLabel={shown != null ? `${shown.toLocaleString("de-DE")} ${shown === 1 ? "Karte" : "Karten"} anzeigen` : "Fertig"}
     >
+          <div className="pt-3 pb-1">
+            <SearchField state={state} set={set} />
+          </div>
 
           {section(
             "Farben",
