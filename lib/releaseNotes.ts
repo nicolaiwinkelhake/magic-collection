@@ -27,6 +27,12 @@ export const RELEASES: Release[] = [
     title: "Karten zum Tauschen freigeben",
     items: [
       {
+        icon: "🗑",
+        title: "Abgelehnte Karten bleiben sichtbar, alte Trades löschen",
+        text: "Karten, die bei der Annahme abgelehnt wurden, stehen weiter durchgestrichen im Trade. Beim Bearbeiten holst du sie mit „+“ wieder rein. Abgelehnte oder zurückgezogene Trades lassen sich mit „🗑 Trade löschen“ aus deinem Verlauf entfernen.",
+        href: "/trades",
+      },
+      {
         icon: "🔎",
         title: "Sammlung im Trade durchstöbern",
         text: "Im Trade-Fenster öffnet „Sammlung von … durchstöbern“ die ganze Sammlung deines Freundes (oder deine eigene) mit Suche und Filtern – inklusive „⇄ Tausch“ für freigegebene Karten. Antippen legt die Karte direkt in den Trade, aus dem du kommst.",
