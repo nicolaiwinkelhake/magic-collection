@@ -27,6 +27,12 @@ export const RELEASES: Release[] = [
     title: "Neue Filter",
     items: [
       {
+        icon: "🧭",
+        title: "Überall gleich bedienbar",
+        text: "Commander-Seite, Sets und das Durchstöbern beim Trade sehen jetzt aus wie die Sammlung: gleiche Kartenkacheln (Preis, Foil, Set), gleicher „Filter“-Knopf mit Blatt von unten und Chips für aktive Filter. Auf der Commander-Seite stecken Habe ich / Fehlen mir, Preis, Game Changer und Sortierung jetzt im Filter-Blatt.",
+        href: "/commanders",
+      },
+      {
         icon: "⭐",
         title: "Wunschliste wie die Sammlung",
         text: "Die Wunschliste hat jetzt denselben Aufbau wie deine Sammlung: Wert und Kennzahlen oben, dieselben Filter (inkl. „👥 Freund hat sie“), Sortieren, Gruppieren und die Ansichten Liste / Bilder mit Infos / nur Bilder.",

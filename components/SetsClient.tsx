@@ -1,5 +1,6 @@
 "use client";
 
+import { QuantityBadge } from "@/components/ui/CardView";
 import { useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
@@ -173,43 +174,34 @@ export function SetsClient({
 
                 {isOpen && (
                   <div className="border-t border-zinc-800 p-3">
-                    <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-3">
+                    <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 xl:grid-cols-7 gap-2 sm:gap-3">
                       {r.cards.map((c, i) => (
                         <button
                           key={c.scryfall_id + String(c.foil)}
                           onClick={() => setViewing({ code: r.code, index: i })}
                           aria-label={`${c.name} ansehen`}
-                          className="relative rounded-lg overflow-hidden bg-zinc-800 border border-zinc-700 text-left hover:border-indigo-500 transition focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400"
+                          className="group relative text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400 rounded-[10px]"
                         >
-                          {c.image_url ? (
-                            <Image
-                              src={c.image_url}
-                              alt={c.name}
-                              width={244}
-                              height={340}
-                              className="w-full h-auto"
-                            />
-                          ) : (
-                            <div className="aspect-[244/340] flex items-center justify-center text-zinc-500 text-xs p-2 text-center">
-                              {c.name}
-                            </div>
-                          )}
-                          {c.foil && (
-                            <span className="absolute top-1 left-1 bg-indigo-600 text-xs rounded-full px-1.5 py-0.5">
-                              Foil
-                            </span>
-                          )}
-                          {c.quantity > 1 && (
-                            <span className="absolute top-1 right-1 bg-zinc-900/80 text-xs rounded-full px-1.5 py-0.5">
-                              ×{c.quantity}
-                            </span>
-                          )}
-                          <div className="absolute bottom-0 inset-x-0 bg-black/70 text-xs px-2 py-1 flex justify-between">
-                            <span className="truncate text-zinc-300">{c.name}</span>
-                            {c.price_eur != null && (
-                              <span className="text-zinc-400 ml-1 shrink-0">{formatEur(c.price_eur)}</span>
+                          <span className="relative block rounded-[4.75%/3.5%] overflow-hidden bg-zinc-900 shadow-md shadow-black/40">
+                            {c.image_url ? (
+                              <Image src={c.image_url} alt={c.name} width={244} height={340} className="w-full h-auto" />
+                            ) : (
+                              <span className="aspect-[244/340] flex items-center justify-center text-zinc-600 text-sm p-2 text-center">{c.name}</span>
                             )}
-                          </div>
+                            {c.foil && (
+                              <span className="absolute inset-0 bg-gradient-to-tr from-fuchsia-500/20 via-transparent to-cyan-300/25 mix-blend-screen" aria-hidden />
+                            )}
+                            <QuantityBadge count={c.quantity} />
+                          </span>
+                          <span className="flex items-center justify-between gap-1 px-0.5 pt-1.5 text-[11px]">
+                            <span className={`tabular-nums font-medium ${c.price_eur == null ? "text-zinc-500" : "text-emerald-400"}`}>
+                              {c.price_eur != null ? formatEur(c.price_eur) : "–"}
+                            </span>
+                            <span className="flex items-center gap-1.5 min-w-0 overflow-hidden text-zinc-500">
+                              {c.foil && <span className="shrink-0 text-fuchsia-300">Foil</span>}
+                              <span className="uppercase truncate">{r.code}</span>
+                            </span>
+                          </span>
                         </button>
                       ))}
                     </div>
@@ -345,21 +337,28 @@ function MissingCards({ code, ownedIds, expected }: { code: string; ownedIds: st
   return (
     <div className="mt-4 space-y-2">
       <p className="text-sm font-medium text-zinc-300">Fehlen dir noch ({list.length})</p>
-      <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 gap-2">
+      <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 xl:grid-cols-7 gap-2 sm:gap-3">
         {list.map((p, i) => (
           <button
             key={p.id}
             onClick={() => setViewing(i)}
             aria-label={`${p.name} (fehlt) ansehen`}
-            className="relative rounded-lg overflow-hidden bg-zinc-900 border border-white/5 text-left opacity-60 hover:opacity-100 transition"
+            className="group relative text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400 rounded-[10px]"
           >
-            {p.imageUrl ? (
-              <Image src={p.imageUrl} alt={p.name} width={146} height={204} className="w-full h-auto grayscale-[40%]" />
-            ) : (
-              <div className="aspect-[244/340] grid place-items-center p-1 text-center text-[10px] text-zinc-500">{p.name}</div>
-            )}
-            <span className="absolute top-1 left-1 rounded bg-black/70 px-1 text-[10px] text-zinc-300">#{p.collectorNumber}</span>
-            {wished.has(p.id) && <span className="absolute top-1 right-1 rounded bg-emerald-600 px-1 text-[10px] text-white">♥</span>}
+            <span className="relative block rounded-[4.75%/3.5%] overflow-hidden bg-zinc-900 shadow-md shadow-black/40 opacity-60 group-hover:opacity-100 transition">
+              {p.imageUrl ? (
+                <Image src={p.imageUrl} alt={p.name} width={244} height={340} className="w-full h-auto grayscale-[40%]" />
+              ) : (
+                <span className="aspect-[244/340] grid place-items-center p-1 text-center text-[10px] text-zinc-500">{p.name}</span>
+              )}
+              {wished.has(p.id) && (
+                <span className="absolute top-1.5 right-1.5 rounded-md bg-emerald-600/90 px-1 py-0.5 text-[10px] font-semibold text-white ring-1 ring-white/20" title="Auf der Wunschliste">♥</span>
+              )}
+            </span>
+            <span className="flex items-center justify-between gap-1 px-0.5 pt-1.5 text-[11px]">
+              <span className={`tabular-nums font-medium ${p.eur == null ? "text-zinc-500" : "text-zinc-400"}`}>{p.eur != null ? formatEur(p.eur) : "–"}</span>
+              <span className="text-zinc-500 truncate">#{p.collectorNumber}</span>
+            </span>
           </button>
         ))}
       </div>

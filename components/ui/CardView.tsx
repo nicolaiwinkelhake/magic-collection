@@ -42,12 +42,15 @@ export function CardViewToggle({
   mode,
   onChange,
   allowList = false,
+  modes: only,
 }: {
   mode: CardViewMode;
   onChange: (m: CardViewMode) => void;
   allowList?: boolean;
+  /** nur diese Ansichten anbieten (z. B. Commander-Seite: Liste und Bilder) */
+  modes?: CardViewMode[];
 }) {
-  const modes: CardViewMode[] = allowList ? ["list", "details", "images"] : ["details", "images"];
+  const modes: CardViewMode[] = only ?? (allowList ? ["list", "details", "images"] : ["details", "images"]);
   return (
     <div className="flex rounded-lg bg-white/5 border border-white/10 p-0.5" role="group" aria-label="Kartenansicht">
       {modes.map((key) => (

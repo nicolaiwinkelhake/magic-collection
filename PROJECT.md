@@ -261,6 +261,13 @@ pro Deck (nach Farbidentität und schwächsten Kategorien). Dazu Unit-Tests
 
 ## Änderungsprotokoll (neueste zuerst)
 
+- **2026-12-06** Einheitliches Layout überall, wo Karten/Filter erscheinen: neues Bausteinset
+  `components/ui/FilterKit.tsx` (`FilterButton`, `ActiveChips`, `FilterSheetFrame`, `FilterSection`,
+  `Segmented`), von `Filters.tsx` und der Commander-Seite genutzt. Commander-Seite: Werkzeugleiste
+  = `CardViewToggle` (Liste/Bilder) + „Sortiert: …“ + Filter-Knopf, Blatt mit Karten anzeigen
+  (Alle/Habe ich/Fehlen mir), Preis je Karte, „Ohne Game Changer“, Sortieren, Deck-Ziel.
+  `CardViewToggle` hat `modes`. Sets-Seite und Trade-Sammlungsbrowser nutzen das Standardraster
+  (3/4/5/6 Spalten) und CardGrid-Kacheln (Preis, Foil, Set, Mengenabzeichen).
 - **2026-12-06** Wunschliste im Sammlungs-Layout: Kopf mit Wert und Kennzahlen (Karten, Bei Freunden,
   Sets, Export-Knopf), `Filters` (Schnell-Chip „👥 Freund hat sie“ über neues `extraChips`, Freundesauswahl
   darunter), Werkzeugleiste Auswählen + `CardViewToggle`, Raster/Liste/Bilder und Gruppen wie `CardGrid`
