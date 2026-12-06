@@ -1407,7 +1407,7 @@ export function ScanClient({
       )}
 
       {stackSelectionBar}
-      {stackSelect && <div className="h-24" aria-hidden />}
+      {stackSelect && <div className="h-36" aria-hidden />}
 
       {/* Druck auswählen */}
       {printFor && stack.find((x) => x.key === printFor) && (

@@ -527,7 +527,7 @@ export function CardGrid({
       )}
 
       {/* Platz, damit die letzten Karten nicht unter der Auswahlleiste liegen */}
-      {selectMode && <div className="h-24" aria-hidden />}
+      {selectMode && <div className="h-36" aria-hidden />}
       {selectMode && (
         <SelectionBar
           count={selected.size}
