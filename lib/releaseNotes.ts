@@ -27,6 +27,11 @@ export const RELEASES: Release[] = [
     title: "Neue Filter",
     items: [
       {
+        icon: "🔎",
+        title: "Suche im Filter-Blatt",
+        text: "Ganz oben im Filter-Blatt gibt es jetzt auch das Suchfeld (mit „Im Text“). Was du vorher schon eingetippt hast, steht dort bereits drin – und umgekehrt.",
+      },
+      {
         icon: "☑️",
         title: "Auswahlleiste aufgeräumt",
         text: "Beim Auswählen mehrerer Karten steht oben „Alle“ / „Keine“ und die Hauptaktion, darunter Ordner, Deck und Tauschen – nichts überlappt mehr, auch bei großer Schrift.",
