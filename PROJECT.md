@@ -77,7 +77,9 @@ supabase/
 - **card_salt**: Salt je Kartenname (EDHREC, 0–4), wöchentlich; beim ersten Bedarf
   automatisch gefüllt (`lib/edhrecSaltServer.ts`).
 - **trade_declined_items**: beim teilweisen Annehmen abgewählte Trade-Karten (Migration 050,
-  `accept_trade` merkt sie vor dem Löschen); Wunschliste zeigt daraus „abgelehnt von …“.
+  `accept_trade` merkt sie vor dem Löschen); Wunschliste zeigt daraus „abgelehnt von …“, der
+  Trade zeigt sie durchgestrichen (ab 056 mit Bild/Foil/Preis). `trades.hidden_for`: Nutzer, die
+  einen abgelehnten/zurückgezogenen Trade gelöscht haben (`delete_trade`).
 - **user_prompts**: Fragen an einzelne Nutzer mit Ja/Nein (`components/UserPrompts.tsx`,
   `/api/prompts/answer` → `answer_user_prompt()`), Antwort wird je `kind` umgesetzt und
   der Fragende bekommt eine Mitteilung. Fragen werden per SQL angelegt.
@@ -258,6 +260,12 @@ pro Deck (nach Farbidentität und schwächsten Kategorien). Dazu Unit-Tests
 
 ## Änderungsprotokoll (neueste zuerst)
 
+- **2026-12-06** Abgelehnte Trade-Karten anzeigen, Trades löschen (Migration 056):
+  `trade_declined_items` speichert Bild/Foil/Preis, `my_trades` liefert `declined_items` und blendet
+  über `trades.hidden_for` gelöschte Trades aus. `delete_trade` (nur abgelehnt/zurückgezogen) löscht
+  für die eigene Seite, haben beide gelöscht, wird der Trade entfernt. `edit_trade` streicht wieder
+  aufgenommene Karten aus den abgelehnten. UI: durchgestrichene Zeilen „abgelehnt“ im Trade,
+  im Editor „+“ zum Wiederaufnehmen, Knopf „🗑 Trade löschen“; API-Aktion `delete`.
 - **2026-12-05** Sammlung im Trade durchstöbern: `components/TradeCollectionBrowser.tsx`
   (Vollbild-Overlay über dem Trade-Editor, Filter/Sortierung wie in der Sammlung inkl. „⇄ Tausch“,
   Raster mit „n/Menge“-Markierung, Antippen legt die Karte in den Trade). Je Seite ein Knopf

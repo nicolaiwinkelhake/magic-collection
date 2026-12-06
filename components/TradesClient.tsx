@@ -25,7 +25,7 @@ type TradeItem = {
   id?: string;
 };
 
-type TradeAction = "accept" | "complete" | "decline";
+type TradeAction = "accept" | "complete" | "decline" | "delete";
 
 type Trade = {
   id: string;
@@ -42,6 +42,8 @@ type Trade = {
   partner_email: string;
   i_am_proposer: boolean;
   items: TradeItem[];
+  // Karten, die bei der Annahme abgelehnt wurden (nur Anzeige)
+  declined_items?: TradeItem[];
 };
 
 const STATUS_LABEL: Record<string, string> = {
@@ -90,6 +92,7 @@ export function TradesClient({
       return;
     }
     haptic(action === "accept" || action === "complete" ? "success" : "tap");
+    if (action === "delete") setMessage("Trade gelöscht.");
     router.refresh();
   }
 
@@ -217,6 +220,24 @@ function TradeCard({
     }
     return map;
   }, [myDecks]);
+  const declined = trade.declined_items ?? [];
+  const myDeclined = declined.filter((i) => i.from_user_id === currentUserId);
+  const theirDeclined = declined.filter((i) => i.from_user_id !== currentUserId);
+  const declinedRow = (i: TradeItem, idx: number) => (
+    <li key={`d${idx}`} className="flex items-center gap-2.5 px-1 py-1 opacity-50" title="Bei der Annahme abgelehnt">
+      <span className="relative shrink-0 w-8 h-11 rounded-[3px] overflow-hidden bg-zinc-800 grayscale">
+        {i.image_url && <Image src={i.image_url} alt="" width={32} height={44} className="w-full h-full object-cover" />}
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block truncate line-through">
+          {i.quantity}× {i.name}
+          {i.foil ? " Foil" : ""}
+        </span>
+        <span className="block text-[11px] text-red-300">abgelehnt</span>
+      </span>
+      <span className="shrink-0 tabular-nums text-zinc-600 line-through">{formatEur(i.price)}</span>
+    </li>
+  );
   const itemRow = (i: TradeItem, idx: number) => (
     <li key={idx} className={`flex items-center gap-1 ${isPicked(i) ? "" : "opacity-45"}`}>
       {canPick && (
@@ -281,6 +302,7 @@ function TradeCard({
       otherId: trade.proposer_id === currentUserId ? trade.partner_id : trade.proposer_id,
       otherName: otherEmail.split("@")[0],
       items: trade.items,
+      declined: trade.declined_items ?? [],
     });
   // Angenommen = vereinbart; beide können durchführen (Karten umbuchen) oder absagen
   const agreed = trade.status === "accepted";
@@ -322,7 +344,8 @@ function TradeCard({
           </p>
           <ul className="space-y-0.5 text-zinc-300">
             {myItems.map((i, idx) => itemRow(i, idx))}
-            {myItems.length === 0 && <li className="text-zinc-600">–</li>}
+            {myDeclined.map((i, idx) => declinedRow(i, idx))}
+            {myItems.length === 0 && myDeclined.length === 0 && <li className="text-zinc-600">–</li>}
           </ul>
         </div>
         <div className="min-w-0">
@@ -331,7 +354,8 @@ function TradeCard({
           </p>
           <ul className="space-y-0.5 text-zinc-300">
             {theirItems.map((i, idx) => itemRow(i, myItems.length + idx))}
-            {theirItems.length === 0 && <li className="text-zinc-600">–</li>}
+            {theirDeclined.map((i, idx) => declinedRow(i, myDeclined.length + idx))}
+            {theirItems.length === 0 && theirDeclined.length === 0 && <li className="text-zinc-600">–</li>}
           </ul>
         </div>
       </div>
@@ -391,6 +415,18 @@ function TradeCard({
         </p>
       )}
 
+      {(trade.status === "declined" || trade.status === "cancelled") && (
+        <div className="pt-1">
+          <button
+            onClick={() => {
+              if (confirm(`Trade${trade.name ? ` „${trade.name}“` : ""} löschen? Er verschwindet aus deinem Verlauf.`)) onRespond(trade.id, "delete");
+            }}
+            className="text-red-400 hover:underline text-sm"
+          >
+            🗑 Trade löschen
+          </button>
+        </div>
+      )}
       {(canAccept || canCancel || canEdit) && (
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2 pt-1">
           {canAccept && (

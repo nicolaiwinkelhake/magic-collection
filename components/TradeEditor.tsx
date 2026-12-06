@@ -24,6 +24,8 @@ export type EditableTrade = {
   otherId: string;
   otherName: string;
   items: Array<{ id?: string; name: string; image_url: string | null; foil: boolean; quantity: number; price: number | null; from_user_id: string }>;
+  // bei der Annahme abgelehnte Karten (Anzeige, per Tipp wieder in den Trade)
+  declined?: Array<{ name: string; image_url: string | null; foil: boolean; quantity: number; price: number | null; from_user_id: string }>;
 };
 
 type Pickable = BrowsableCard;
@@ -144,6 +146,11 @@ export function TradeEditor({
 
   const side = (mineSide: boolean) => {
     const items = existing.filter((i) => (i.from_user_id === currentUserId) === mineSide);
+    const declined = (trade?.declined ?? []).filter((i) => (i.from_user_id === currentUserId) === mineSide);
+    const text = mineSide ? giveText : receiveText;
+    const setText = mineSide ? setGiveText : setReceiveText;
+    const lineFor = (i: { name: string; quantity: number; foil: boolean }) => `${i.quantity}x ${i.name}${i.foil ? " *F*" : ""}`;
+    const readded = (i: { name: string; quantity: number; foil: boolean }) => text.split("\n").some((l) => l.trim() === lineFor(i));
     const basket = mineSide ? give : receive;
     const setBasket = mineSide ? setGive : setReceive;
     const count = items.filter((i) => !(i.id && removed.has(i.id))).reduce((n, i) => n + i.quantity, 0) + basket.reduce((n, b) => n + b.qty, 0);
@@ -197,6 +204,44 @@ export function TradeEditor({
             {basket.map((b) => (
               <Row key={b.card.id} item={b} onQty={(q) => setBasket((x) => setBasketQty(x, b.card.id, q))} />
             ))}
+          </ul>
+        )}
+        {declined.length > 0 && (
+          <ul className="rounded-2xl border border-red-400/15 bg-red-500/[0.04] divide-y divide-white/5 overflow-hidden">
+            {declined.map((i, idx) => {
+              const back = readded(i);
+              return (
+                <li key={`d${idx}`} className="flex items-center gap-3 px-3 py-2">
+                  <span className={`relative shrink-0 w-9 h-[3.2rem] rounded-[4px] overflow-hidden bg-zinc-800 ${back ? "" : "grayscale opacity-60"}`}>
+                    {i.image_url && <Image src={i.image_url} alt="" width={36} height={50} className="w-full h-full object-cover" />}
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className={`block truncate text-sm ${back ? "font-medium" : "text-zinc-400 line-through"}`}>
+                      {i.quantity}× {i.name}
+                    </span>
+                    <span className="block text-xs text-zinc-500">
+                      {i.foil && <span className="text-fuchsia-300">Foil · </span>}
+                      {i.price != null ? formatEur(i.price) : "–"}
+                      {back ? <span className="text-emerald-300"> · kommt wieder rein</span> : <span className="text-red-300"> · abgelehnt</span>}
+                    </span>
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setText((t) =>
+                        back
+                          ? t.split("\n").filter((l) => l.trim() !== lineFor(i)).join("\n")
+                          : [t.trim(), lineFor(i)].filter(Boolean).join("\n"),
+                      )
+                    }
+                    aria-label={back ? `${i.name} doch nicht wieder anbieten` : `${i.name} wieder in den Trade nehmen`}
+                    className="shrink-0 grid place-items-center w-8 h-8 rounded-full bg-white/10 text-sm"
+                  >
+                    {back ? "↶" : "+"}
+                  </button>
+                </li>
+              );
+            })}
           </ul>
         )}
         <CardSearch

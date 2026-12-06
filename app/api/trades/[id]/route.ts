@@ -22,7 +22,8 @@ export async function POST(
   // "accept" (optional itemIds: nur diese Karten; Einigung, keine Kartenbewegung)
   // | "complete" (Karten umbuchen) | "edit" (name, note, removeItemIds,
   // giveCards/receiveCards [{id, quantity}], giveText/receiveText) | "decline" (offen: ablehnen/zurückziehen,
-  // angenommen: absagen) | "remove_item" (itemId)
+  // angenommen: absagen) | "remove_item" (itemId) | "delete" (abgelehnt/zurückgezogen:
+  // für sich löschen; haben beide gelöscht, wird der Trade entfernt)
   const body = await request.json().catch(() => ({}));
   const action = body.action;
   const isId = (x: unknown): x is string => typeof x === "string" && UUID.test(x);
@@ -84,6 +85,12 @@ export async function POST(
     await supabase.rpc("snapshot_collection_value");
     await notifyOther(supabase, params.id, user.id, messages.tradeCompleted(nameOf(user.email)));
     return NextResponse.json({ status: "completed" });
+  }
+
+  if (action === "delete") {
+    const { data, error } = await supabase.rpc("delete_trade", { p_trade_id: params.id });
+    if (error) return NextResponse.json({ error: error.message }, { status: 400 });
+    return NextResponse.json({ status: data });
   }
 
   if (action === "decline") {
