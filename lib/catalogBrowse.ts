@@ -1,7 +1,7 @@
 // Seite „Katalog“: alle Karten durchsuchen – mit denselben Filtern wie die
 // Sammlung, gefiltert in der Datenbank (catalog_browse, Migration 034), weil
 // über 30.000 Karten samt Regeltext nicht aufs Handy passen.
-import type { FilterState } from "@/components/Filters";
+import { isDesc, type FilterState } from "@/lib/cardFilters";
 import type { Card } from "@/lib/types";
 import type { ScanMatch } from "@/lib/scanStack";
 import { createClient } from "@/lib/supabase/client";
@@ -35,10 +35,14 @@ export function browseParams(f: FilterState, offset: number, limit = PAGE_SIZE) 
     p_search: f.search.trim(),
     p_in_text: !!f.inText,
     p_colors: f.colors,
-    p_rarity: f.rarity,
-    p_type: f.type.trim(),
+    p_color_mode: f.colorMode ?? "exact",
+    p_types: f.types ?? [],
+    p_cmc: f.cmc ?? [],
+    p_rarities: f.rarities ?? [],
+    p_prices: f.prices ?? [],
     p_set: f.set,
     p_sort: f.sort,
+    p_desc: isDesc(f),
     p_limit: limit,
     p_offset: offset,
   };

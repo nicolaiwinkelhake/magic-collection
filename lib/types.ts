@@ -12,6 +12,8 @@ export type Card = {
   cmc: number | null;
   type_line: string | null;
   colors: string[] | null;
+  /** Farbidentität (Commander), aus dem Katalog – Migration 057 */
+  color_identity?: string[] | null;
   rarity: string | null;
   oracle_text: string | null;
   quantity: number;

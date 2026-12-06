@@ -112,24 +112,32 @@ export function CollectionClient({
 
   const [filters, setFilters] = useState<FilterState>(DEFAULT_FILTERS);
 
-  // Gruppierung im Browser merken.
+  // Filter, Sortierung und Gruppierung im Browser merken (ohne Suchtext).
+  const [filtersLoaded, setFiltersLoaded] = useState(false);
   useEffect(() => {
     try {
-      const g = window.localStorage.getItem("collection-group");
-      if (g && ["none", "set", "color", "rarity", "type"].includes(g)) {
-        setFilters((f) => ({ ...f, group: g as FilterState["group"] }));
+      const saved = window.localStorage.getItem("collection-filters");
+      if (saved) {
+        const f = JSON.parse(saved) as Partial<FilterState>;
+        setFilters({ ...DEFAULT_FILTERS, ...f, search: "" });
+      } else {
+        const g = window.localStorage.getItem("collection-group");
+        if (g && ["none", "set", "color", "rarity", "type"].includes(g)) setFilters((f) => ({ ...f, group: g as FilterState["group"] }));
       }
     } catch {
-      // Speicher gesperrt: Standard behalten.
+      // Speicher gesperrt oder kaputt: Standard behalten.
     }
+    setFiltersLoaded(true);
   }, []);
   useEffect(() => {
+    if (!filtersLoaded) return;
     try {
-      window.localStorage.setItem("collection-group", filters.group);
+      const { search: _search, ...rest } = filters; // eslint-disable-line @typescript-eslint/no-unused-vars
+      window.localStorage.setItem("collection-filters", JSON.stringify(rest));
     } catch {
       // ignorieren
     }
-  }, [filters.group]);
+  }, [filters, filtersLoaded]);
 
   const availableSets = useMemo(() => setCodes(folderCards), [folderCards]);
 
@@ -160,7 +168,12 @@ export function CollectionClient({
     };
   }, []);
 
-  const filteredCards = useMemo(() => filterAndSortCards(folderCards, filters), [folderCards, filters]);
+  // Deck-Filter: Karte → Decks, in denen sie steckt
+  const deckIdsOf = useMemo(
+    () => Object.fromEntries(Object.entries(deckUses ?? {}).map(([id, uses]) => [id, uses.map((u) => u.deckId)])),
+    [deckUses],
+  );
+  const filteredCards = useMemo(() => filterAndSortCards(folderCards, filters, { deckIdsOf }), [folderCards, filters, deckIdsOf]);
 
   const totalValue = useMemo(
     () => computeTotalValue(filteredCards),
@@ -280,7 +293,15 @@ export function CollectionClient({
       )}
 
       <div className="sticky top-[calc(3.5rem+env(safe-area-inset-top))] z-30 -mx-4 px-4 py-3 bg-[#0b0b10]">
-        <Filters state={filters} onChange={setFilters} sets={availableSets} tradeFilter />
+        <Filters
+          state={filters}
+          onChange={setFilters}
+          sets={availableSets}
+          tradeFilter
+          dupesFilter
+          decks={decks}
+          count={{ shown: filteredCards.length, total: folderCards.length }}
+        />
       </div>
 
       <CardGrid cards={filteredCards} groupBy={filters.group} folders={folders} deckUses={deckUses} decks={decks} percentOf={percentOf} onFoldersChanged={() => router.refresh()} />

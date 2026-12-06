@@ -1,31 +1,120 @@
 // Filtern und Sortieren einer Kartenliste (rein, getestet) – gemeinsam für
-// die eigene und die geteilte Sammlung.
-import type { FilterState } from "@/components/Filters";
+// die eigene und die geteilte Sammlung sowie den Trade-Browser. Der Katalog
+// filtert dieselben Kriterien in der Datenbank (catalog_browse, Migration 057).
+import type { GroupKey } from "@/lib/collectionGroups";
+
+export type SortKey = "newest" | "name" | "color" | "cmc" | "price" | "set" | "popular";
+/** genau diese Farben · enthält diese Farben · Farbidentität passt in diese Farben (Commander) */
+export type ColorMode = "exact" | "contains" | "identity";
+export type PriceBand = "lt1" | "1to5" | "5to20" | "gt20";
+export type TypeKey = "creature" | "instant" | "sorcery" | "artifact" | "enchantment" | "planeswalker" | "land" | "legendary";
+
+export type FilterState = {
+  search: string;
+  /** auch Typzeile und Regeltext durchsuchen (z. B. "flying", "draw a card") */
+  inText?: boolean;
+  colors: string[];
+  colorMode?: ColorMode;
+  /** Kartentypen (ODER); „Legendär“ schränkt zusätzlich ein (UND) */
+  types?: TypeKey[];
+  /** Manawerte, 6 = 6 und mehr */
+  cmc?: number[];
+  rarities?: string[];
+  prices?: PriceBand[];
+  /** "" = alle, "none" = in keinem Deck, sonst Deck-ID */
+  deck?: string;
+  /** nur Karten, die man mindestens zweimal hat (über alle Drucke) */
+  dupes?: boolean;
+  /** nur zum Tauschen freigegebene Karten (Migration 052) */
+  forTrade?: boolean;
+  set: string;
+  sort: SortKey;
+  /** Reihenfolge; ohne Angabe die übliche der Sortierung (defaultDesc) */
+  desc?: boolean;
+  group: GroupKey;
+};
+
+export const DEFAULT_FILTERS: FilterState = {
+  search: "",
+  colors: [],
+  set: "",
+  sort: "color",
+  group: "none",
+};
+
+export const TYPE_OPTIONS: Array<{ key: TypeKey; label: string }> = [
+  { key: "creature", label: "Kreatur" },
+  { key: "instant", label: "Spontanzauber" },
+  { key: "sorcery", label: "Hexerei" },
+  { key: "artifact", label: "Artefakt" },
+  { key: "enchantment", label: "Verzauberung" },
+  { key: "planeswalker", label: "Planeswalker" },
+  { key: "land", label: "Land" },
+  { key: "legendary", label: "Legendär" },
+];
+
+export const PRICE_OPTIONS: Array<{ key: PriceBand; label: string }> = [
+  { key: "lt1", label: "unter 1 €" },
+  { key: "1to5", label: "1–5 €" },
+  { key: "5to20", label: "5–20 €" },
+  { key: "gt20", label: "über 20 €" },
+];
+
+export const SORT_LABEL: Record<SortKey, string> = {
+  newest: "Neueste",
+  name: "Name",
+  color: "Farbe",
+  cmc: "Manawert",
+  price: "Preis",
+  set: "Set",
+  popular: "Beliebt",
+};
+
+/** Übliche Reihenfolge je Sortierung: Neueste und Preis absteigend, sonst aufsteigend. */
+export const defaultDesc = (sort: SortKey) => sort === "newest" || sort === "price";
+export const isDesc = (f: Pick<FilterState, "sort" | "desc">) => f.desc ?? defaultDesc(f.sort);
+
+/** Anzahl aktiver Filter (ohne Suche, Sortierung, Gruppierung) – für das Abzeichen am Filter-Knopf. */
+export function activeFilterCount(f: FilterState): number {
+  return (
+    (f.colors.length ? 1 : 0) +
+    (f.types?.length ? 1 : 0) +
+    (f.cmc?.length ? 1 : 0) +
+    (f.rarities?.length ? 1 : 0) +
+    (f.prices?.length ? 1 : 0) +
+    (f.deck ? 1 : 0) +
+    (f.dupes ? 1 : 0) +
+    (f.forTrade ? 1 : 0) +
+    (f.set ? 1 : 0)
+  );
+}
+
+/** Alle Filter zurücksetzen; Sortierung, Gruppierung und Suchmodus bleiben. */
+export function resetFilters(f: FilterState): FilterState {
+  return { ...DEFAULT_FILTERS, inText: f.inText, sort: f.sort, desc: f.desc, group: f.group };
+}
 
 type FilterableCard = {
+  id?: string;
   name: string;
   name_de?: string | null;
   rarity: string | null;
   set_code: string | null;
   type_line: string | null;
   colors: string[] | null;
+  color_identity?: string[] | null;
   cmc: number | null;
   foil: boolean;
+  quantity?: number;
   price_eur: number | null;
   price_eur_foil: number | null;
   oracle_text?: string | null;
   for_trade?: boolean;
+  created_at?: string | null;
 };
 
-export const DEFAULT_FILTERS: FilterState = {
-  search: "",
-  colors: [],
-  rarity: "",
-  type: "",
-  set: "",
-  sort: "color",
-  group: "none",
-};
+/** Zusatzwissen für den Deck-Filter: Karten-ID → Deck-IDs, in denen sie steckt. */
+export type FilterContext = { deckIdsOf?: Record<string, string[]> };
 
 // WUBRG-Reihenfolge: Weiß, Blau, Schwarz, Rot, Grün, Mehrfarbig, Farblos
 const COLOR_ORDER: Record<string, number> = { W: 0, U: 1, B: 2, R: 3, G: 4 };
@@ -36,12 +125,45 @@ function colorRank(colors: string[] | null): number {
   return COLOR_ORDER[c[0]] ?? 6;
 }
 
-const priceOf = (c: FilterableCard) => (c.foil ? c.price_eur_foil : c.price_eur) ?? 0;
+export const priceOf = (c: Pick<FilterableCard, "foil" | "price_eur" | "price_eur_foil">) =>
+  (c.foil ? c.price_eur_foil ?? c.price_eur : c.price_eur ?? c.price_eur_foil) ?? null;
 
-export function filterAndSortCards<T extends FilterableCard>(cards: T[], filters: FilterState): T[] {
+function inBand(p: number, b: PriceBand): boolean {
+  if (b === "lt1") return p < 1;
+  if (b === "1to5") return p >= 1 && p < 5;
+  if (b === "5to20") return p >= 5 && p < 20;
+  return p >= 20;
+}
+
+function colorsMatch(card: FilterableCard, wanted: string[], mode: ColorMode): boolean {
+  if (!wanted.length) return true;
+  const own = mode === "identity" ? card.color_identity ?? card.colors ?? [] : card.colors ?? [];
+  // Farblos: keine Farbe (Artefakte, Eldrazi, Länder …) bzw. farblose Identität
+  if (wanted.includes("C")) return own.length === 0;
+  const set = new Set(own);
+  if (mode === "contains") return wanted.every((c) => set.has(c));
+  if (mode === "identity") return own.every((c) => wanted.includes(c));
+  return set.size === wanted.length && wanted.every((c) => set.has(c));
+}
+
+const nameKey = (n: string) => n.split(" // ")[0].trim().toLowerCase();
+
+export function filterAndSortCards<T extends FilterableCard>(cards: T[], filters: FilterState, ctx: FilterContext = {}): T[] {
   const search = filters.search.trim().toLowerCase();
   const words = search.split(/\s+/).filter(Boolean);
-  const type = filters.type.toLowerCase();
+  const mainTypes = (filters.types ?? []).filter((t) => t !== "legendary");
+  const legendary = filters.types?.includes("legendary") ?? false;
+  const cmcs = filters.cmc ?? [];
+  const rarities = filters.rarities ?? [];
+  const prices = filters.prices ?? [];
+  const mode = filters.colorMode ?? "exact";
+  // Doppelt: Anzahl je Kartenname über alle Drucke und Foil/Nicht-Foil
+  let copies: Map<string, number> | null = null;
+  if (filters.dupes) {
+    copies = new Map();
+    for (const c of cards) copies.set(nameKey(c.name), (copies.get(nameKey(c.name)) ?? 0) + (c.quantity ?? 1));
+  }
+
   const result = cards.filter((card) => {
     if (search && !card.name.toLowerCase().includes(search) && !card.name_de?.toLowerCase().includes(search)) {
       // Suche im Kartentext: alle Wörter müssen in Typzeile oder Regeltext vorkommen
@@ -49,39 +171,53 @@ export function filterAndSortCards<T extends FilterableCard>(cards: T[], filters
       const text = `${card.type_line ?? ""}\n${card.oracle_text ?? ""}`.toLowerCase();
       if (!words.every((w) => text.includes(w))) return false;
     }
-    if (filters.rarity && card.rarity !== filters.rarity) return false;
+    if (rarities.length && !rarities.includes(card.rarity ?? "")) return false;
     if (filters.forTrade && !card.for_trade) return false;
     if (filters.set && card.set_code !== filters.set) return false;
-    if (type && !card.type_line?.toLowerCase().includes(type)) return false;
-    // Farben: genau die gewählten (Blau = nur einfarbig blau; Blau + Weiß = nur blau-weiß)
-    if (filters.colors.includes("C")) {
-      // Farblos: keine Farbe (Artefakte, Eldrazi, Länder …)
-      if ((card.colors ?? []).length) return false;
-    } else if (filters.colors.length) {
-      const cardColors = new Set(card.colors ?? []);
-      if (cardColors.size !== filters.colors.length || !filters.colors.every((c) => cardColors.has(c))) return false;
+    const typeLine = (card.type_line ?? "").toLowerCase();
+    if (mainTypes.length && !mainTypes.some((t) => typeLine.includes(t))) return false;
+    if (legendary && !typeLine.includes("legendary")) return false;
+    if (cmcs.length && !cmcs.includes(Math.min(6, Math.floor(card.cmc ?? 0)))) return false;
+    if (prices.length) {
+      const p = priceOf(card);
+      if (p == null || !prices.some((b) => inBand(p, b))) return false;
     }
+    if (!colorsMatch(card, filters.colors, mode)) return false;
+    if (filters.deck && ctx.deckIdsOf) {
+      const decks = (card.id && ctx.deckIdsOf[card.id]) || [];
+      if (filters.deck === "none" ? decks.length > 0 : !decks.includes(filters.deck)) return false;
+    }
+    if (copies && (copies.get(nameKey(card.name)) ?? 0) < 2) return false;
     return true;
   });
 
-  const sorted = [...result];
+  const desc = isDesc(filters);
+  const byName = (a: T, b: T) => a.name.localeCompare(b.name);
+  let cmp: (a: T, b: T) => number;
   switch (filters.sort) {
     case "color":
-      sorted.sort((a, b) => colorRank(a.colors) - colorRank(b.colors) || a.name.localeCompare(b.name));
+      cmp = (a, b) => colorRank(a.colors) - colorRank(b.colors);
       break;
     case "cmc":
-      sorted.sort((a, b) => (a.cmc ?? 0) - (b.cmc ?? 0));
+      cmp = (a, b) => (a.cmc ?? 0) - (b.cmc ?? 0);
       break;
     case "price":
-      sorted.sort((a, b) => priceOf(b) - priceOf(a));
+      cmp = (a, b) => (priceOf(a) ?? 0) - (priceOf(b) ?? 0);
       break;
     case "set":
-      sorted.sort((a, b) => (a.set_code ?? "").localeCompare(b.set_code ?? "") || a.name.localeCompare(b.name));
+      cmp = (a, b) => (a.set_code ?? "").localeCompare(b.set_code ?? "");
+      break;
+    case "newest":
+      cmp = (a, b) => (a.created_at ?? "").localeCompare(b.created_at ?? "");
+      break;
+    case "name":
+      cmp = byName;
       break;
     default:
-      sorted.sort((a, b) => a.name.localeCompare(b.name));
+      cmp = () => 0;
   }
-  return sorted;
+  const dir = desc ? -1 : 1;
+  return [...result].sort((a, b) => dir * cmp(a, b) || byName(a, b));
 }
 
 /** Set-Kürzel der Karten, sortiert (für den Set-Filter). */

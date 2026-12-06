@@ -134,7 +134,16 @@ export function CatalogClient({ sets }: { sets: Array<{ code: string; name: stri
         subtitle={total == null ? "Alle Magic-Karten" : `${total.toLocaleString("de-DE")} ${total === 1 ? "Karte" : "Karten"}${filters === START ? " · beliebteste zuerst" : ""}`}
       />
       <div className="sticky top-[calc(3.5rem+env(safe-area-inset-top))] z-30 -mx-4 px-4 py-3 bg-[#0b0b10]">
-        <Filters state={filters} onChange={setFilters} sets={setCodes} setLabels={setLabels} popularSort />
+        <Filters
+          state={filters}
+          onChange={setFilters}
+          sets={setCodes}
+          setLabels={setLabels}
+          popularSort
+          count={total == null ? undefined : { shown: total }}
+          newestHint="zuletzt erschienene zuerst"
+          countLine={false}
+        />
       </div>
       {error && (
         <div className="surface p-4 space-y-3">
