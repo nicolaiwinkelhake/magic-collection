@@ -261,6 +261,11 @@ pro Deck (nach Farbidentität und schwächsten Kategorien). Dazu Unit-Tests
 
 ## Änderungsprotokoll (neueste zuerst)
 
+- **2026-12-06** Wunschliste im Sammlungs-Layout: Kopf mit Wert und Kennzahlen (Karten, Bei Freunden,
+  Sets, Export-Knopf), `Filters` (Schnell-Chip „👥 Freund hat sie“ über neues `extraChips`, Freundesauswahl
+  darunter), Werkzeugleiste Auswählen + `CardViewToggle`, Raster/Liste/Bilder und Gruppen wie `CardGrid`
+  (Marken: ✓ Freund unten links, ⇄/✕ Trade-Status oben rechts). `app/wishlist/page.tsx` ergänzt Set,
+  Seltenheit, Typ, Farben, Manawert usw. aus `catalog_cards`. Filter gemerkt in `wishlist-filters`.
 - **2026-12-06** Filter neu (Migration 057): `components/Filters.tsx` kompakt (Suche + Knopf „Filter“
   mit Anzahl, wischbare Zeile mit Farben, aktiven Filtern als ✕-Chips, ⇄ Tausch, ×2+ Doppelt; Zeile
   „n von m · Zurücksetzen“ + Sortierung mit ↑/↓) und Filter-Blatt (Portal, z-90): Suche im Kartentext,

@@ -14,10 +14,49 @@ export default async function WishlistPage() {
   if (!user) redirect("/login");
 
   // Seitenweise laden: ohne Blättern zeigte die Liste max. 1000 Einträge.
-  type WishRow = { id: string; name: string; image_url: string | null; price_eur: number | null };
-  const items = await selectAll<WishRow>(() =>
+  type WishRow = { id: string; name: string; image_url: string | null; price_eur: number | null; scryfall_id: string | null; created_at: string | null };
+  const rows = await selectAll<WishRow>(() =>
     supabase.from("wishlist").select("*").order("name", { ascending: true }).order("id"),
   ).catch(() => [] as WishRow[]);
+
+  // Kartendaten aus dem Katalog (Set, Seltenheit, Typ, Farben …) – damit
+  // Filter, Sortierung und Gruppen wie in der Sammlung funktionieren.
+  type CatRow = {
+    id: string; name_de: string | null; set: string | null; collector_number: string | null; rarity: string | null; type_line: string | null;
+    colors: string[] | null; color_identity: string[] | null; cmc: number | null; mana_cost: string | null; oracle_text: string | null;
+  };
+  const ids = Array.from(new Set(rows.map((r) => r.scryfall_id).filter((x): x is string => !!x)));
+  const idChunks: string[][] = [];
+  for (let start = 0; start < ids.length; start += 200) idChunks.push(ids.slice(start, start + 200));
+  const catRows = await Promise.all(
+    idChunks.map((chunk) =>
+      supabase
+        .from("catalog_cards")
+        .select("id, name_de, set, collector_number, rarity, type_line, colors, color_identity, cmc, mana_cost, oracle_text")
+        .in("id", chunk),
+    ),
+  );
+  const catalog = new Map<string, CatRow>();
+  for (const { data } of catRows) for (const r of (data ?? []) as CatRow[]) catalog.set(r.id, r);
+  const items = rows.map((r) => {
+    const c = r.scryfall_id ? catalog.get(r.scryfall_id) : undefined;
+    return {
+      ...r,
+      name_de: c?.name_de ?? null,
+      set_code: c?.set ?? null,
+      collector_number: c?.collector_number ?? null,
+      rarity: c?.rarity ?? null,
+      type_line: c?.type_line ?? null,
+      colors: c?.colors ?? null,
+      color_identity: c?.color_identity ?? null,
+      cmc: c?.cmc ?? null,
+      mana_cost: c?.mana_cost ?? null,
+      oracle_text: c?.oracle_text ?? null,
+      foil: false,
+      price_eur_foil: null,
+      quantity: 1,
+    };
+  });
 
   // Welche Freunde besitzen die Wunschkarten? Eine Abfrage je 150 Namen
   // (statt je Karte eine – große Wunschlisten luden sonst sehr lange).
