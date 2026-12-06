@@ -35,7 +35,7 @@ export function browseParams(f: FilterState, offset: number, limit = PAGE_SIZE) 
     p_search: f.search.trim(),
     p_in_text: !!f.inText,
     p_colors: f.colors,
-    p_color_mode: f.colorMode ?? "exact",
+    p_color_mode: f.colorMode === "contains" || f.colorMode === "without" ? f.colorMode : "exact",
     p_types: f.types ?? [],
     p_cmc: f.cmc ?? [],
     p_rarities: f.rarities ?? [],

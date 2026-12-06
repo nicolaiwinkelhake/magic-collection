@@ -5,7 +5,7 @@ import type { GroupKey } from "@/lib/collectionGroups";
 
 export type SortKey = "newest" | "name" | "color" | "cmc" | "price" | "set" | "popular";
 /** genau diese Farben · enthält diese Farben · Farbidentität passt in diese Farben (Commander) */
-export type ColorMode = "exact" | "contains" | "identity";
+export type ColorMode = "exact" | "contains" | "without";
 export type PriceBand = "lt1" | "1to5" | "5to20" | "gt20";
 export type TypeKey = "creature" | "instant" | "sorcery" | "artifact" | "enchantment" | "planeswalker" | "land" | "legendary";
 
@@ -137,12 +137,14 @@ function inBand(p: number, b: PriceBand): boolean {
 
 function colorsMatch(card: FilterableCard, wanted: string[], mode: ColorMode): boolean {
   if (!wanted.length) return true;
-  const own = mode === "identity" ? card.color_identity ?? card.colors ?? [] : card.colors ?? [];
-  // Farblos: keine Farbe (Artefakte, Eldrazi, Länder …) bzw. farblose Identität
-  if (wanted.includes("C")) return own.length === 0;
+  const own = card.colors ?? [];
+  // Farblos: keine Farbe (Artefakte, Eldrazi, Länder …); „ohne“ farblos = nur farbige Karten
+  if (wanted.includes("C")) return mode === "without" ? own.length > 0 : own.length === 0;
   const set = new Set(own);
   if (mode === "contains") return wanted.every((c) => set.has(c));
-  if (mode === "identity") return own.every((c) => wanted.includes(c));
+  // Ohne diese: keine der gewählten Farben
+  if (mode === "without") return !wanted.some((c) => set.has(c));
+  // alles andere (auch ein altes gespeichertes „identity“) = genau diese
   return set.size === wanted.length && wanted.every((c) => set.has(c));
 }
 

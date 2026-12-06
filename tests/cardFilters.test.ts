@@ -81,11 +81,15 @@ describe("Filter-Blatt", () => {
   ];
   const names = (f: Partial<typeof DEFAULT_FILTERS>, ctx = {}) => filterAndSortCards(list, { ...DEFAULT_FILTERS, sort: "name", ...f }, ctx).map((x) => x.name);
 
-  it("Farbmodus: enthält und Farbidentität", () => {
+  it("Farbmodus: enthält und ohne diese", () => {
     expect(names({ colors: ["G"], colorMode: "contains" })).toEqual(["Atraxa", "Birds of Paradise", "Birds of Paradise"]);
-    // passt in Atraxa (WUBG): kein Rot, Golos hat volle Identität
-    expect(names({ colors: ["W", "U", "B", "G"], colorMode: "identity" })).toEqual(["Atraxa", "Birds of Paradise", "Birds of Paradise", "Sol Ring"]);
-    expect(names({ colors: ["C"], colorMode: "identity" })).toEqual(["Sol Ring"]);
+    // ohne Grün: alles außer Atraxa und Birds (farblose Karten bleiben)
+    expect(names({ colors: ["G"], colorMode: "without" })).toEqual(["Golos", "Lightning Bolt", "Sol Ring"]);
+    expect(names({ colors: ["R", "G"], colorMode: "without" })).toEqual(["Golos", "Sol Ring"]);
+    // ohne Farblos: nur farbige Karten
+    expect(names({ colors: ["C"], colorMode: "without" })).toEqual(["Atraxa", "Birds of Paradise", "Birds of Paradise", "Lightning Bolt"]);
+    // altes gespeichertes „identity“ verhält sich wie „genau diese“
+    expect(names({ colors: ["R"], colorMode: "identity" as never })).toEqual(["Lightning Bolt"]);
   });
 
   it("Typen: ODER, Legendär zusätzlich", () => {
