@@ -80,8 +80,20 @@ export function FilterSheetFrame({
         onClick={(e) => e.stopPropagation()}
       >
         <div className="mx-auto mt-2.5 h-1.5 w-10 rounded-full bg-white/15 sm:hidden" aria-hidden />
-        <div className="flex items-center justify-between px-5 pt-2 pb-3 border-b border-white/[0.06]">
-          <h2 className="text-lg font-semibold">{title}</h2>
+        <div className="flex items-center justify-between gap-3 pl-3 pr-5 pt-2 pb-3 border-b border-white/[0.06]">
+          <div className="flex items-center gap-2 min-w-0">
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Schließen"
+              className="shrink-0 grid place-items-center w-10 h-10 rounded-full bg-white/10 hover:bg-white/15 text-zinc-200"
+            >
+              <svg viewBox="0 0 24 24" className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden>
+                <path d="M6 6l12 12M18 6L6 18" />
+              </svg>
+            </button>
+            <h2 className="text-lg font-semibold truncate">{title}</h2>
+          </div>
           <button type="button" onClick={onReset} className="text-sm text-indigo-300 disabled:opacity-40" disabled={resetDisabled}>
             Zurücksetzen
           </button>

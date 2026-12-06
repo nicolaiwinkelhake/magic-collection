@@ -29,7 +29,7 @@ export const RELEASES: Release[] = [
       {
         icon: "🔎",
         title: "Suche im Filter-Blatt",
-        text: "Ganz oben im Filter-Blatt gibt es jetzt auch das Suchfeld (mit „Im Text“). Was du vorher schon eingetippt hast, steht dort bereits drin – und umgekehrt.",
+        text: "Ganz oben im Filter-Blatt gibt es jetzt auch das Suchfeld (mit „Im Text“) und links oben ein ✕ zum Schließen. Was du vorher schon eingetippt hast, steht dort bereits drin – und umgekehrt.",
       },
       {
         icon: "☑️",
