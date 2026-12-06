@@ -9,7 +9,7 @@ import Image from "next/image";
 import { formatEur } from "@/lib/format";
 import { CardViewer, viewerButton } from "@/components/ui/CardViewer";
 import { ImportForm } from "@/components/ImportForm";
-import { SelectCheck, SelectionBar } from "@/components/ui/SelectionBar";
+import { SelectionBar } from "@/components/ui/SelectionBar";
 import { toggle, toggleAll } from "@/lib/selection";
 import type { Folder } from "@/lib/types";
 import { FolderBar } from "@/components/FolderBar";
@@ -17,7 +17,11 @@ import { WishlistExport } from "@/components/WishlistExport";
 import { FolderPicker } from "@/components/ui/FolderPicker";
 import { ALL, UNSORTED, folderStats, inFolder, wishlistMeasure, withFolder, type FolderFilter } from "@/lib/folders";
 import { deleteFolder, promptCreateFolder, renameFolder } from "@/lib/folderApi";
-import { PageHeader } from "@/components/ui/PageHeader";
+import { Filters } from "@/components/Filters";
+import { DEFAULT_FILTERS, filterAndSortCards, setCodes, type FilterState } from "@/lib/cardFilters";
+import { groupCards } from "@/lib/collectionGroups";
+import { CardViewToggle, useCardView } from "@/components/ui/CardView";
+import { ManaCost, RarityDot } from "@/components/ui/Mana";
 import { filterByFriend, friendCounts, friendLabel, type FriendFilter } from "@/lib/wishlistFilter";
 import { TradeComposer } from "@/components/TradeComposer";
 import { createClient } from "@/lib/supabase/client";
@@ -32,6 +36,21 @@ type WishItem = {
   price_eur: number | null;
   /** Ordner, in denen die Karte steht (gemeinsam mit der Sammlung) */
   folder_ids?: string[];
+  // aus dem Katalog ergänzt (app/wishlist/page.tsx) – für Filter, Sortierung, Gruppen
+  created_at?: string | null;
+  name_de?: string | null;
+  set_code: string | null;
+  collector_number?: string | null;
+  rarity: string | null;
+  type_line: string | null;
+  colors: string[] | null;
+  color_identity?: string[] | null;
+  cmc: number | null;
+  mana_cost?: string | null;
+  oracle_text?: string | null;
+  foil: boolean;
+  price_eur_foil: number | null;
+  quantity: number;
 };
 
 export function WishlistClient({
@@ -89,7 +108,34 @@ export function WishlistClient({
   const friends = useMemo(() => friendCounts(inThisFolder, ownership), [inThisFolder, ownership]);
   // Ist der gewählte Freund im aktuellen Ordner nicht (mehr) dabei, gilt "irgendein Freund"
   const activeFriend = friendFilter && friendFilter !== "any" && !friends.friends.some((f) => f.email === friendFilter) ? "any" : friendFilter;
-  const items = useMemo(() => filterByFriend(inThisFolder, ownership, activeFriend), [inThisFolder, ownership, activeFriend]);
+  const friendItems = useMemo(() => filterByFriend(inThisFolder, ownership, activeFriend), [inThisFolder, ownership, activeFriend]);
+
+  // Filter wie in der Sammlung (im Browser gemerkt, ohne Suchtext)
+  const [filters, setFilters] = useState<FilterState>(DEFAULT_FILTERS);
+  const [filtersLoaded, setFiltersLoaded] = useState(false);
+  useEffect(() => {
+    try {
+      const saved = window.localStorage.getItem("wishlist-filters");
+      if (saved) setFilters({ ...DEFAULT_FILTERS, ...(JSON.parse(saved) as Partial<FilterState>), search: "" });
+    } catch {
+      // Speicher gesperrt oder kaputt: Standard behalten.
+    }
+    setFiltersLoaded(true);
+  }, []);
+  useEffect(() => {
+    if (!filtersLoaded) return;
+    try {
+      window.localStorage.setItem("wishlist-filters", JSON.stringify({ ...filters, search: "" }));
+    } catch {
+      // ignorieren
+    }
+  }, [filters, filtersLoaded]);
+  const sets = useMemo(() => setCodes(inThisFolder), [inThisFolder]);
+  const filtered = useMemo(() => filterAndSortCards(friendItems, filters), [friendItems, filters]);
+  // Reihenfolge wie angezeigt (inkl. Gruppen) – zum Blättern im Kartendetail
+  const groups = useMemo(() => groupCards(filtered, filters.group), [filtered, filters.group]);
+  const items = useMemo(() => groups.flatMap((g) => g.cards), [groups]);
+  const [view, setView] = useCardView(true);
   // Trade vorschlagen: gilt für den gewählten Freund (oder den einzigen, der etwas hat)
   const tradeFriend =
     activeFriend && activeFriend !== "any" ? activeFriend : activeFriend === "any" && friends.friends.length === 1 ? friends.friends[0].email : null;
@@ -233,6 +279,7 @@ export function WishlistClient({
   const [exportOpen, setExportOpen] = useState(false);
 
   const total = items.reduce((s, i) => s + (i.price_eur ?? 0), 0);
+  const atFriends = items.filter((i) => ownership[i.name]?.length).length;
 
   async function remove(id: string) {
     await fetch("/api/wishlist", {
@@ -262,12 +309,157 @@ export function WishlistClient({
     router.refresh();
   }
 
+  const onTile = (item: WishItem) =>
+    selectMode ? setSelected((sel) => toggle(sel, item.id)) : setViewIndex(items.indexOf(item));
+  const friendNames = (item: WishItem) => (ownership[item.name] ?? []).map((e) => e.split("@")[0]);
+
+  // Darstellung wie CardGrid: Liste, Bilder mit Infozeile oder nur Bilder
+  const renderItems = (list: WishItem[]) =>
+    view === "list" ? (
+      <ul className="surface divide-y divide-white/5 overflow-hidden">
+        {list.map((item) => {
+          const isSelected = selected.has(item.id);
+          const st = statusFor(tradeStatus, item.name);
+          const owners = friendNames(item);
+          return (
+            <li key={item.id}>
+              <button
+                onClick={() => onTile(item)}
+                aria-label={selectMode ? `${item.name} ${isSelected ? "abwählen" : "auswählen"}` : `${item.name} ansehen`}
+                aria-pressed={selectMode ? isSelected : undefined}
+                className={`w-full flex items-center gap-3 px-3 py-2 text-left transition ${isSelected ? "bg-indigo-500/15" : "hover:bg-white/5"}`}
+              >
+                {selectMode && (
+                  <span
+                    aria-hidden="true"
+                    className={`w-5 h-5 shrink-0 rounded-full border-2 grid place-items-center text-[10px] font-bold ${
+                      isSelected ? "bg-indigo-500 border-indigo-300 text-white" : "border-zinc-600 text-transparent"
+                    }`}
+                  >
+                    ✓
+                  </span>
+                )}
+                <span className="relative shrink-0 w-10 h-14 rounded-[4px] overflow-hidden bg-zinc-800">
+                  {item.image_url && <Image src={item.image_url} alt="" width={40} height={56} className="w-full h-full object-cover" />}
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="flex items-center gap-2">
+                    <span className="truncate font-medium text-sm">{item.name}</span>
+                    <ManaCost cost={item.mana_cost ?? null} size="xs" />
+                  </span>
+                  <span className="flex items-center gap-1.5 text-xs text-zinc-500 mt-0.5 min-w-0">
+                    <RarityDot rarity={item.rarity} />
+                    <span className="uppercase shrink-0">{item.set_code}</span>
+                    {owners.length > 0 && <span className="text-emerald-400 truncate">· ✓ {owners.join(", ")}</span>}
+                    {st?.requested.length ? <span className="text-amber-300 shrink-0">· ⇄ angefragt</span> : null}
+                    {st?.declined.length ? <span className="text-rose-300 shrink-0">· ✕ abgelehnt</span> : null}
+                  </span>
+                </span>
+                <span className="shrink-0 text-sm font-medium tabular-nums text-emerald-400">{item.price_eur != null ? formatEur(item.price_eur) : "–"}</span>
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+    ) : (
+      <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 xl:grid-cols-7 gap-2 sm:gap-3">
+        {list.map((item) => {
+          const isSelected = selected.has(item.id);
+          const st = statusFor(tradeStatus, item.name);
+          const owners = friendNames(item);
+          return (
+            <button
+              key={item.id}
+              onClick={() => onTile(item)}
+              aria-label={selectMode ? `${item.name} ${isSelected ? "abwählen" : "auswählen"}` : `${item.name} ansehen`}
+              aria-pressed={selectMode ? isSelected : undefined}
+              className={`group relative text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400 rounded-[10px] ${isSelected ? "ring-2 ring-indigo-400" : ""}`}
+            >
+              <span className="relative block rounded-[4.75%/3.5%] overflow-hidden bg-zinc-900 shadow-md shadow-black/40">
+                {item.image_url ? (
+                  <Image src={item.image_url} alt={item.name} width={244} height={340} className="w-full h-auto" />
+                ) : (
+                  <span className="aspect-[244/340] flex items-center justify-center text-zinc-600 text-sm p-2 text-center">{item.name}</span>
+                )}
+                {/* Marken wie in der Sammlung: unten links Freunde, oben rechts Trade-Status */}
+                {owners.length > 0 && (
+                  <span
+                    className="absolute bottom-1.5 left-1.5 max-w-[calc(100%-0.75rem)] truncate rounded-md bg-emerald-600/90 px-1 py-0.5 text-[10px] font-semibold text-white ring-1 ring-white/20"
+                    title={`${owners.join(", ")} hat sie`}
+                  >
+                    ✓ {owners.length === 1 ? owners[0] : `${owners.length} Freunde`}
+                  </span>
+                )}
+                {(st?.requested.length || st?.declined.length) ? (
+                  <span className="absolute top-1.5 right-1.5 flex gap-1">
+                    {st?.requested.length ? (
+                      <span className="grid place-items-center w-5 h-5 rounded-full bg-amber-400 text-[11px] font-bold text-black" title={`Angefragt bei ${st.requested.join(", ")}`}>⇄</span>
+                    ) : null}
+                    {st?.declined.length ? (
+                      <span className="grid place-items-center w-5 h-5 rounded-full bg-rose-500 text-[11px] font-bold text-white" title={`Abgelehnt von ${st.declined.map((d) => d.who).join(", ")}`}>✕</span>
+                    ) : null}
+                  </span>
+                ) : null}
+              </span>
+              {selectMode && (
+                <span
+                  aria-hidden="true"
+                  className={`absolute top-1.5 left-1.5 w-6 h-6 rounded-full border-2 flex items-center justify-center text-xs font-bold ${
+                    isSelected ? "bg-indigo-500 border-indigo-300 text-white" : "bg-black/50 border-zinc-400 text-transparent"
+                  }`}
+                >
+                  ✓
+                </span>
+              )}
+              {view === "details" && (
+                <span className="flex items-center justify-between gap-1 px-0.5 pt-1.5 text-[11px]">
+                  <span className={`tabular-nums font-medium ${item.price_eur == null ? "text-zinc-500" : "text-emerald-400"}`}>
+                    {item.price_eur != null ? formatEur(item.price_eur) : "–"}
+                  </span>
+                  <span className="uppercase truncate text-zinc-500">{item.set_code}</span>
+                </span>
+              )}
+            </button>
+          );
+        })}
+      </div>
+    );
+
   return (
-    <main className="page max-w-4xl">
-      <PageHeader
-        title="Wunschliste"
-        subtitle={folder !== ALL ? `📁 ${activeFolder?.name ?? "Ohne Ordner"}` : "Karten, die du noch suchst"}
-      />
+    <main className="page max-w-7xl space-y-4">
+      {/* Kopfbereich wie in der Sammlung: Wert groß, Kennzahlen darunter */}
+      <header className="relative isolate overflow-hidden rounded-3xl border border-white/10 bg-gradient-to-br from-fuchsia-500/20 via-zinc-900/80 to-indigo-500/15 p-5 shadow-card">
+        <span className="pointer-events-none absolute -z-10 -right-16 -top-20 h-56 w-56 rounded-full bg-fuchsia-500/20 blur-3xl" aria-hidden />
+        <span className="pointer-events-none absolute -z-10 -left-10 -bottom-24 h-48 w-48 rounded-full bg-indigo-500/15 blur-3xl" aria-hidden />
+        <div className="flex items-start justify-between gap-4">
+          <div className="min-w-0">
+            <h1 className="text-xs font-semibold uppercase tracking-[0.12em] text-fuchsia-200/80 truncate">
+              Wunschliste
+              {folder !== ALL && <span className="text-zinc-300"> · {activeFolder?.name ?? "Ohne Ordner"}</span>}
+            </h1>
+            <p className="mt-1 text-[2.4rem] leading-none sm:text-5xl font-bold tracking-tight tabular-nums text-gradient">{formatEur(total)}</p>
+            <p className="text-xs text-zinc-500 mt-1.5">{items.length !== inThisFolder.length ? "Wert der gefilterten Karten" : "Karten, die du noch suchst"}</p>
+          </div>
+          {allItems.length > 0 && (
+            <button
+              type="button"
+              onClick={() => setExportOpen(true)}
+              title="Exportieren"
+              aria-label="Wunschliste exportieren"
+              className="shrink-0 grid place-items-center w-10 h-10 rounded-full bg-white/10 hover:bg-white/15 transition"
+            >
+              <svg viewBox="0 0 24 24" className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                <path d="M12 4v11M7 10l5 5 5-5M5 20h14" />
+              </svg>
+            </button>
+          )}
+        </div>
+        <dl className="mt-4 grid grid-cols-3 gap-2 text-center sm:max-w-md">
+          <Stat label="Karten" value={items.length === inThisFolder.length ? `${inThisFolder.length}` : `${items.length}/${inThisFolder.length}`} />
+          <Stat label="Bei Freunden" value={`${atFriends}`} />
+          <Stat label="Sets" value={`${sets.length}`} />
+        </dl>
+      </header>
 
       {(folders.length > 0 || allItems.length > 0) && (
         <FolderBar
@@ -290,67 +482,56 @@ export function WishlistClient({
         onFoldersChanged={() => router.refresh()}
       />
       {allItems.length > 0 && <BulkRemove kind="wishlist" items={allItems} />}
+      {exportOpen && <WishlistExport items={allItems} folders={folders} onClose={() => setExportOpen(false)} />}
 
-      {(friends.any > 0 || friendFilter) && (
-        <div className="flex flex-wrap items-center gap-2" aria-label="Filter nach Freunden">
-          <button
-            onClick={() => setFriendFilter((f) => (f ? null : "any"))}
-            aria-pressed={!!activeFriend}
-            className={`chip h-9 text-sm ${activeFriend ? "chip-active" : ""}`}
-          >
-            👥 Hat ein Freund ({friends.any})
-          </button>
-          {activeFriend && friends.friends.length > 1 &&
-            friends.friends.map((f) => (
-              <button
-                key={f.email}
-                onClick={() => setFriendFilter(activeFriend === f.email ? "any" : f.email)}
-                aria-pressed={activeFriend === f.email}
-                className={`chip h-9 text-sm ${activeFriend === f.email ? "chip-active" : ""}`}
-              >
-                {f.label} ({f.count})
-              </button>
-            ))}
-          {tradeFriend && tradeNames.length > 0 && (
-            <button onClick={() => void startTrade(tradeNames, tradeFriend)} disabled={tradeBusy} className="btn-primary h-9 px-4 text-sm ml-auto">
-              {tradeBusy ? "Lade …" : `🔁 Trade mit ${friendLabel(tradeFriend)} (${tradeNames.length})`}
-            </button>
+      {allItems.length > 0 && (
+        <div className="space-y-2">
+          <Filters
+            state={filters}
+            onChange={setFilters}
+            sets={sets}
+            count={{ shown: items.length, total: inThisFolder.length }}
+            extraChips={
+              friends.any > 0 || friendFilter ? (
+                <button
+                  type="button"
+                  onClick={() => setFriendFilter((f) => (f ? null : "any"))}
+                  aria-pressed={!!activeFriend}
+                  className={`shrink-0 inline-flex items-center gap-1.5 rounded-full border px-3 h-8 text-xs font-medium transition ${
+                    activeFriend ? "bg-indigo-500/20 border-indigo-400/60 text-white" : "bg-white/5 border-white/10 text-zinc-300 hover:border-white/20"
+                  }`}
+                  title="Nur Karten, die ein Freund hat"
+                >
+                  👥 Freund hat sie ({friends.any})
+                </button>
+              ) : null
+            }
+          />
+          {activeFriend && (friends.friends.length > 1 || (tradeFriend && tradeNames.length > 0)) && (
+            <div className="flex items-center gap-2 overflow-x-auto no-scrollbar" aria-label="Freund wählen">
+              {friends.friends.length > 1 &&
+                friends.friends.map((f) => (
+                  <button
+                    key={f.email}
+                    onClick={() => setFriendFilter(activeFriend === f.email ? "any" : f.email)}
+                    aria-pressed={activeFriend === f.email}
+                    className={`chip h-8 text-xs shrink-0 ${activeFriend === f.email ? "chip-active" : ""}`}
+                  >
+                    {f.label} ({f.count})
+                  </button>
+                ))}
+              {tradeFriend && tradeNames.length > 0 && (
+                <button onClick={() => void startTrade(tradeNames, tradeFriend)} disabled={tradeBusy} className="btn-primary h-8 px-3 text-xs shrink-0 ml-auto">
+                  {tradeBusy ? "Lade …" : `🔁 Trade mit ${friendLabel(tradeFriend)} (${tradeNames.length})`}
+                </button>
+              )}
+            </div>
+          )}
+          {activeFriend === "any" && friends.friends.length > 1 && (
+            <p className="text-xs text-zinc-500">Wähle einen Freund, um ihm einen Trade für diese Karten vorzuschlagen.</p>
           )}
         </div>
       )}
-      {activeFriend === "any" && friends.friends.length > 1 && (
-        <p className="text-xs text-zinc-500">Wähle einen Freund, um ihm einen Trade für diese Karten vorzuschlagen.</p>
-      )}
-
-      <div className="flex items-center justify-between gap-3">
-        <p className="min-w-0 text-sm text-zinc-500">
-          {items.length} {items.length === 1 ? "Karte" : "Karten"} · {folder === ALL ? "Gesamtwert" : "Wert"}{" "}
-          <span className="text-emerald-400 font-medium">{formatEur(total)}</span>
-        </p>
-        {items.length > 0 && (
-          <div className="flex items-center gap-2 shrink-0">
-          <button
-            type="button"
-            onClick={() => setExportOpen(true)}
-            className="rounded-lg px-3 h-8 text-xs font-medium border transition bg-white/5 border-white/10 text-zinc-300 hover:border-white/20"
-          >
-            Exportieren
-          </button>
-          <button
-            onClick={() => {
-              setSelectMode((v) => !v);
-              setSelected(new Set());
-            }}
-            className={`rounded-lg px-3 h-8 text-xs font-medium border transition ${
-              selectMode ? "bg-indigo-500/20 border-indigo-400/60 text-white" : "bg-white/5 border-white/10 text-zinc-300 hover:border-white/20"
-            }`}
-          >
-            {selectMode ? "Fertig" : "Auswählen"}
-          </button>
-          </div>
-        )}
-      </div>
-      {exportOpen && <WishlistExport items={allItems} folders={folders} onClose={() => setExportOpen(false)} />}
 
       {items.length === 0 ? (
         <p className="text-zinc-500 text-center py-12">
@@ -358,74 +539,45 @@ export function WishlistClient({
             ? "Deine Wunschliste ist leer."
             : activeFriend
               ? "Keiner deiner Freunde hat eine Karte aus dieser Auswahl."
-              : "In diesem Ordner ist noch keine Wunschkarte."}
+              : inThisFolder.length === 0
+                ? "In diesem Ordner ist noch keine Wunschkarte."
+                : "Keine Karte passt zu den Filtern."}
         </p>
       ) : (
-        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-4">
-          {items.map((item) => {
-            const owners = ownership[item.name];
-            return (
-              <div
-                key={item.id}
-                className="surface relative overflow-hidden group"
-              >
-                <button
-                  onClick={() => (selectMode ? setSelected((sel) => toggle(sel, item.id)) : setViewIndex(items.indexOf(item)))}
-                  aria-label={selectMode ? `${item.name} ${selected.has(item.id) ? "abwählen" : "auswählen"}` : `${item.name} ansehen`}
-                  aria-pressed={selectMode ? selected.has(item.id) : undefined}
-                  className={`block w-full focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400 ${
-                    selectMode && selected.has(item.id) ? "ring-2 ring-inset ring-indigo-400" : ""
-                  }`}
-                >
-                  {item.image_url ? (
-                    <Image src={item.image_url} alt={item.name} width={244} height={340} className="w-full h-auto" />
-                  ) : (
-                    <div className="aspect-[244/340] flex items-center justify-center text-zinc-600 text-sm p-2 text-center">
-                      {item.name}
-                    </div>
-                  )}
-                </button>
-                {selectMode ? (
-                  <SelectCheck selected={selected.has(item.id)} className="pointer-events-none absolute top-1.5 left-1.5" />
-                ) : (
-                  <button
-                    onClick={() => remove(item.id)}
-                    title="Entfernen"
-                    className="absolute top-1 right-1 bg-black/70 hover:bg-red-600 transition rounded-full w-6 h-6 text-xs"
-                  >
-                    ✕
-                  </button>
-                )}
-                <div className="pointer-events-none absolute bottom-0 inset-x-0 flex flex-col">
-                  {(() => {
-                    const st = statusFor(tradeStatus, item.name);
-                    if (!st) return null;
-                    return (
-                      <>
-                        {st.declined.length > 0 && (
-                          <div className="truncate bg-rose-700/90 text-[10px] px-2 py-1 font-medium" title="Trade-Anfrage abgelehnt">
-                            ✕ abgelehnt von {st.declined.map((d) => d.who).join(", ")}
-                          </div>
-                        )}
-                        {st.requested.length > 0 && (
-                          <div className="truncate bg-amber-600/90 text-[10px] px-2 py-1 font-medium" title="Per Trade angefragt">
-                            ⇄ angefragt bei {st.requested.join(", ")}
-                          </div>
-                        )}
-                      </>
-                    );
-                  })()}
-                  {owners?.length ? (
-                    <div className="truncate bg-emerald-700/90 text-[10px] px-2 py-1 font-medium">
-                      ✅ {owners.map((e) => e.split("@")[0]).join(", ")} hat sie
-                    </div>
-                  ) : null}
-                  {item.price_eur !== null && <div className="bg-black/70 text-xs px-2 py-1">{formatEur(item.price_eur)}</div>}
-                </div>
-              </div>
-            );
-          })}
-        </div>
+        <>
+          {/* Werkzeugleiste wie in der Sammlung: Auswahl + Ansicht */}
+          <div className="flex items-center justify-end gap-2 min-h-[32px]">
+            <button
+              onClick={() => {
+                setSelectMode((v) => !v);
+                setSelected(new Set());
+              }}
+              className={`rounded-lg px-3 h-8 text-xs font-medium border transition ${
+                selectMode ? "bg-indigo-500/20 border-indigo-400/60 text-white" : "bg-white/5 border-white/10 text-zinc-300 hover:border-white/20"
+              }`}
+            >
+              {selectMode ? "Fertig" : "Auswählen"}
+            </button>
+            <CardViewToggle mode={view} onChange={setView} allowList />
+          </div>
+          {groups.length === 1 && filters.group === "none" ? (
+            renderItems(groups[0].cards)
+          ) : (
+            <div className="space-y-6">
+              {groups.map((g) => (
+                <section key={g.key} aria-label={g.label}>
+                  <h3 className="flex items-baseline justify-between gap-3 mb-2 px-0.5">
+                    <span className="text-sm font-semibold text-zinc-200">
+                      {g.label} <span className="ml-1 text-xs font-normal text-zinc-500 tabular-nums">{g.count}</span>
+                    </span>
+                    <span className="text-xs tabular-nums text-emerald-400">{formatEur(g.value)}</span>
+                  </h3>
+                  {renderItems(g.cards)}
+                </section>
+              ))}
+            </div>
+          )}
+        </>
       )}
       {viewIndex != null && items[viewIndex] && (
         <CardViewer
@@ -575,5 +727,14 @@ export function WishlistClient({
         />
       )}
     </main>
+  );
+}
+
+function Stat({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="rounded-xl bg-black/25 px-2 py-2">
+      <dd className="text-base font-semibold tabular-nums">{value}</dd>
+      <dt className="text-[11px] text-zinc-400">{label}</dt>
+    </div>
   );
 }

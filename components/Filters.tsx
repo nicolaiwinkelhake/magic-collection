@@ -70,6 +70,7 @@ export function Filters({
   groupable = true,
   newestHint = "zuletzt hinzugefügte zuerst",
   countLine = true,
+  extraChips,
 }: {
   state: FilterState;
   onChange: (next: FilterState) => void;
@@ -92,6 +93,8 @@ export function Filters({
   newestHint?: string;
   /** „37 von 1.284“ über der Liste zeigen (Katalog: steht schon im Kopf) */
   countLine?: boolean;
+  /** zusätzliche Schnell-Chips der Seite (z. B. Wunschliste: „Freund hat sie“) */
+  extraChips?: React.ReactNode;
 }) {
   const [open, setOpen] = useState(false);
   const active = activeFilterCount(state);
@@ -197,6 +200,7 @@ export function Filters({
 
       <div className="flex items-center gap-2 overflow-x-auto no-scrollbar">
         {pips()}
+        {extraChips}
         {activeChips.map((c) => (
           <button key={c.key} type="button" onClick={c.clear} aria-label={`${c.label} entfernen`} className={chipCls(true)}>
             {c.label} <span className="text-indigo-300" aria-hidden>✕</span>

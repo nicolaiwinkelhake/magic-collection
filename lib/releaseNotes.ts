@@ -27,6 +27,12 @@ export const RELEASES: Release[] = [
     title: "Neue Filter",
     items: [
       {
+        icon: "⭐",
+        title: "Wunschliste wie die Sammlung",
+        text: "Die Wunschliste hat jetzt denselben Aufbau wie deine Sammlung: Wert und Kennzahlen oben, dieselben Filter (inkl. „👥 Freund hat sie“), Sortieren, Gruppieren und die Ansichten Liste / Bilder mit Infos / nur Bilder.",
+        href: "/wishlist",
+      },
+      {
         icon: "🎛",
         title: "Filter neu und kompakter",
         text: "Über den Karten stehen nur noch Suche, „Filter“ und die Farben. Aktive Filter erscheinen als Chips – ✕ entfernt sie. Im Filter-Blatt: Typ (Kreatur, Hexerei …), Manawert, Preisstufen, Seltenheit (mehrere), Deck (in Deck XY / in keinem Deck) und „×2+ Doppelt“. Deine Auswahl in der Sammlung bleibt gespeichert.",
