@@ -56,8 +56,8 @@ export const RELEASES: Release[] = [
       },
       {
         icon: "🎨",
-        title: "Farbidentität für Commander",
-        text: "Bei den Farben wählst du jetzt „Genau diese“, „Enthält“ oder „Farbidentität“ – damit siehst du alle Karten, die in ein Commander-Deck mit diesen Farben passen.",
+        title: "Farben: genau, enthält oder ohne",
+        text: "Bei den Farben wählst du jetzt „Genau diese“, „Enthält“ oder „Ohne diese“ – z. B. Grün antippen und „Ohne diese“ zeigt alle Karten ohne Grün.",
         href: "/catalog",
       },
       {

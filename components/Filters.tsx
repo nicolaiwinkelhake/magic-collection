@@ -31,7 +31,7 @@ const COLOR_OPTIONS = [
 const COLOR_MODES: Array<{ key: ColorMode; label: string }> = [
   { key: "exact", label: "Genau diese" },
   { key: "contains", label: "Enthält" },
-  { key: "identity", label: "Farbidentität" },
+  { key: "without", label: "Ohne diese" },
 ];
 
 const RARITIES = [
@@ -130,8 +130,9 @@ export function Filters({
   // Aktive Filter aus dem Blatt als Chips (✕ entfernt sie)
   const deckName = state.deck === "none" ? "In keinem Deck" : decks?.find((d) => d.id === state.deck)?.name;
   const activeChips: Array<{ key: string; label: string; clear: () => void }> = [];
-  if (state.colors.length && (state.colorMode ?? "exact") !== "exact")
-    activeChips.push({ key: "mode", label: COLOR_MODES.find((m) => m.key === state.colorMode)!.label, clear: () => set({ colorMode: "exact" }) });
+  const modeOpt = COLOR_MODES.find((m) => m.key === state.colorMode);
+  if (state.colors.length && modeOpt && modeOpt.key !== "exact")
+    activeChips.push({ key: "mode", label: modeOpt.label, clear: () => set({ colorMode: "exact" }) });
   for (const t of state.types ?? [])
     activeChips.push({ key: `t-${t}`, label: TYPE_OPTIONS.find((o) => o.key === t)?.label ?? t, clear: () => set({ types: toggle(state.types, t) }) });
   if (state.cmc?.length)
@@ -307,7 +308,8 @@ function FilterSheet({
   const set = (patch: Partial<FilterState>) => onChange({ ...state, ...patch });
   const desc = isDesc(state);
   const sorts: SortKey[] = [...(popularSort ? (["popular"] as SortKey[]) : []), "newest", "name", "color", "cmc", "price", "set"];
-  const mode = state.colorMode ?? "exact";
+  // altes gespeichertes „identity“ o. Ä. → genau diese
+  const mode: ColorMode = COLOR_MODES.some((m) => m.key === state.colorMode) ? state.colorMode! : "exact";
   const section = (title: string, body: React.ReactNode, note?: string) => (
     <FilterSection title={title} note={note}>
       {body}
@@ -335,8 +337,8 @@ function FilterSheet({
               <div className="flex">{pips}</div>
               {seg(COLOR_MODES, mode, (k) => set({ colorMode: k }), "Farbmodus")}
             </>,
-            mode === "identity"
-              ? "Farbidentität: passt in ein Commander-Deck mit diesen Farben"
+            mode === "without"
+              ? "Ohne diese: Karten, die keine der gewählten Farben haben"
               : mode === "contains"
                 ? "Enthält: Karten mit mindestens diesen Farben"
                 : "Genau diese: nur Karten mit genau diesen Farben",

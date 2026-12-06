@@ -70,7 +70,7 @@ supabase/
   Preis-Fallback überall: Normal → Foil (Foil-only-Drucke) bzw. Foil → Normal.
   `for_trade` (Migration 052): Eintrag zum Tauschen freigegeben (⇄-Marke, Filter „⇄ Tausch“,
   auch in der geteilten Sammlung über `shared_collection`). `color_identity` (Migration 057):
-  Farbidentität aus dem Katalog, per Trigger bei Insert/anderem Druck gefüllt (Filter „Farbidentität“).
+  Farbidentität aus dem Katalog, per Trigger bei Insert/anderem Druck gefüllt (aktuell von keinem Filter genutzt, Modus „Farbidentität“ seit 058 ersetzt).
 - **folders** / **folder_entries**: Ordner als Tags (eine Karte in mehreren Ordnern).
 - **wishlist**: Wunschliste (eigene, RLS), Ordner wie Sammlung.
 - **push_subscriptions**, **notification_prefs**, **wishlist_alerts**: Mitteilungen.
@@ -261,6 +261,9 @@ pro Deck (nach Farbidentität und schwächsten Kategorien). Dazu Unit-Tests
 
 ## Änderungsprotokoll (neueste zuerst)
 
+- **2026-12-06** Farbmodus „Farbidentität“ durch „Ohne diese“ ersetzt (keine der gewählten Farben; mit
+  Farblos-Pip = nur farbige Karten). `ColorMode = exact|contains|without`; alte gespeicherte Werte fallen auf
+  „genau“ zurück. Migration `058_color_mode_without.sql` (`catalog_browse`, `p_color_mode = 'without'`).
 - **2026-12-06** Filter-Blatt: Suchfeld (inkl. „Im Text“) ganz oben; gemeinsame Komponente `SearchField` in
   `Filters.tsx`, gleicher `FilterState.search` wie die Leiste – Eingaben werden übernommen.
 - **2026-12-06** `SelectionBar` zweizeilig: oben ✕, Anzahl, „Alle n“/„Keine“ als Knopf und Hauptaktion;
