@@ -130,7 +130,6 @@ export function Filters({
   // Aktive Filter aus dem Blatt als Chips (✕ entfernt sie)
   const deckName = state.deck === "none" ? "In keinem Deck" : decks?.find((d) => d.id === state.deck)?.name;
   const activeChips: Array<{ key: string; label: string; clear: () => void }> = [];
-  if (state.inText) activeChips.push({ key: "text", label: "Im Kartentext", clear: () => set({ inText: false }) });
   if (state.colors.length && (state.colorMode ?? "exact") !== "exact")
     activeChips.push({ key: "mode", label: COLOR_MODES.find((m) => m.key === state.colorMode)!.label, clear: () => set({ colorMode: "exact" }) });
   for (const t of state.types ?? [])
@@ -174,8 +173,21 @@ export function Filters({
             aria-label={state.inText ? "Name oder Kartentext suchen" : "Kartenname suchen (deutsch oder englisch)"}
             value={state.search}
             onChange={(e) => set({ search: e.target.value })}
-            className="w-full h-11 rounded-xl bg-white/5 border border-white/10 pl-10 pr-3 outline-none placeholder:text-zinc-500 focus:border-indigo-400/70 focus:bg-white/[0.07] transition"
+            className="w-full h-11 rounded-xl bg-white/5 border border-white/10 pl-10 pr-[5.25rem] outline-none placeholder:text-zinc-500 focus:border-indigo-400/70 focus:bg-white/[0.07] transition [&::-webkit-search-cancel-button]:hidden"
           />
+          <button
+            type="button"
+            onClick={() => set({ inText: !state.inText })}
+            aria-pressed={!!state.inText}
+            title="Auch in Typzeile und Regeltext (englisch) suchen, z. B. „flying“"
+            className={`absolute right-1.5 top-1/2 -translate-y-1/2 h-8 px-2.5 rounded-lg text-xs font-medium whitespace-nowrap border transition ${
+              state.inText
+                ? "bg-indigo-500/25 border-indigo-400/60 text-indigo-100"
+                : "bg-white/5 border-white/10 text-zinc-400 hover:text-zinc-200"
+            }`}
+          >
+            {state.inText ? "✓ " : ""}Im Text
+          </button>
         </div>
         <FilterButton active={active} onClick={() => setOpen(true)} />
       </div>
@@ -295,13 +307,6 @@ function FilterSheet({
       doneLabel={shown != null ? `${shown.toLocaleString("de-DE")} ${shown === 1 ? "Karte" : "Karten"} anzeigen` : "Fertig"}
     >
 
-          {section(
-            "Suche",
-            <button type="button" onClick={() => set({ inText: !state.inText })} aria-pressed={!!state.inText} className={chipCls(!!state.inText)}>
-              Auch im Kartentext suchen
-            </button>,
-            "Findet Wörter in Typzeile und Regeltext (englisch), z. B. „flying“ oder „draw a card“",
-          )}
           {section(
             "Farben",
             <>

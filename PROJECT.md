@@ -261,6 +261,8 @@ pro Deck (nach Farbidentität und schwächsten Kategorien). Dazu Unit-Tests
 
 ## Änderungsprotokoll (neueste zuerst)
 
+- **2026-12-06** Suche: Umschalter „Im Text“ (Kartentext durchsuchen) wieder direkt im Suchfeld
+  (rechts im Feld) statt im Filter-Blatt; Chip „Im Kartentext“ entfällt.
 - **2026-12-06** Einheitliches Layout überall, wo Karten/Filter erscheinen: neues Bausteinset
   `components/ui/FilterKit.tsx` (`FilterButton`, `ActiveChips`, `FilterSheetFrame`, `FilterSection`,
   `Segmented`), von `Filters.tsx` und der Commander-Seite genutzt. Commander-Seite: Werkzeugleiste
