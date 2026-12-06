@@ -261,6 +261,7 @@ pro Deck (nach Farbidentität und schwächsten Kategorien). Dazu Unit-Tests
 
 ## Änderungsprotokoll (neueste zuerst)
 
+- **2026-12-06** `FilterSheetFrame`: ✕-Knopf „Schließen“ oben links neben dem Titel (alle Filter-Blätter).
 - **2026-12-06** Farbmodus „Farbidentität“ durch „Ohne diese“ ersetzt (keine der gewählten Farben; mit
   Farblos-Pip = nur farbige Karten). `ColorMode = exact|contains|without`; alte gespeicherte Werte fallen auf
   „genau“ zurück. Migration `058_color_mode_without.sql` (`catalog_browse`, `p_color_mode = 'without'`).
