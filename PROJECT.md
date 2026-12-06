@@ -69,7 +69,8 @@ supabase/
   (Migration 041), Mengen über `quantity`. Preisfelder + `price_updated_at`.
   Preis-Fallback überall: Normal → Foil (Foil-only-Drucke) bzw. Foil → Normal.
   `for_trade` (Migration 052): Eintrag zum Tauschen freigegeben (⇄-Marke, Filter „⇄ Tausch“,
-  auch in der geteilten Sammlung über `shared_collection`).
+  auch in der geteilten Sammlung über `shared_collection`). `color_identity` (Migration 057):
+  Farbidentität aus dem Katalog, per Trigger bei Insert/anderem Druck gefüllt (Filter „Farbidentität“).
 - **folders** / **folder_entries**: Ordner als Tags (eine Karte in mehreren Ordnern).
 - **wishlist**: Wunschliste (eigene, RLS), Ordner wie Sammlung.
 - **push_subscriptions**, **notification_prefs**, **wishlist_alerts**: Mitteilungen.
@@ -260,6 +261,17 @@ pro Deck (nach Farbidentität und schwächsten Kategorien). Dazu Unit-Tests
 
 ## Änderungsprotokoll (neueste zuerst)
 
+- **2026-12-06** Filter neu (Migration 057): `components/Filters.tsx` kompakt (Suche + Knopf „Filter“
+  mit Anzahl, wischbare Zeile mit Farben, aktiven Filtern als ✕-Chips, ⇄ Tausch, ×2+ Doppelt; Zeile
+  „n von m · Zurücksetzen“ + Sortierung mit ↑/↓) und Filter-Blatt (Portal, z-90): Suche im Kartentext,
+  Farben mit Modus genau/enthält/Farbidentität, Typ-Chips (ODER, „Legendär“ zusätzlich UND), Manawert
+  0–6+, Preisstufen, Deck (alle/keins/Deck), Seltenheiten, Sortieren (+ „Neueste“, Reihenfolge),
+  Gruppieren, Set. `FilterState` lebt jetzt in `lib/cardFilters.ts` (statt `rarity`/`type`:
+  `rarities`/`types`, neu `colorMode`, `cmc`, `prices`, `deck`, `dupes`, `desc`); Kontext `deckIdsOf`
+  für den Deck-Filter. Sammlung speichert die Filter in localStorage `collection-filters`.
+  Migration 057: `cards.color_identity` (+ Trigger aus `catalog_cards`), `catalog_browse` mit
+  `p_color_mode`, `p_types`, `p_cmc`, `p_rarities`, `p_prices`, `p_desc`, Sortierung `newest`
+  (Erscheinungsdatum); alte Parameter bleiben gültig.
 - **2026-12-06** Abgelehnte Trade-Karten anzeigen, Trades löschen (Migration 056):
   `trade_declined_items` speichert Bild/Foil/Preis, `my_trades` liefert `declined_items` und blendet
   über `trades.hidden_for` gelöschte Trades aus. `delete_trade` (nur abgelehnt/zurückgezogen) löscht

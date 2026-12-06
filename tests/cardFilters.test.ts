@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_FILTERS, filterAndSortCards, setCodes } from "@/lib/cardFilters";
+import { DEFAULT_FILTERS, activeFilterCount, filterAndSortCards, resetFilters, setCodes } from "@/lib/cardFilters";
 
 const c = (name: string, o: Partial<Record<string, unknown>> = {}) => ({
   name,
@@ -37,8 +37,8 @@ describe("filterAndSortCards", () => {
     expect(filterAndSortCards(cards, { ...DEFAULT_FILTERS, colors: ["U"] }).map((x) => x.name)).toEqual(["Counterspell"]);
     expect(filterAndSortCards(cards, { ...DEFAULT_FILTERS, colors: ["G", "B", "U", "W"] }).map((x) => x.name)).toEqual(["Atraxa"]);
     expect(filterAndSortCards(cards, { ...DEFAULT_FILTERS, colors: ["U", "W"] })).toHaveLength(0);
-    expect(filterAndSortCards(cards, { ...DEFAULT_FILTERS, rarity: "mythic" })).toHaveLength(1);
-    expect(filterAndSortCards(cards, { ...DEFAULT_FILTERS, type: "creature" })[0].name).toBe("Atraxa");
+    expect(filterAndSortCards(cards, { ...DEFAULT_FILTERS, rarities: ["mythic"] })).toHaveLength(1);
+    expect(filterAndSortCards(cards, { ...DEFAULT_FILTERS, types: ["creature"] })[0].name).toBe("Atraxa");
     expect(filterAndSortCards(cards, { ...DEFAULT_FILTERS, set: "c21" })[0].name).toBe("Sol Ring");
   });
 
@@ -67,5 +67,56 @@ describe("Suche im Kartentext", () => {
     expect(filterAndSortCards(list, { ...f, search: "draw cards" }).map((x) => x.name)).toEqual(["Divination"]);
     expect(filterAndSortCards(list, { ...f, search: "angel vigilance" }).map((x) => x.name)).toEqual(["Serra Angel"]);
     expect(filterAndSortCards(list, { ...f, search: "trample" })).toEqual([]);
+  });
+});
+
+describe("Filter-Blatt", () => {
+  const list = [
+    c("Lightning Bolt", { id: "1", colors: ["R"], color_identity: ["R"], cmc: 1, price_eur: 2, created_at: "2026-01-01" }),
+    c("Atraxa", { id: "2", colors: ["W", "U", "B", "G"], color_identity: ["W", "U", "B", "G"], cmc: 4, type_line: "Legendary Creature — Phyrexian Angel", price_eur: 25, created_at: "2026-03-01" }),
+    c("Sol Ring", { id: "3", type_line: "Artifact", cmc: 1, price_eur: 1.5, created_at: "2026-02-01" }),
+    c("Birds of Paradise", { id: "4", colors: ["G"], color_identity: ["G"], cmc: 1, type_line: "Creature — Bird", price_eur: 6, quantity: 1 }),
+    c("Birds of Paradise", { id: "5", colors: ["G"], color_identity: ["G"], cmc: 1, type_line: "Creature — Bird", foil: true, price_eur: 6, price_eur_foil: 0.5, quantity: 1 }),
+    c("Golos", { id: "6", colors: [], color_identity: ["W", "U", "B", "R", "G"], cmc: 7, type_line: "Legendary Artifact Creature", price_eur: 0.4 }),
+  ];
+  const names = (f: Partial<typeof DEFAULT_FILTERS>, ctx = {}) => filterAndSortCards(list, { ...DEFAULT_FILTERS, sort: "name", ...f }, ctx).map((x) => x.name);
+
+  it("Farbmodus: enthält und Farbidentität", () => {
+    expect(names({ colors: ["G"], colorMode: "contains" })).toEqual(["Atraxa", "Birds of Paradise", "Birds of Paradise"]);
+    // passt in Atraxa (WUBG): kein Rot, Golos hat volle Identität
+    expect(names({ colors: ["W", "U", "B", "G"], colorMode: "identity" })).toEqual(["Atraxa", "Birds of Paradise", "Birds of Paradise", "Sol Ring"]);
+    expect(names({ colors: ["C"], colorMode: "identity" })).toEqual(["Sol Ring"]);
+  });
+
+  it("Typen: ODER, Legendär zusätzlich", () => {
+    expect(names({ types: ["artifact", "instant"] })).toEqual(["Golos", "Lightning Bolt", "Sol Ring"]);
+    expect(names({ types: ["creature", "legendary"] })).toEqual(["Atraxa", "Golos"]);
+  });
+
+  it("Manawert (6+), Preisstufen mit Foil-Preis, Seltenheiten", () => {
+    expect(names({ cmc: [6] })).toEqual(["Golos"]);
+    expect(names({ cmc: [4, 6] })).toEqual(["Atraxa", "Golos"]);
+    expect(names({ prices: ["lt1"] })).toEqual(["Birds of Paradise", "Golos"]);
+    expect(names({ prices: ["1to5", "gt20"] })).toEqual(["Atraxa", "Lightning Bolt", "Sol Ring"]);
+    expect(names({ rarities: ["common", "mythic"] })).toHaveLength(6);
+  });
+
+  it("Doppelt zählt alle Drucke eines Namens, Deck-Filter nutzt die Zuordnung", () => {
+    expect(names({ dupes: true })).toEqual(["Birds of Paradise", "Birds of Paradise"]);
+    const ctx = { deckIdsOf: { "2": ["d1"], "3": ["d1", "d2"] } };
+    expect(names({ deck: "d1" }, ctx)).toEqual(["Atraxa", "Sol Ring"]);
+    expect(names({ deck: "none" }, ctx)).toEqual(["Birds of Paradise", "Birds of Paradise", "Golos", "Lightning Bolt"]);
+  });
+
+  it("Neueste zuerst, Reihenfolge umkehrbar", () => {
+    expect(filterAndSortCards(list, { ...DEFAULT_FILTERS, sort: "newest" })[0].name).toBe("Atraxa");
+    expect(names({ desc: true })[0]).toBe("Sol Ring");
+    expect(filterAndSortCards(list, { ...DEFAULT_FILTERS, sort: "price", desc: false })[0].name).toBe("Golos");
+  });
+
+  it("zählt aktive Filter und setzt zurück", () => {
+    const f = { ...DEFAULT_FILTERS, colors: ["W", "U"], types: ["creature" as const], deck: "d1", sort: "cmc" as const };
+    expect(activeFilterCount(f)).toBe(3);
+    expect(resetFilters(f)).toEqual({ ...DEFAULT_FILTERS, inText: undefined, sort: "cmc", desc: undefined, group: "none" });
   });
 });

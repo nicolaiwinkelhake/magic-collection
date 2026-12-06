@@ -10,9 +10,11 @@ const row: CatalogRow = {
 
 describe("Katalog-Seite", () => {
   it("übersetzt die Filter für die Datenbank", () => {
-    expect(browseParams({ ...DEFAULT_FILTERS, search: "  draw a card ", inText: true, colors: ["U"], rarity: "rare", type: " Creature ", set: "mkm", sort: "price" }, 60)).toEqual({
-      p_search: "draw a card", p_in_text: true, p_colors: ["U"], p_rarity: "rare", p_type: "Creature", p_set: "mkm", p_sort: "price", p_limit: 60, p_offset: 60,
+    expect(browseParams({ ...DEFAULT_FILTERS, search: "  draw a card ", inText: true, colors: ["U"], colorMode: "identity", rarities: ["rare"], types: ["creature"], cmc: [2, 6], prices: ["lt1"], set: "mkm", sort: "price" }, 60)).toEqual({
+      p_search: "draw a card", p_in_text: true, p_colors: ["U"], p_color_mode: "identity", p_types: ["creature"], p_cmc: [2, 6], p_rarities: ["rare"],
+      p_prices: ["lt1"], p_set: "mkm", p_sort: "price", p_desc: true, p_limit: 60, p_offset: 60,
     });
+    expect(browseParams({ ...DEFAULT_FILTERS, sort: "name" }, 0)).toMatchObject({ p_color_mode: "exact", p_types: [], p_desc: false });
     expect(browseParams(DEFAULT_FILTERS, 0).p_in_text).toBe(false);
   });
   it("macht aus einer Katalogzeile eine Karte wie in der Sammlung", () => {

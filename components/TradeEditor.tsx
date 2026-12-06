@@ -14,7 +14,7 @@ import { Row, Thumb } from "@/components/TradeComposer";
 import { haptic } from "@/lib/haptics";
 import { TradeCollectionBrowser, type BrowsableCard } from "@/components/TradeCollectionBrowser";
 
-const COLS = "id, name, name_de, image_url, foil, quantity, price_eur, price_eur_foil, set_code, rarity, type_line, colors, cmc, for_trade";
+const COLS = "id, name, name_de, image_url, foil, quantity, price_eur, price_eur_foil, set_code, rarity, type_line, colors, color_identity, cmc, for_trade, created_at";
 
 export type EditableTrade = {
   id: string;

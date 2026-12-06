@@ -17,6 +17,8 @@ export type BrowsableCard = BasketCard & {
   rarity: string | null;
   type_line: string | null;
   colors: string[] | null;
+  color_identity?: string[] | null;
+  created_at?: string | null;
   cmc: number | null;
   for_trade?: boolean;
 };
@@ -67,14 +69,12 @@ export function TradeCollectionBrowser({
           }}
           sets={sets}
           tradeFilter
+          dupesFilter
+          groupable={false}
+          count={cards ? { shown: visible.length, total: cards.length } : undefined}
         />
         {!cards && !failed && <p className="text-sm text-zinc-400">Lade Sammlung …</p>}
         {failed && <p className="text-sm text-amber-300">Diese Sammlung ist nicht geteilt – Karten bitte per Name hinzufügen.</p>}
-        {cards && (
-          <p className="text-xs text-zinc-500">
-            {visible.length} von {cards.length} Einträgen
-          </p>
-        )}
         <ul className="grid grid-cols-3 sm:grid-cols-5 gap-2">
           {visible.slice(0, limit).map((c) => {
             const n = inTrade(c.id);

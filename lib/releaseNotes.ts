@@ -22,6 +22,30 @@ export type Release = {
 
 export const RELEASES: Release[] = [
   {
+    id: "2026-12-06",
+    date: "2026-12-06",
+    title: "Neue Filter",
+    items: [
+      {
+        icon: "🎛",
+        title: "Filter neu und kompakter",
+        text: "Über den Karten stehen nur noch Suche, „Filter“ und die Farben. Aktive Filter erscheinen als Chips – ✕ entfernt sie. Im Filter-Blatt: Typ (Kreatur, Hexerei …), Manawert, Preisstufen, Seltenheit (mehrere), Deck (in Deck XY / in keinem Deck) und „×2+ Doppelt“. Deine Auswahl in der Sammlung bleibt gespeichert.",
+        href: "/collection",
+      },
+      {
+        icon: "🎨",
+        title: "Farbidentität für Commander",
+        text: "Bei den Farben wählst du jetzt „Genau diese“, „Enthält“ oder „Farbidentität“ – damit siehst du alle Karten, die in ein Commander-Deck mit diesen Farben passen.",
+        href: "/catalog",
+      },
+      {
+        icon: "↕",
+        title: "Sortieren: Neueste und Reihenfolge",
+        text: "Neue Sortierung „Neueste“ (zuletzt hinzugefügt, im Katalog zuletzt erschienen). Der Pfeil neben der Sortierung dreht die Reihenfolge um.",
+      },
+    ],
+  },
+  {
     id: "2026-12-05",
     date: "2026-12-05",
     title: "Karten zum Tauschen freigeben",
