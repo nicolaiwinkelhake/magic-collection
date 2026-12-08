@@ -22,6 +22,25 @@ export type Release = {
 
 export const RELEASES: Release[] = [
   {
+    id: "2026-12-08b",
+    date: "2026-12-08",
+    title: "Testdecks und Deck-Markierungen bei Freunden",
+    items: [
+      {
+        icon: "🧪",
+        title: "Neuer Bereich „Testdecks“",
+        text: "Unter „Mehr“ → „Testdecks“ legst du Decks zum Ausprobieren an. Sie funktionieren genau wie Decks. Ihre Karten tragen in der Sammlung die Markierung „Test Deck …“ (Abzeichen „T“). Bestehende Decks lassen sich unter „Bearbeiten“ zwischen Decks und Testdecks verschieben.",
+        href: "/testdecks",
+      },
+      {
+        icon: "🔗",
+        title: "Sieh, was bei Freunden im Deck steckt",
+        text: "In geteilten Sammlungen sind Karten markiert, die der Freund in einem Deck, Side Deck oder Testdeck verbaut hat (rosa Abzeichen bzw. „T“). Im Kartendetail steht, in welchem. Umgekehrt sehen deine Freunde das auch bei dir. In der eigenen Sammlung erscheinen jetzt auch Side Decks.",
+        href: "/shared",
+      },
+    ],
+  },
+  {
     id: "2026-12-08",
     date: "2026-12-08",
     title: "Side Deck und schlauerer Scanner",

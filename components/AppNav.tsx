@@ -24,6 +24,7 @@ const MAIN: NavLink[] = [
 ];
 
 const MORE: NavLink[] = [
+  { href: "/testdecks", label: "Testdecks", icon: "flask" },
   { href: "/wishlist", label: "Wunschliste", icon: "star" },
   { href: "/ai-deck-generator", label: "AI Deck Generator", icon: "sparkles" },
   { href: "/catalog", label: "Katalog", icon: "book" },
@@ -343,7 +344,8 @@ type IconName =
   | "menu"
   | "grid"
   | "logout"
-  | "chevron";
+  | "chevron"
+  | "flask";
 
 const PATHS: Record<IconName, string> = {
   collection: "M8 3h10a2 2 0 012 2v12M6 7h10a2 2 0 012 2v10a2 2 0 01-2 2H6a2 2 0 01-2-2V9a2 2 0 012-2z",
@@ -367,6 +369,7 @@ const PATHS: Record<IconName, string> = {
   grid: "M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z",
   logout: "M15 4h3a2 2 0 012 2v12a2 2 0 01-2 2h-3M10 17l5-5-5-5M15 12H4",
   chevron: "M6 9l6 6 6-6",
+  flask: "M9 3h6M10 3v6L4.5 18.5A1.7 1.7 0 006 21h12a1.7 1.7 0 001.5-2.5L14 9V3M7 15h10",
 };
 
 export function Icon({ name, className = "w-5 h-5" }: { name: IconName; className?: string }) {

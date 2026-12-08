@@ -7,6 +7,8 @@ export type Deck = {
   commander_image_url: string | null;
   color_identity: string[];
   created_at: string;
+  /** Testdeck (Migration 060): eigener Menüpunkt, Markierung "Test Deck XY" */
+  is_test?: boolean | null;
 };
 
 export type DeckCard = {

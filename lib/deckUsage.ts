@@ -6,16 +6,85 @@
 // Standardländer werden nicht zugeordnet – davon hat man meist beliebig
 // viele, und im Deck stehen sie oft, ohne aus der Sammlung zu stammen.
 
-export type DeckUse = { deckId: string; deckName: string; count: number };
+export type DeckUse = {
+  deckId: string;
+  deckName: string;
+  count: number;
+  /** im Side Deck (Migration 059) */
+  side?: boolean;
+  /** Testdeck (Migration 060) */
+  test?: boolean;
+};
 
-type DeckCardRef = { deck_id: string; name: string; scryfall_id?: string | null; foil?: boolean | null };
+type DeckCardRef = { deck_id: string; name: string; scryfall_id?: string | null; foil?: boolean | null; side?: boolean | null };
+type DeckRef = { id: string; name: string; is_test?: boolean | null };
+
+/** Anzeigename: "Deck XY", "Side Deck XY", "Test Deck XY" */
+export function deckUseLabel(u: DeckUse): string {
+  if (u.test) return `Test Deck ${u.deckName}${u.side ? " (Side)" : ""}`;
+  if (u.side) return `Side Deck ${u.deckName}`;
+  return u.deckName;
+}
+
+/** Zeile aus der Datenbankfunktion shared_deck_usage (Migration 060) */
+export type DeckUsageRow = {
+  deck_id: string;
+  deck_name: string;
+  is_test: boolean | null;
+  side: boolean | null;
+  name: string;
+  scryfall_id: string | null;
+  foil: boolean | null;
+};
+
+/**
+ * Deck-Belegung eines Besitzers laden (eigene oder freigegebene Sammlung).
+ * Seitenweise mit vollständiger Sortierung, damit beim Blättern nichts
+ * doppelt kommt oder fehlt. Fehler → leere Liste (Markierung entfällt).
+ */
+export async function loadDeckUsageRows(
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  supabase: { rpc: (fn: string, args: Record<string, unknown>) => any },
+  ownerId: string,
+): Promise<DeckUsageRow[]> {
+  const out: DeckUsageRow[] = [];
+  const PAGE = 1000;
+  for (let from = 0; from < 50000; from += PAGE) {
+    const { data, error } = await supabase
+      .rpc("shared_deck_usage", { p_owner: ownerId })
+      .order("deck_id")
+      .order("side")
+      .order("name")
+      .order("scryfall_id")
+      .order("foil")
+      .range(from, from + PAGE - 1);
+    if (error || !data) return out;
+    out.push(...(data as DeckUsageRow[]));
+    if (data.length < PAGE) break;
+  }
+  return out;
+}
+
+/** shared_deck_usage-Zeilen → Eingaben für deckUsage */
+export function fromUsageRows(rows: DeckUsageRow[]): { deckCards: DeckCardRef[]; decks: DeckRef[] } {
+  const decks = new Map<string, DeckRef>();
+  for (const r of rows) if (!decks.has(r.deck_id)) decks.set(r.deck_id, { id: r.deck_id, name: r.deck_name, is_test: !!r.is_test });
+  return {
+    deckCards: rows.map((r) => ({ deck_id: r.deck_id, name: r.name, scryfall_id: r.scryfall_id, foil: r.foil, side: !!r.side })),
+    decks: Array.from(decks.values()),
+  };
+}
+
+const sortUses = (a: DeckUse, b: DeckUse) =>
+  Number(!!a.test) - Number(!!b.test) || Number(!!a.side) - Number(!!b.side) || a.deckName.localeCompare(b.deckName, "de");
 type CollectionRef = { id: string; name: string; scryfall_id?: string | null; foil?: boolean | null; quantity?: number | null };
 
 export const BASIC_LAND = /^(Snow-Covered )?(Plains|Island|Swamp|Mountain|Forest|Wastes)$/;
 
 /** Ergebnis je Sammlungseintrag (card.id). */
-export function deckUsage(deckCards: DeckCardRef[], decks: Array<{ id: string; name: string }>, cards: CollectionRef[]): Record<string, DeckUse[]> {
+export function deckUsage(deckCards: DeckCardRef[], decks: DeckRef[], cards: CollectionRef[]): Record<string, DeckUse[]> {
   const deckName = new Map(decks.map((d) => [d.id, d.name]));
+  const isTest = new Set(decks.filter((d) => d.is_test).map((d) => d.id));
   const byName = new Map<string, CollectionRef[]>();
   for (const c of cards) {
     const list = byName.get(c.name);
@@ -23,7 +92,7 @@ export function deckUsage(deckCards: DeckCardRef[], decks: Array<{ id: string; n
     else byName.set(c.name, [c]);
   }
   const used = new Map<string, number>(); // card.id → zugeordnete Exemplare
-  const perCard = new Map<string, Map<string, number>>(); // card.id → deck → Anzahl
+  const perCard = new Map<string, Map<string, number>>(); // card.id → "deck|side" → Anzahl
   const free = (c: CollectionRef) => Math.max(1, c.quantity ?? 1) - (used.get(c.id) ?? 0);
 
   // Deckkarten mit genauem Druck zuerst – sie haben den klarsten Platz
@@ -41,15 +110,20 @@ export function deckUsage(deckCards: DeckCardRef[], decks: Array<{ id: string; n
       [...candidates].sort((a, b) => rank(b) - rank(a))[0];
     used.set(best.id, (used.get(best.id) ?? 0) + 1);
     const m = perCard.get(best.id) ?? new Map<string, number>();
-    m.set(d.deck_id, (m.get(d.deck_id) ?? 0) + 1);
+    const k = `${d.deck_id}|${d.side ? 1 : 0}`;
+    m.set(k, (m.get(k) ?? 0) + 1);
     perCard.set(best.id, m);
   }
 
   const out: Record<string, DeckUse[]> = {};
   for (const [cardId, m] of perCard) {
-    out[cardId] = Array.from(m, ([deckId, count]) => ({ deckId, deckName: deckName.get(deckId)!, count })).sort((a, b) =>
-      a.deckName.localeCompare(b.deckName, "de"),
-    );
+    out[cardId] = Array.from(m, ([k, count]) => {
+      const [deckId, side] = k.split("|");
+      const u: DeckUse = { deckId, deckName: deckName.get(deckId)!, count };
+      if (side === "1") u.side = true;
+      if (isTest.has(deckId)) u.test = true;
+      return u;
+    }).sort(sortUses);
   }
   return out;
 }

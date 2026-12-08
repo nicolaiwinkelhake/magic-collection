@@ -43,9 +43,10 @@ export function ownedText(o: Owned): string {
 export function myDeckUses(
   friendCards: Array<{ id: string; name: string }>,
   deckCards: Array<{ deck_id: string; name: string }>,
-  decks: Array<{ id: string; name: string }>,
+  decks: Array<{ id: string; name: string; is_test?: boolean | null }>,
 ): Record<string, DeckUse[]> {
   const deckName = new Map(decks.map((d) => [d.id, d.name]));
+  const isTest = new Set(decks.filter((d) => d.is_test).map((d) => d.id));
   const byName = new Map<string, Map<string, number>>();
   for (const d of deckCards) {
     if (!deckName.has(d.deck_id) || BASIC_LAND.test(d.name)) continue;
@@ -57,8 +58,8 @@ export function myDeckUses(
   for (const c of friendCards) {
     const m = byName.get(key(c.name));
     if (!m) continue;
-    out[c.id] = Array.from(m, ([deckId, count]) => ({ deckId, deckName: deckName.get(deckId)!, count })).sort((a, b) =>
-      a.deckName.localeCompare(b.deckName, "de"),
+    out[c.id] = Array.from(m, ([deckId, count]) => ({ deckId, deckName: deckName.get(deckId)!, count, ...(isTest.has(deckId) ? { test: true } : {}) })).sort(
+      (a, b) => Number(!!a.test) - Number(!!b.test) || a.deckName.localeCompare(b.deckName, "de"),
     );
   }
   return out;

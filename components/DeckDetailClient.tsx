@@ -217,6 +217,25 @@ export function DeckDetailClient({
     }
   }
 
+  // Testdeck (Migration 060): eigene Liste unter "Testdecks"
+  const listHref = deck.is_test ? "/testdecks" : "/decks";
+  const [movingKind, setMovingKind] = useState(false);
+  async function toggleTest() {
+    setMovingKind(true);
+    const res = await fetch(`/api/decks/${deck.id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ isTest: !deck.is_test }),
+    });
+    setMovingKind(false);
+    if (!res.ok) {
+      setEditMsg("Fehler: Konnte nicht verschoben werden");
+      return;
+    }
+    setEditOpen(false);
+    router.refresh();
+  }
+
   // --- Deck bearbeiten ---
   const [editOpen, setEditOpen] = useState(false);
   const [newName, setNewName] = useState(deck.name);
@@ -255,7 +274,7 @@ export function DeckDetailClient({
   async function deleteDeck() {
     if (!confirm("Dieses Deck wirklich löschen?")) return;
     await fetch(`/api/decks/${deck.id}`, { method: "DELETE" });
-    router.push("/decks");
+    router.push(listHref);
     router.refresh();
   }
 
@@ -489,8 +508,8 @@ export function DeckDetailClient({
         <div className="absolute inset-0 bg-gradient-to-t from-[#0b0b10] via-[#0b0b10]/70 to-black/20" aria-hidden />
         <div className="relative flex items-center justify-between p-3">
           <Link
-            href="/decks"
-            aria-label="Zurück zu Decks"
+            href={listHref}
+            aria-label={deck.is_test ? "Zurück zu Testdecks" : "Zurück zu Decks"}
             className="grid place-items-center w-9 h-9 rounded-full bg-black/50 backdrop-blur hover:bg-black/70 transition"
           >
             <svg viewBox="0 0 24 24" className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
@@ -517,6 +536,9 @@ export function DeckDetailClient({
           )}
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">
+              {deck.is_test && (
+                <span className="rounded-md bg-amber-500/95 px-1.5 py-0.5 text-[11px] font-bold text-zinc-950">Testdeck</span>
+              )}
               <ColorIdentity colors={deck.color_identity} />
               <LegalityBadge
                 result={legality.result}
@@ -586,6 +608,16 @@ export function DeckDetailClient({
                 Partner „{deck.partner_name}“ entfernen
               </label>
             )}
+          </div>
+          <div className="rounded-xl bg-white/[0.04] border border-white/10 p-3 flex flex-wrap items-center gap-2 justify-between">
+            <p className="text-sm text-zinc-300 min-w-0 flex-1 basis-48">
+              {deck.is_test
+                ? "Testdeck – Karten sind in der Sammlung als „Test Deck“ markiert."
+                : "Nur zum Ausprobieren? Als Testdeck führen."}
+            </p>
+            <button onClick={toggleTest} disabled={movingKind} className="btn-secondary h-9 text-sm shrink-0">
+              {movingKind ? "Verschiebe…" : deck.is_test ? "Zu Decks verschieben" : "Zu Testdecks verschieben"}
+            </button>
           </div>
           {editMsg && <p className="text-sm text-red-400">{editMsg}</p>}
           <div className="flex items-center justify-between pt-1">

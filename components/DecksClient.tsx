@@ -11,7 +11,7 @@ import { PageHeader } from "@/components/ui/PageHeader";
 // Scryfall liefert zu jedem Bild auch einen reinen Artwork-Ausschnitt.
 const artCrop = (url: string) => url.replace("/normal/", "/art_crop/").replace("/large/", "/art_crop/");
 
-export function DecksClient({ initialDecks }: { initialDecks: Deck[] }) {
+export function DecksClient({ initialDecks, test = false }: { initialDecks: Deck[]; test?: boolean }) {
   const router = useRouter();
   const [name, setName] = useState("");
   const [commanderName, setCommanderName] = useState("");
@@ -28,7 +28,7 @@ export function DecksClient({ initialDecks }: { initialDecks: Deck[] }) {
     const res = await fetch("/api/decks", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ name, commanderName, partnerName: partnerName.trim() || undefined }),
+      body: JSON.stringify({ name, commanderName, partnerName: partnerName.trim() || undefined, isTest: test || undefined }),
     });
 
     const data = await res.json();
@@ -45,12 +45,12 @@ export function DecksClient({ initialDecks }: { initialDecks: Deck[] }) {
   return (
     <main className="page">
       <PageHeader
-        title="Decks"
-        subtitle={`${initialDecks.length} Commander-Decks`}
+        title={test ? "Testdecks" : "Decks"}
+        subtitle={test ? `${initialDecks.length} ${initialDecks.length === 1 ? "Testdeck" : "Testdecks"} · zum Ausprobieren` : `${initialDecks.length} Commander-Decks`}
         actions={
           <button onClick={() => setFormOpen((v) => !v)} aria-expanded={formOpen} className="btn-primary rounded-full h-10">
             <span className="text-lg leading-none" aria-hidden>{formOpen ? "×" : "+"}</span>
-            Neues Deck
+            {test ? "Neues Testdeck" : "Neues Deck"}
           </button>
         }
       />
@@ -60,7 +60,13 @@ export function DecksClient({ initialDecks }: { initialDecks: Deck[] }) {
           onSubmit={handleCreate}
           className="surface p-4 space-y-3"
         >
-          <h2 className="font-medium">Neues Deck anlegen</h2>
+          <h2 className="font-medium">{test ? "Neues Testdeck anlegen" : "Neues Deck anlegen"}</h2>
+          {test && (
+            <p className="text-xs text-zinc-400">
+              Testdecks funktionieren wie Decks. Ihre Karten sind in der Sammlung als „Test Deck …“ markiert – auch für Freunde, mit
+              denen du deine Sammlung teilst. Der Commander wird nicht automatisch in die Sammlung eingetragen.
+            </p>
+          )}
           <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
             <input
               placeholder="Deckname (z. B. 'Atraxa Superfriends')"
@@ -90,7 +96,7 @@ export function DecksClient({ initialDecks }: { initialDecks: Deck[] }) {
               disabled={loading}
               className="btn-primary"
             >
-              {loading ? "Erstelle..." : "Deck anlegen"}
+              {loading ? "Erstelle..." : test ? "Testdeck anlegen" : "Deck anlegen"}
             </button>
           </div>
           {error && <p className="text-red-400 text-sm">{error}</p>}
@@ -99,7 +105,7 @@ export function DecksClient({ initialDecks }: { initialDecks: Deck[] }) {
 
       {initialDecks.length === 0 ? (
         <p className="text-zinc-500 text-center py-12">
-          Noch keine Decks angelegt.
+          {test ? "Noch keine Testdecks angelegt." : "Noch keine Decks angelegt."}
         </p>
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">

@@ -6,7 +6,7 @@ import { selectAll } from "@/lib/supabase/selectAll";
 import type { Card } from "@/lib/types";
 import { attachFolders } from "@/lib/folders";
 import { loadFolderEntries } from "@/lib/folderEntries";
-import { deckUsage } from "@/lib/deckUsage";
+import { deckUsage, fromUsageRows, loadDeckUsageRows } from "@/lib/deckUsage";
 
 export default async function CollectionPage() {
   const supabase = createClient();
@@ -30,15 +30,14 @@ export default async function CollectionPage() {
     // stehen). Fehlen die Tabellen noch, bleibt alles leer.
     supabase.from("folders").select("id, name, created_at, parent_id").order("name"),
     loadFolderEntries(supabase, "card"),
-    supabase.from("decks").select("id, name").eq("user_id", user.id),
-    // In welchen Decks steckt welche Karte? (Anzeige in der Sammlung)
-    selectAll<{ deck_id: string; name: string; scryfall_id: string | null; foil: boolean | null }>(() =>
-      supabase.from("deck_cards").select("deck_id, name, scryfall_id, foil").eq("user_id", user.id).order("id"),
-    ).catch(() => [] as Array<{ deck_id: string; name: string; scryfall_id: string | null; foil: boolean | null }>),
+    supabase.from("decks").select("id, name, is_test").eq("user_id", user.id),
+    // In welchen Decks, Side Decks und Testdecks steckt welche Karte? (Anzeige in der Sammlung)
+    loadDeckUsageRows(supabase, user.id),
   ]);
   cards = loaded;
   cards = attachFolders(cards, entries);
-  const uses = deckUsage(deckCards, decks ?? [], cards);
+  const usage = fromUsageRows(deckCards);
+  const uses = deckUsage(usage.deckCards, usage.decks, cards);
 
   return (
     <CollectionClient
