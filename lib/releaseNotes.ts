@@ -38,6 +38,12 @@ export const RELEASES: Release[] = [
         text: "In geteilten Sammlungen sind Karten markiert, die der Freund in einem Deck, Side Deck oder Testdeck verbaut hat (rosa Abzeichen bzw. „T“). Im Kartendetail steht, in welchem. Umgekehrt sehen deine Freunde das auch bei dir. In der eigenen Sammlung erscheinen jetzt auch Side Decks.",
         href: "/shared",
       },
+      {
+        icon: "⇄",
+        title: "Deck-Zeichen bei Trades und Wunschliste",
+        text: "Trades warnen, wenn du eine Karte abgibst, die in einem deiner Decks, Side Decks oder Testdecks steckt, und zeigen, wenn eine Karte beim Partner im Deck verbaut ist. Auf der Wunschliste siehst du, für welches Deck oder Testdeck du eine Karte brauchst und ob sie beim Freund im Deck steckt.",
+        href: "/trades",
+      },
     ],
   },
   {

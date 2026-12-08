@@ -6,6 +6,8 @@
 // Standardländer werden nicht zugeordnet – davon hat man meist beliebig
 // viele, und im Deck stehen sie oft, ohne aus der Sammlung zu stammen.
 
+import { cardKey } from "@/lib/wishlistMatch";
+
 export type DeckUse = {
   deckId: string;
   deckName: string;
@@ -131,4 +133,28 @@ export function deckUsage(deckCards: DeckCardRef[], decks: DeckRef[], cards: Col
 /** Wie viele Exemplare sind in Decks verbaut? */
 export function copiesInDecks(uses: DeckUse[] | undefined): number {
   return (uses ?? []).reduce((s, u) => s + u.count, 0);
+}
+
+/**
+ * Deck-Belegung nach Kartenname (jede Version, Vorderseite zählt) – für
+ * Wunschliste und Trades, wo es keinen Sammlungseintrag gibt.
+ * Standardländer zählen nicht. Optional nur für bestimmte Namen.
+ */
+export function usesByName(rows: DeckUsageRow[], onlyNames?: Iterable<string>): Record<string, DeckUse[]> {
+  const only = onlyNames ? new Set(Array.from(onlyNames, cardKey)) : null;
+  const acc = new Map<string, Map<string, DeckUse>>();
+  for (const r of rows) {
+    if (BASIC_LAND.test(r.name)) continue;
+    const k = cardKey(r.name);
+    if (only && !only.has(k)) continue;
+    const m = acc.get(k) ?? new Map<string, DeckUse>();
+    const id = `${r.deck_id}|${r.side ? 1 : 0}`;
+    const u = m.get(id) ?? { deckId: r.deck_id, deckName: r.deck_name, count: 0, ...(r.side ? { side: true } : {}), ...(r.is_test ? { test: true } : {}) };
+    u.count += 1;
+    m.set(id, u);
+    acc.set(k, m);
+  }
+  const out: Record<string, DeckUse[]> = {};
+  for (const [k, m] of acc) out[k] = Array.from(m.values()).sort(sortUses);
+  return out;
 }

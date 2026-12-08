@@ -8,6 +8,9 @@ import Link from "next/link";
 import Image from "next/image";
 import { formatEur } from "@/lib/format";
 import { CardViewer, viewerButton } from "@/components/ui/CardViewer";
+import { DeckChips, DeckMark, usesShort } from "@/components/ui/DeckMark";
+import type { DeckUse } from "@/lib/deckUsage";
+import { cardKey } from "@/lib/wishlistMatch";
 import { ImportForm } from "@/components/ImportForm";
 import { SelectionBar } from "@/components/ui/SelectionBar";
 import { toggle, toggleAll } from "@/lib/selection";
@@ -57,11 +60,20 @@ export function WishlistClient({
   items: initialItems,
   ownership,
   initialFolders = [],
+  myDeckUses = {},
+  friendDeckUses = {},
 }: {
   items: WishItem[];
   ownership: Record<string, string[]>;
   initialFolders?: Folder[];
+  /** Für welche eigenen Decks/Testdecks ist die Karte gedacht (nach cardKey) */
+  myDeckUses?: Record<string, DeckUse[]>;
+  /** Bei welchen Freunden steckt die Karte im Deck (cardKey → E-Mail → Decks) */
+  friendDeckUses?: Record<string, Record<string, DeckUse[]>>;
 }) {
+  const myUses = (name: string) => myDeckUses[cardKey(name)] ?? [];
+  // Decks der Freunde, in denen die Karte steckt (alle besitzenden Freunde zusammen)
+  const friendUses = (name: string) => Object.values(friendDeckUses[cardKey(name)] ?? {}).flat();
   const router = useRouter();
   // lokal, damit Ordner-Zuordnungen sofort sichtbar sind
   const [allItems, setAllItems] = useState<WishItem[]>(initialItems);
@@ -351,6 +363,10 @@ export function WishlistClient({
                     <RarityDot rarity={item.rarity} />
                     <span className="uppercase shrink-0">{item.set_code}</span>
                     {owners.length > 0 && <span className="text-emerald-400 truncate">· ✓ {owners.join(", ")}</span>}
+                    {friendUses(item.name).length > 0 && <DeckMark uses={friendUses(item.name)} prefix="Bei Freunden in" friend />}
+                    {myUses(item.name).length > 0 && (
+                      <span className={`${myUses(item.name).every((u) => u.test) ? "text-amber-300" : "text-indigo-300"} truncate`}>· für {usesShort(myUses(item.name))}</span>
+                    )}
                     {st?.requested.length ? <span className="text-amber-300 shrink-0">· ⇄ angefragt</span> : null}
                     {st?.declined.length ? <span className="text-rose-300 shrink-0">· ✕ abgelehnt</span> : null}
                   </span>
@@ -382,12 +398,18 @@ export function WishlistClient({
                   <span className="aspect-[244/340] flex items-center justify-center text-zinc-600 text-sm p-2 text-center">{item.name}</span>
                 )}
                 {/* Marken wie in der Sammlung: unten links Freunde, oben rechts Trade-Status */}
-                {owners.length > 0 && (
-                  <span
-                    className="absolute bottom-1.5 left-1.5 max-w-[calc(100%-0.75rem)] truncate rounded-md bg-emerald-600/90 px-1 py-0.5 text-[10px] font-semibold text-white ring-1 ring-white/20"
-                    title={`${owners.join(", ")} hat sie`}
-                  >
-                    ✓ {owners.length === 1 ? owners[0] : `${owners.length} Freunde`}
+                {(owners.length > 0 || myUses(item.name).length > 0) && (
+                  <span className="absolute bottom-1.5 left-1.5 right-1.5 flex flex-wrap items-center gap-1">
+                    <DeckMark uses={myUses(item.name)} prefix="Für" />
+                    <DeckMark uses={friendUses(item.name)} prefix="Bei Freunden in" friend />
+                    {owners.length > 0 && (
+                      <span
+                        className="min-w-0 max-w-full truncate rounded-md bg-emerald-600/90 px-1 py-0.5 text-[10px] font-semibold text-white ring-1 ring-white/20"
+                        title={`${owners.join(", ")} hat sie`}
+                      >
+                        ✓ {owners.length === 1 ? owners[0] : `${owners.length} Freunde`}
+                      </span>
+                    )}
                   </span>
                 )}
                 {(st?.requested.length || st?.declined.length) ? (
@@ -593,6 +615,21 @@ export function WishlistClient({
             return (
               <>
                 {owners?.length ? <p className="text-sm text-emerald-400">✅ {owners.map((e) => e.split("@")[0]).join(", ")} hat sie</p> : null}
+                {(owners ?? []).map((e) => {
+                  const busy = friendDeckUses[cardKey(c.name)]?.[e];
+                  return busy?.length ? (
+                    <div key={`busy-${e}`} className="w-full rounded-xl bg-rose-500/10 border border-rose-400/20 px-3 py-2.5 space-y-1.5">
+                      <p className="text-sm text-rose-200">Bei {e.split("@")[0]} im Deck verbaut – ein Trade ist eher schwierig</p>
+                      <DeckChips uses={busy} />
+                    </div>
+                  ) : null;
+                })}
+                {myUses(c.name).length ? (
+                  <div className="w-full rounded-xl bg-indigo-500/10 border border-indigo-400/20 px-3 py-2.5 space-y-1.5">
+                    <p className="text-sm text-indigo-200">Für deine Decks</p>
+                    <DeckChips uses={myUses(c.name)} link />
+                  </div>
+                ) : null}
                 {st?.requested.length ? <p className="text-sm text-amber-300">⇄ Per Trade angefragt bei {st.requested.join(", ")}</p> : null}
                 {st?.declined.map((d) => (
                   <p key={d.who} className="text-sm text-rose-300">✕ Trade-Anfrage von {d.who} abgelehnt{fmt(d.at)}</p>

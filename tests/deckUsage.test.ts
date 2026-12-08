@@ -103,3 +103,25 @@ describe("Side Decks und Testdecks", () => {
     ]);
   });
 });
+
+describe("usesByName", () => {
+  it("fasst nach Kartenname zusammen, trennt Side Deck und kennzeichnet Testdecks", async () => {
+    const { usesByName } = await import("@/lib/deckUsage");
+    const rows = [
+      { deck_id: "a", deck_name: "Atraxa", is_test: false, side: false, name: "Sol Ring", scryfall_id: "x", foil: false },
+      { deck_id: "a", deck_name: "Atraxa", is_test: false, side: true, name: "Sol Ring", scryfall_id: null, foil: null },
+      { deck_id: "t", deck_name: "Krenko", is_test: true, side: false, name: "Sol Ring", scryfall_id: null, foil: null },
+      { deck_id: "t", deck_name: "Krenko", is_test: true, side: false, name: "Delver of Secrets // Insectile Aberration", scryfall_id: null, foil: null },
+      { deck_id: "t", deck_name: "Krenko", is_test: true, side: false, name: "Mountain", scryfall_id: null, foil: null },
+    ];
+    const all = usesByName(rows);
+    expect(all["sol ring"].map((u) => [u.deckId, !!u.side, !!u.test])).toEqual([
+      ["a", false, false],
+      ["a", true, false],
+      ["t", false, true],
+    ]);
+    expect(all["delver of secrets"][0].test).toBe(true);
+    expect(all["mountain"]).toBeUndefined();
+    expect(Object.keys(usesByName(rows, ["Sol Ring"]))).toEqual(["sol ring"]);
+  });
+});
