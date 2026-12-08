@@ -6,6 +6,7 @@ import { selectAll } from "@/lib/supabase/selectAll";
 import type { Card } from "@/lib/types";
 import { attachFolders } from "@/lib/folders";
 import { loadFolderEntries } from "@/lib/folderEntries";
+import { deckDisplayName } from "@/lib/deckTypes";
 import { deckUsage, fromUsageRows, loadDeckUsageRows } from "@/lib/deckUsage";
 
 export default async function CollectionPage() {
@@ -45,7 +46,9 @@ export default async function CollectionPage() {
       loadError={(error as { message: string } | null)?.message}
       initialFolders={labelFolders(folders ?? [])}
       deckUses={uses}
-      decks={(decks ?? []).slice().sort((a, b) => a.name.localeCompare(b.name, "de"))}
+      decks={(decks ?? [])
+        .map((d) => ({ id: d.id, name: deckDisplayName(d) }))
+        .sort((a, b) => a.name.localeCompare(b.name, "de"))}
     />
   );
 }

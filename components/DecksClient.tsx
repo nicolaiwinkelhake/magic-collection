@@ -18,6 +18,8 @@ export function DecksClient({ initialDecks, test = false }: { initialDecks: Deck
   const [partnerName, setPartnerName] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Testdeck: Commander besitze ich → wie bei Decks in die Sammlung eintragen
+  const [cmdrOwned, setCmdrOwned] = useState(true);
   const [formOpen, setFormOpen] = useState(initialDecks.length === 0);
 
   async function handleCreate(e: React.FormEvent) {
@@ -28,7 +30,7 @@ export function DecksClient({ initialDecks, test = false }: { initialDecks: Deck
     const res = await fetch("/api/decks", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ name, commanderName, partnerName: partnerName.trim() || undefined, isTest: test || undefined }),
+      body: JSON.stringify({ name, commanderName, partnerName: partnerName.trim() || undefined, isTest: test || undefined, commanderToCollection: test ? cmdrOwned : undefined }),
     });
 
     const data = await res.json();
@@ -64,7 +66,7 @@ export function DecksClient({ initialDecks, test = false }: { initialDecks: Deck
           {test && (
             <p className="text-xs text-zinc-400">
               Testdecks funktionieren wie Decks. Ihre Karten sind in der Sammlung als „Test Deck …“ markiert – auch für Freunde, mit
-              denen du deine Sammlung teilst. Der Commander wird nicht automatisch in die Sammlung eingetragen.
+              denen du deine Sammlung teilst. Karten, die du nicht hast, kommen nicht in die Sammlung.
             </p>
           )}
           <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
@@ -91,6 +93,17 @@ export function DecksClient({ initialDecks, test = false }: { initialDecks: Deck
               onChange={(e) => setPartnerName(e.target.value)}
               className="h-11 rounded-xl bg-white/5 border border-white/10 px-3 outline-none focus:border-indigo-400/70"
             />
+            {test && (
+              <label className="flex items-start gap-2 text-sm cursor-pointer sm:col-span-2 lg:col-span-4">
+                <input type="checkbox" checked={cmdrOwned} onChange={(e) => setCmdrOwned(e.target.checked)} className="rounded mt-0.5" />
+                <span>
+                  <span className="text-zinc-200">Commander besitze ich</span>
+                  <span className="block text-xs text-zinc-500">
+                    {cmdrOwned ? "Wird wie bei Decks in deine Sammlung eingetragen." : "Nur im Testdeck – deine Sammlung bleibt unverändert."}
+                  </span>
+                </span>
+              </label>
+            )}
             <button
               type="submit"
               disabled={loading}

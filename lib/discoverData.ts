@@ -2,6 +2,7 @@
 // geteilte Sammlungen der Freunde, Kartenrollen und Kartendaten – jeweils
 // gebündelt und, wo möglich, gecacht.
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { deckDisplayName } from "@/lib/deckTypes";
 import { selectAll } from "@/lib/supabase/selectAll";
 import { fetchCardRoles, NAMES_PER_QUERY, type CardRole } from "@/lib/cardRoles";
 import { fetchCardsCollection, getPrices, type ScryfallCard } from "@/lib/scryfall";
@@ -20,7 +21,7 @@ export type MyDeck = {
 export async function loadMyDecks(supabase: SupabaseClient, userId: string): Promise<MyDeck[]> {
   const { data: decks } = await supabase
     .from("decks")
-    .select("id, name, commander_name, partner_name, commander_image_url, color_identity")
+    .select("id, name, commander_name, partner_name, commander_image_url, color_identity, is_test")
     .eq("user_id", userId)
     .order("created_at");
   if (!decks?.length) return [];
@@ -31,6 +32,8 @@ export async function loadMyDecks(supabase: SupabaseClient, userId: string): Pro
   const rows = await load(`${BASE}, keep`).catch(() => load(BASE).catch(() => []));
   return decks.map((d) => ({
     ...(d as Omit<MyDeck, "cards">),
+    // Testdecks zählen mit, sind aber als solche erkennbar
+    name: deckDisplayName(d as { name: string; is_test?: boolean | null }),
     color_identity: (d.color_identity as string[] | null) ?? [],
     cards: rows.filter((r) => r.deck_id === d.id),
   }));
