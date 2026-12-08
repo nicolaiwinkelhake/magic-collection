@@ -312,10 +312,10 @@ export function SharedClient({ owners, notSharing = [] }: { owners: Owner[]; not
                         </span>= im Deck/Side Deck des Freundes
                       </>
                     )}
-                    {Object.values(ownerDeckUses).some((u) => u.every((x) => x.test)) && (
+                    {Object.values(ownerDeckUses).some((u) => u.some((x) => x.test)) && (
                       <>
                         {" · "}
-                        <span className="inline-block rounded bg-amber-500/95 px-1 text-[10px] font-bold text-zinc-950 mr-1" aria-hidden>T</span>= nur in Testdeck
+                        <span className="inline-block rounded bg-amber-500/95 px-1 text-[10px] font-bold text-zinc-950 mr-1" aria-hidden>T</span>= im Testdeck
                       </>
                     )}
                     {" · "}

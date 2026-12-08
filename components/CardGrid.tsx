@@ -356,9 +356,9 @@ export function CardGrid({
                 )}
                 <QuantityBadge count={card.quantity} />
                 {deckUses[card.id]?.length || ownerDeckUses?.[card.id]?.length ? (
-                  <span className="absolute bottom-1.5 left-1.5 flex items-center gap-1">
-                    {deckUses[card.id]?.length ? <DeckBadge uses={deckUses[card.id]} prefix={ownerDeckUses ? "Bei dir in" : "In"} /> : null}
-                    {ownerDeckUses?.[card.id]?.length ? <DeckBadge uses={ownerDeckUses[card.id]} prefix={`Bei ${ownerLabels?.[card.id] ?? ownerName ?? "Freund"} in`} friend /> : null}
+                  <span className="absolute bottom-1.5 left-1.5 flex flex-wrap items-center gap-1 max-w-[70%]">
+                    {deckUses[card.id]?.length ? <DeckBadges uses={deckUses[card.id]} prefix={ownerDeckUses ? "Bei dir in" : "In"} /> : null}
+                    {ownerDeckUses?.[card.id]?.length ? <DeckBadges uses={ownerDeckUses[card.id]} prefix={`Bei ${ownerLabels?.[card.id] ?? ownerName ?? "Freund"} in`} friend /> : null}
                   </span>
                 ) : null}
                 {owned?.[card.id] ? <OwnedBadge count={owned[card.id]} /> : null}
@@ -1019,12 +1019,26 @@ function OwnedBadge({ count }: { count: number }) {
 /** Kurztext für die Infozeile: ein Deck mit Namen, sonst Anzahl */
 function usesText(uses: DeckUse[]): string {
   if (uses.length === 1) return deckUseLabel(uses[0]);
-  if (uses.every((u) => u.test)) return `${uses.length} Testdecks`;
-  return `${uses.length} Decks`;
+  const reg = uses.filter((u) => !u.test);
+  const test = uses.filter((u) => u.test);
+  const part = (l: DeckUse[], many: string) => (l.length === 1 ? deckUseLabel(l[0]) : `${l.length} ${many}`);
+  return [reg.length ? part(reg, "Decks") : null, test.length ? part(test, "Testdecks") : null].filter(Boolean).join(" + ");
+}
+
+/** Normale Decks und Testdecks getrennt: steckt eine Karte in beiden, zeigt sie beide Abzeichen */
+function DeckBadges({ uses, prefix, friend = false }: { uses: DeckUse[]; prefix: string; friend?: boolean }) {
+  const reg = uses.filter((u) => !u.test);
+  const test = uses.filter((u) => u.test);
+  return (
+    <>
+      {reg.length ? <DeckBadge uses={reg} prefix={prefix} friend={friend} /> : null}
+      {test.length ? <DeckBadge uses={test} prefix={prefix} friend={friend} /> : null}
+    </>
+  );
 }
 
 // Deck-Abzeichen: indigo = eigene Decks, rosa = Decks des Freundes,
-// bernstein mit "T" = nur in Testdecks
+// bernstein mit "T" = Testdecks (eigenes Abzeichen neben dem Deck-Abzeichen)
 function DeckBadge({ uses, prefix = "In", friend = false }: { uses: DeckUse[]; prefix?: string; friend?: boolean }) {
   const onlyTest = uses.every((u) => u.test);
   const title = `${prefix}: ${uses.map(deckUseLabel).join(", ")}`;
