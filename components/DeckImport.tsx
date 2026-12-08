@@ -29,8 +29,11 @@ export function DeckImport({
   deckId,
   commanders,
   folders,
+  test = false,
 }: {
   deckId: string;
+  /** Testdeck: Karten standardmäßig NICHT in die Sammlung buchen */
+  test?: boolean;
   /** Commander des Decks – Hinweis, wenn ein verlinktes Deck einen anderen hat */
   commanders: string[];
   folders: Array<{ id: string; name: string }>;
@@ -44,14 +47,16 @@ export function DeckImport({
   const [folder, setFolder] = useState("");
   const [replace, setReplace] = useState(false);
   // Karten zusätzlich in die Sammlung buchen? (Wahl wird im Browser gemerkt)
-  const [toCollection, setToCollectionState] = useState(true);
+  const [toCollection, setToCollectionState] = useState(!test);
   useEffect(() => {
+    if (test) return; // Testdeck: immer erst einmal nur ins Deck
     try {
       if (localStorage.getItem("deck-import-to-collection") === "0") setToCollectionState(false);
     } catch {}
   }, []);
   const setToCollection = (v: boolean) => {
     setToCollectionState(v);
+    if (test) return; // Wahl im Testdeck nicht für normale Decks merken
     try {
       localStorage.setItem("deck-import-to-collection", v ? "1" : "0");
     } catch {}

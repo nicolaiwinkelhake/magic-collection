@@ -29,7 +29,7 @@ export const RELEASES: Release[] = [
       {
         icon: "🧪",
         title: "Neuer Bereich „Testdecks“",
-        text: "Unter „Mehr“ → „Testdecks“ legst du Decks zum Ausprobieren an. Sie funktionieren genau wie Decks. Ihre Karten tragen in der Sammlung die Markierung „Test Deck …“ (Abzeichen „T“). Bestehende Decks lassen sich unter „Bearbeiten“ zwischen Decks und Testdecks verschieben.",
+        text: "Unter „Mehr“ → „Testdecks“ legst du Decks zum Ausprobieren an. Sie funktionieren genau wie Decks und dürfen auch Karten enthalten, die du nicht hast: Diese landen nicht in deiner Sammlung und sind im Deck als „fehlt“ markiert. Ihre Karten tragen in der Sammlung die Markierung „Test Deck …“ (Abzeichen „T“). Bestehende Decks lassen sich unter „Bearbeiten“ zwischen Decks und Testdecks verschieben.",
         href: "/testdecks",
       },
       {
