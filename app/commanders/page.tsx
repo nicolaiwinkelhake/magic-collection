@@ -1,3 +1,4 @@
+import { deckDisplayName } from "@/lib/deckTypes";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { selectAll } from "@/lib/supabase/selectAll";
@@ -21,7 +22,7 @@ export default async function CommandersPage() {
   if (!user) redirect("/login");
 
   const [{ data: decks }, legends, top] = await Promise.all([
-    supabase.from("decks").select("id, name, commander_name, partner_name").eq("user_id", user.id).order("created_at", { ascending: false }),
+    supabase.from("decks").select("id, name, commander_name, partner_name, is_test").eq("user_id", user.id).order("created_at", { ascending: false }),
     // Legendäre Kreaturen (und Planeswalker mit "can be your commander") der Sammlung
     selectAll<{ name: string; type_line: string | null; oracle_text: string | null }>(() =>
       supabase.from("cards").select("name, type_line, oracle_text").eq("user_id", user.id).ilike("type_line", "%Legendary%").order("name").order("id"),
@@ -31,7 +32,7 @@ export default async function CommandersPage() {
 
   const deckByCommander = new Map<string, string>();
   for (const d of decks ?? []) {
-    for (const n of [d.commander_name, d.partner_name]) if (n) deckByCommander.set(String(n).toLowerCase(), String(d.name));
+    for (const n of [d.commander_name, d.partner_name]) if (n) deckByCommander.set(String(n).toLowerCase(), deckDisplayName(d));
   }
   const ownedNames = Array.from(
     new Set(

@@ -1,3 +1,4 @@
+import { deckDisplayName } from "@/lib/deckTypes";
 import { createClient } from "@/lib/supabase/server";
 import { labelFolders } from "@/lib/folderLabels";
 import { redirect } from "next/navigation";
@@ -13,11 +14,11 @@ export default async function ScanPage() {
   // Decks als mögliches Ziel für gescannte Karten
   const { data: decks } = await supabase
     .from("decks")
-    .select("id, name")
+    .select("id, name, is_test")
     .order("created_at", { ascending: false });
 
   // Eigene Ordner als Ziel in der Sammlung (Migration 014)
   const { data: folders } = await supabase.from("folders").select("id, name, parent_id").order("name");
 
-  return <ScanClient decks={decks ?? []} folders={labelFolders(folders ?? [])} />;
+  return <ScanClient decks={(decks ?? []).map((d) => ({ id: d.id, name: deckDisplayName(d) }))} folders={labelFolders(folders ?? [])} />;
 }

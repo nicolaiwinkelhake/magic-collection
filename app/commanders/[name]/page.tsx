@@ -1,3 +1,4 @@
+import { deckDisplayName } from "@/lib/deckTypes";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { CommanderClient } from "@/components/CommanderClient";
@@ -21,10 +22,10 @@ export default async function CommanderPage({
   const name = decodeURIComponent(params.name);
   const { data: decks } = await supabase
     .from("decks")
-    .select("id, name, commander_name")
+    .select("id, name, commander_name, is_test")
     .eq("user_id", user.id)
     .order("created_at", { ascending: false });
-  const sorted = (decks ?? []).sort(
+  const sorted = (decks ?? []).map((d) => ({ ...d, name: deckDisplayName(d) })).sort(
     (a, b) => Number(b.commander_name === name) - Number(a.commander_name === name)
   );
 

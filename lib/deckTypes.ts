@@ -42,3 +42,8 @@ export type Friendship = {
   status: "pending" | "accepted";
   created_at: string;
 };
+
+/** Anzeigename in Auswahllisten: Testdecks als "Test Deck XY" kennzeichnen */
+export function deckDisplayName(d: { name: string; is_test?: boolean | null }): string {
+  return d.is_test ? `Test Deck ${d.name}` : d.name;
+}

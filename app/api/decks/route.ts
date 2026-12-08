@@ -16,12 +16,14 @@ export async function POST(request: Request) {
   if (!user) return unauthorized();
 
   const body = await request.json();
-  const { name, commanderName, partnerName, isTest } = body as {
+  const { name, commanderName, partnerName, isTest, commanderToCollection } = body as {
     name: string;
     commanderName: string;
     partnerName?: string;
     /** Testdeck (Migration 060) */
     isTest?: boolean;
+    /** Testdeck: Commander trotzdem in die Sammlung eintragen (besitze ich) */
+    commanderToCollection?: boolean;
   };
 
   if (!name?.trim() || !commanderName?.trim()) {
@@ -55,8 +57,8 @@ export async function POST(request: Request) {
 
   // Commander direkt als Deckkarten anlegen und in die Sammlung eintragen.
   await supabase.from("deck_cards").insert(commanders.map((c) => commanderDeckRow(deck.id, user.id, c)));
-  // Testdecks: nur ausprobieren – den Commander nicht in die Sammlung eintragen.
-  if (!isTest) for (const c of commanders) await addCommanderToCollection(supabase, user.id, c);
+  // Testdecks: Commander nur eintragen, wenn man ihn besitzt (Haken im Formular).
+  if (!isTest || commanderToCollection) for (const c of commanders) await addCommanderToCollection(supabase, user.id, c);
 
   return NextResponse.json({ deck });
 }
