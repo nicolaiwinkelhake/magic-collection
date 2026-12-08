@@ -34,6 +34,7 @@ import { groupByType } from "@/lib/deckTypeGroups";
 import { CardViewer, viewerButton, type ViewerCard } from "@/components/ui/CardViewer";
 import { PrintPicker } from "@/components/ui/PrintPicker";
 import { SelectCheck, SelectionBar } from "@/components/ui/SelectionBar";
+import { DeckSideboard, type SideCard } from "@/components/DeckSideboard";
 import { toggle, toggleAll } from "@/lib/selection";
 
 const artCrop = (url: string) => url.replace("/normal/", "/art_crop/").replace("/large/", "/art_crop/");
@@ -52,6 +53,7 @@ type FriendOwnership = Record<string, { friendEmail: string; quantity: number }[
 export function DeckDetailClient({
   deck,
   initialCards,
+  sideCards = [],
   missing = [],
   valueHistory = [],
   folders = [],
@@ -59,6 +61,8 @@ export function DeckDetailClient({
 }: {
   deck: Deck;
   initialCards: DeckCard[];
+  /** Side Deck (Migration 059) – zählt nicht zum Deck */
+  sideCards?: SideCard[];
   missing?: DeckCard[];
   valueHistory?: { captured_on: string; total_value_eur: number }[];
   /** eigene Ordner der Sammlung – Ziel für importierte Karten */
@@ -291,6 +295,26 @@ export function DeckDetailClient({
     if (!res?.ok) {
       const data = await res?.json().catch(() => ({}));
       alert(`Fehler beim Entfernen: ${data?.error ?? res?.status ?? "Verbindung"}`);
+      return;
+    }
+    setSelected(new Set());
+    setSelectMode(false);
+    router.refresh();
+  }
+
+  // Deckkarten ins Side Deck schieben (alle übergebenen Kopien)
+  async function moveToSide(ids: string[]) {
+    if (!ids.length) return;
+    setRemoving(true);
+    const res = await fetch(`/api/decks/${deck.id}/side`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ids, to: "side" }),
+    }).catch(() => null);
+    setRemoving(false);
+    if (!res?.ok) {
+      const data = await res?.json().catch(() => ({}));
+      alert(`Fehler beim Verschieben: ${data?.error ?? res?.status ?? "Verbindung"}`);
       return;
     }
     setSelected(new Set());
@@ -912,7 +936,7 @@ export function DeckDetailClient({
         <div className="flex flex-wrap gap-3 text-sm">
           <button
             onClick={() => {
-              void navigator.clipboard?.writeText(deckToText(initialCards));
+              void navigator.clipboard?.writeText(deckToText(initialCards, sideCards));
               setExportMsg("Deckliste kopiert – z. B. in Moxfield oder Archidekt einfügen.");
             }}
             className="bg-zinc-800 border border-zinc-700 hover:border-zinc-500 rounded-md px-3 py-1.5"
@@ -921,7 +945,7 @@ export function DeckDetailClient({
           </button>
           <button
             onClick={() => {
-              const url = URL.createObjectURL(new Blob([deckToText(initialCards)], { type: "text/plain;charset=utf-8" }));
+              const url = URL.createObjectURL(new Blob([deckToText(initialCards, sideCards)], { type: "text/plain;charset=utf-8" }));
               const a = document.createElement("a");
               a.href = url;
               a.download = `${deck.name.replace(/[^\w\- ]+/g, "").trim() || "deck"}.txt`;
@@ -1147,6 +1171,7 @@ export function DeckDetailClient({
             ))}
           </div>
         </div>
+        <DeckSideboard deckId={deck.id} cards={sideCards} onChanged={() => router.refresh()} />
         </>
       )}
 
@@ -1214,6 +1239,13 @@ export function DeckDetailClient({
               setSelected(new Set());
             }}
             onConfirm={() => void removeSelected()}
+            secondary={{
+              label: "→ Side Deck",
+              onClick: () =>
+                void moveToSide(
+                  viewerStacks.filter((st) => selected.has(st[0].id) && !st[0].is_commander).flatMap((st) => st.map((c) => c.id)),
+                ),
+            }}
             actionLabel="Aus Deck"
             confirmText="{n} Karten (jeweils alle Kopien) aus dem Deck entfernen? Sie bleiben in deiner Sammlung."
             busy={removing}
@@ -1263,6 +1295,15 @@ export function DeckDetailClient({
             return (
               <>
               {printButtons}
+              <button
+                onClick={() => {
+                  setViewKey(null);
+                  void moveToSide([head.id]);
+                }}
+                className={viewerButton.secondary}
+              >
+                {(c.quantity ?? 1) > 1 ? "Eine Kopie ins Side Deck" : "Ins Side Deck"}
+              </button>
               <button
                 onClick={() => {
                   setViewKey(null);

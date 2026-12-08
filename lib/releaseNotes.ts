@@ -24,8 +24,14 @@ export const RELEASES: Release[] = [
   {
     id: "2026-12-08",
     date: "2026-12-08",
-    title: "Scanner lernt aus deinen Korrekturen",
+    title: "Side Deck und schlauerer Scanner",
     items: [
+      {
+        icon: "🗂",
+        title: "Side Deck für jedes Deck",
+        text: "Im Reiter „Karten“ gibt es unten das Side Deck: Karten zum Austauschen oder als Ideen. Sie zählen nicht zum Deck. Mit ↑ kommen sie ins Deck, über „Auswählen“ → „→ Side Deck“ oder die Kartenansicht wieder zurück. Beim Kopieren der Deckliste kommen sie als „Sideboard“ mit.",
+        href: "/decks",
+      },
       {
         icon: "📷",
         title: "Richtiger Druck bei alten Karten",

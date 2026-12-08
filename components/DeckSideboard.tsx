@@ -1,0 +1,150 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import Image from "next/image";
+import { CardSearch } from "@/components/CardSearch";
+import { ManaCost } from "@/components/ui/Mana";
+import { formatEur } from "@/lib/format";
+
+// Side Deck eines Decks: Karten, die (noch) nicht im Deck sind – zum Tauschen
+// je nach Runde, als Ideen oder Ersatz. Zählt nicht zu Anzahl, Analyse,
+// Legalität und Deckwert. Karten lassen sich ins Deck schieben und zurück.
+
+export type SideCard = {
+  id: string;
+  scryfall_id: string | null;
+  name: string;
+  image_url: string | null;
+  mana_cost: string | null;
+  type_line: string | null;
+  price_eur: number | null;
+  price_eur_foil: number | null;
+  set_code: string | null;
+  collector_number: string | null;
+  foil: boolean;
+};
+
+const priceOf = (c: SideCard) => (c.foil ? c.price_eur_foil ?? c.price_eur : c.price_eur);
+
+export function DeckSideboard({ deckId, cards, onChanged }: { deckId: string; cards: SideCard[]; onChanged: () => void }) {
+  const [query, setQuery] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<string | null>(null);
+
+  // gleiche Karte (Druck + Foil) gestapelt
+  const stacks = useMemo(() => {
+    const m = new Map<string, SideCard[]>();
+    for (const c of cards) {
+      const k = `${c.scryfall_id ?? c.name}|${c.foil}`;
+      m.set(k, [...(m.get(k) ?? []), c]);
+    }
+    return Array.from(m.values()).sort((a, b) => a[0].name.localeCompare(b[0].name));
+  }, [cards]);
+  const value = cards.reduce((s, c) => s + (priceOf(c) ?? 0), 0);
+
+  async function call(method: "POST" | "PATCH" | "DELETE", body: unknown, done: string) {
+    setBusy(true);
+    setMsg(null);
+    const res = await fetch(`/api/decks/${deckId}/side`, {
+      method,
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    }).catch(() => null);
+    setBusy(false);
+    if (!res?.ok) {
+      const data = await res?.json().catch(() => ({}));
+      setMsg(`Fehler: ${data?.error ?? res?.status ?? "Verbindung"}`);
+      return;
+    }
+    setMsg(done);
+    setTimeout(() => setMsg(null), 2500);
+    onChanged();
+  }
+
+  return (
+    <section className="surface p-4 space-y-3" aria-labelledby="side-deck-title">
+      <div className="flex items-baseline justify-between gap-3">
+        <h2 id="side-deck-title" className="font-medium text-lg">
+          Side Deck <span className="text-sm font-normal text-zinc-500 tabular-nums">{cards.length}</span>
+        </h2>
+        {cards.length > 0 && <span className="text-sm text-emerald-400 tabular-nums">{formatEur(value)}</span>}
+      </div>
+      <p className="text-xs text-zinc-500">
+        Karten zum Austauschen oder als Ideen. Sie zählen nicht zum Deck (Anzahl, Analyse, Legalität, Deckwert). Mit ↑ kommen sie ins Deck, aus
+        dem Deck kommen Karten über „Auswählen“ oder die Kartenansicht hierher.
+      </p>
+
+      <CardSearch
+        value={query}
+        onChange={setQuery}
+        onPick={(match) => {
+          setQuery("");
+          void call("POST", { scryfallIds: [match.id] }, `${match.name} ins Side Deck gelegt`);
+        }}
+        onFallback={() => setMsg("Keine Karte gefunden – Namen prüfen.")}
+        busy={busy}
+        suggestions={[]}
+        onSuggestion={setQuery}
+      />
+      {msg && (
+        <p role="status" className={`text-sm ${msg.startsWith("Fehler") ? "text-rose-300" : "text-emerald-300"}`}>
+          {msg}
+        </p>
+      )}
+
+      {stacks.length === 0 ? (
+        <p className="text-sm text-zinc-500">Noch leer.</p>
+      ) : (
+        <ul className="divide-y divide-white/5 -mx-1">
+          {stacks.map((group) => {
+            const c = group[0];
+            const p = priceOf(c);
+            return (
+              <li key={c.id} className="flex items-center gap-3 px-1 py-2">
+                <span className="shrink-0 w-10 h-14 rounded-[4px] overflow-hidden bg-zinc-800">
+                  {c.image_url && <Image src={c.image_url} alt="" width={40} height={56} className="w-full h-full object-cover" />}
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="flex items-baseline gap-1.5 min-w-0">
+                    {group.length > 1 && <span className="shrink-0 text-xs text-zinc-500 tabular-nums">{group.length}×</span>}
+                    <span className="line-clamp-2 text-sm font-medium leading-tight">{c.name}</span>
+                  </span>
+                  <span className="mt-0.5 flex items-center gap-1.5 min-w-0 text-xs text-zinc-500">
+                    <ManaCost cost={c.mana_cost} size="xs" />
+                    {c.set_code && (
+                      <span className="truncate">
+                        <span className="uppercase">{c.set_code}</span>
+                        {c.foil && <span className="text-fuchsia-300"> · Foil</span>}
+                      </span>
+                    )}
+                    <span className="shrink-0 ml-auto tabular-nums text-emerald-400">{p != null ? formatEur(p) : "–"}</span>
+                  </span>
+                </span>
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => void call("PATCH", { ids: [c.id], to: "main" }, `${c.name} ins Deck verschoben`)}
+                  aria-label={`${c.name} ins Deck verschieben`}
+                  title="Ins Deck verschieben"
+                  className="shrink-0 grid place-items-center w-8 h-8 rounded-full bg-white/5 text-zinc-300 hover:text-white hover:bg-indigo-500/40 transition disabled:opacity-40"
+                >
+                  ↑
+                </button>
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => void call("DELETE", { ids: [c.id] }, `${c.name} aus dem Side Deck entfernt`)}
+                  aria-label={`${c.name} aus dem Side Deck entfernen`}
+                  title={group.length > 1 ? "Eine Kopie entfernen" : "Entfernen"}
+                  className="shrink-0 grid place-items-center w-8 h-8 rounded-full text-zinc-500 hover:text-white hover:bg-red-600/80 transition disabled:opacity-40"
+                >
+                  ✕
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </section>
+  );
+}

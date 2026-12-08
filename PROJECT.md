@@ -88,6 +88,8 @@ supabase/
   `redeem_friend_invite()` → Freundschaft beidseitig bestätigt. `find_user_by_email`
   findet nur noch bestehende Freunde (keine E-Mail-Enumeration mehr).
 - **decks** / **deck_cards**: Commander-Decks und ihre Karten.
+- **deck_side_cards** (Migration 059): Side Deck je Deck, gleiche Kartenspalten wie `deck_cards` (ohne Commander).
+  Zählt nicht zu Anzahl/Analyse/Legalität/Deckwert. Verschieben atomar per RPC `move_deck_cards(p_deck, p_ids, p_to)`.
 - **friendships**: gegenseitige Bestätigung (`pending`/`accepted`).
 - **trades** / **trade_items**: Handelsvorschläge + Positionen. Status (Migration 053):
   `pending` → `accepted` (Partner nimmt an = Einigung, keine Kartenbewegung) → `completed`
@@ -261,6 +263,9 @@ pro Deck (nach Farbidentität und schwächsten Kategorien). Dazu Unit-Tests
 
 ## Änderungsprotokoll (neueste zuerst)
 
+- **2026-12-08** Side Deck je Deck: Tabelle `deck_side_cards` + RPC `move_deck_cards` (Migration 059), API
+  `/api/decks/[id]/side` (POST aus Katalog, PATCH verschieben, DELETE). Karten-Reiter: Bereich „Side Deck“ mit
+  Suche, ↑ ins Deck, ✕; Auswahlleiste „→ Side Deck“, Kartenansicht „Ins Side Deck“. Export hängt „Sideboard“ an.
 - **2026-12-08** Scanner nach Auswertung der `scan_reports` (33 Berichte: 17 nicht erkannt, 12 Druck korrigiert,
   4 The-List): `fallbackPrint` in `lib/printChoice.ts` – wenn Infozeile + Bild unentschieden sind, Nummernrest
   (eine Ziffer Abweichung bzw. Ziffern eines Set-Kürzels) oder ältester Druck aus `expansion`/`core` statt Reprint
