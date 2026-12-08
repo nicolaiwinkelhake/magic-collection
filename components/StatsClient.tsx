@@ -185,7 +185,17 @@ export function StatsClient({
             <div className="rounded-xl bg-white/[0.04] border border-white/[0.06] p-2.5">
               <dt className="text-xs text-zinc-500">Gesamtwert {sinceLabel}</dt>
               <dd className="font-semibold tabular-nums">{signedEur(totalDelta)}</dd>
-              <dd className="text-[11px] text-zinc-500">inkl. neuer Karten und Karten, die erst jetzt einen Preis haben</dd>
+              <dd className="text-[11px] text-zinc-500">
+                {(() => {
+                  // Anteil, der nicht aus Preisänderungen kommt: neue/entfernte Karten oder erstmals bepreiste
+                  const rest = change ? totalDelta - change.delta : null;
+                  if (rest === null) return "inkl. neuer und entfernter Karten";
+                  if (Math.abs(rest) < 0.01) return "keine neuen Karten – nur Preisänderungen";
+                  return rest > 0
+                    ? `davon ${signedEur(rest)} durch neue Karten (oder erstmals mit Preis)`
+                    : `davon ${signedEur(rest)} durch entfernte Karten`;
+                })()}
+              </dd>
             </div>
           )}
           {change && (
