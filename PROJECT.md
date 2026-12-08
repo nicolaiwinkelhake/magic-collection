@@ -261,6 +261,8 @@ pro Deck (nach Farbidentität und schwächsten Kategorien). Dazu Unit-Tests
 
 ## Änderungsprotokoll (neueste zuerst)
 
+- **2026-12-08** Wertverlauf: Untertitel bei „Gesamtwert seit …“ zeigt jetzt den tatsächlichen Anteil neuer/entfernter
+  Karten (Gesamtänderung − Preisänderung) bzw. „keine neuen Karten – nur Preisänderungen“ statt eines festen Hinweises.
 - **2026-12-06** `FilterSheetFrame`: ✕-Knopf „Schließen“ oben links neben dem Titel (alle Filter-Blätter).
 - **2026-12-06** Farbmodus „Farbidentität“ durch „Ohne diese“ ersetzt (keine der gewählten Farben; mit
   Farblos-Pip = nur farbige Karten). `ColorMode = exact|contains|without`; alte gespeicherte Werte fallen auf
