@@ -42,7 +42,7 @@ export function ownedText(o: Owned): string {
  */
 export function myDeckUses(
   friendCards: Array<{ id: string; name: string }>,
-  deckCards: Array<{ deck_id: string; name: string }>,
+  deckCards: Array<{ deck_id: string; name: string; side?: boolean | null }>,
   decks: Array<{ id: string; name: string; is_test?: boolean | null }>,
 ): Record<string, DeckUse[]> {
   const deckName = new Map(decks.map((d) => [d.id, d.name]));
@@ -51,16 +51,18 @@ export function myDeckUses(
   for (const d of deckCards) {
     if (!deckName.has(d.deck_id) || BASIC_LAND.test(d.name)) continue;
     const m = byName.get(key(d.name)) ?? new Map<string, number>();
-    m.set(d.deck_id, (m.get(d.deck_id) ?? 0) + 1);
+    const k = `${d.deck_id}|${d.side ? 1 : 0}`;
+    m.set(k, (m.get(k) ?? 0) + 1);
     byName.set(key(d.name), m);
   }
   const out: Record<string, DeckUse[]> = {};
   for (const c of friendCards) {
     const m = byName.get(key(c.name));
     if (!m) continue;
-    out[c.id] = Array.from(m, ([deckId, count]) => ({ deckId, deckName: deckName.get(deckId)!, count, ...(isTest.has(deckId) ? { test: true } : {}) })).sort(
-      (a, b) => Number(!!a.test) - Number(!!b.test) || a.deckName.localeCompare(b.deckName, "de"),
-    );
+    out[c.id] = Array.from(m, ([k, count]) => {
+      const [deckId, side] = k.split("|");
+      return { deckId, deckName: deckName.get(deckId)!, count, ...(side === "1" ? { side: true } : {}), ...(isTest.has(deckId) ? { test: true } : {}) };
+    }).sort((a, b) => Number(!!a.test) - Number(!!b.test) || Number(!!a.side) - Number(!!b.side) || a.deckName.localeCompare(b.deckName, "de"));
   }
   return out;
 }

@@ -8,7 +8,10 @@ import { formatEur, formatDate } from "@/lib/format";
 import Image from "next/image";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { CardViewer, type ViewerCard } from "@/components/ui/CardViewer";
-import { myDeckUses, ownedFor, ownedText, type OwnIndex } from "@/lib/ownedMatch";
+import { ownedFor, ownedText, type OwnIndex } from "@/lib/ownedMatch";
+import { createClient } from "@/lib/supabase/client";
+import { loadDeckUsageRows, usesByName, type DeckUse } from "@/lib/deckUsage";
+import { DeckChips, DeckMark, usesShort } from "@/components/ui/DeckMark";
 import { useMyCollection, type MyDecks } from "@/lib/useMyCollection";
 import { basketCount, basketValue, loadDrafts, saveDrafts, withDraft, type TradeDrafts } from "@/lib/tradeBasket";
 import { haptic } from "@/lib/haptics";
@@ -74,6 +77,30 @@ export function TradesClient({
   const router = useRouter();
   // eigene Sammlung: zeigt bei Karten, die man bekommt, ob man sie schon hat
   const mine = useMyCollection();
+  // Deck-Belegung der Partner offener Trades (nur bei geteilter Sammlung
+  // sichtbar): zeigt, ob eine Karte, die man bekommt, dort im Deck steckt.
+  const [partnerUses, setPartnerUses] = useState<Record<string, Record<string, DeckUse[]>>>({});
+  useEffect(() => {
+    const active = trades.filter((t) => t.status === "pending" || t.status === "accepted");
+    const names = new Map<string, Set<string>>();
+    for (const t of active) {
+      const other = t.proposer_id === currentUserId ? t.partner_id : t.proposer_id;
+      const set = names.get(other) ?? new Set<string>();
+      for (const i of t.items) if (i.from_user_id === other) set.add(i.name);
+      names.set(other, set);
+    }
+    if (!names.size) return;
+    const sb = createClient();
+    let cancelled = false;
+    void Promise.all(
+      Array.from(names, async ([id, n]) => [id, n.size ? usesByName(await loadDeckUsageRows(sb, id), n) : {}] as const),
+    ).then((list) => {
+      if (!cancelled) setPartnerUses(Object.fromEntries(list));
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [trades, currentUserId]);
   const [message, setMessage] = useState<string | null>(null);
   // Trade-Editor: neu anlegen ("new") oder bestehenden Trade bearbeiten
   const [editor, setEditor] = useState<"new" | EditableTrade | null>(null);
@@ -150,6 +177,7 @@ export function TradesClient({
               onEdit={(t) => setEditor(t)}
               own={mine.own}
               myDecks={mine.myDecks}
+              partnerUses={partnerUses[trade.proposer_id === currentUserId ? trade.partner_id : trade.proposer_id]}
             />
           ))
         )}
@@ -165,6 +193,7 @@ function TradeCard({
   onEdit,
   own,
   myDecks,
+  partnerUses,
 }: {
   trade: Trade;
   currentUserId: string;
@@ -172,6 +201,8 @@ function TradeCard({
   onEdit: (t: EditableTrade) => void;
   own: OwnIndex | null;
   myDecks: MyDecks | null;
+  /** Deck-Belegung des Partners nach cardKey (nur bei geteilter Sammlung) */
+  partnerUses?: Record<string, DeckUse[]>;
 }) {
   const myItems = trade.items.filter((i) => i.from_user_id === currentUserId);
   const theirItems = trade.items.filter((i) => i.from_user_id !== currentUserId);
@@ -205,21 +236,9 @@ function TradeCard({
     price_eur_foil: i.foil ? i.price : null,
     scryfall_id: i.scryfall_id ?? null,
   }));
-  // Eigene Karten, die in einem meiner Decks stecken (Name/Vorderseite)
-  const decksWith = useMemo(() => {
-    const map = new Map<string, string[]>();
-    if (!myDecks) return map;
-    const names = new Map(myDecks.decks.map((d) => [d.id, d.name]));
-    for (const c of myDecks.cards) {
-      const k = cardKey(c.name);
-      const n = names.get(c.deck_id);
-      if (!n) continue;
-      const list = map.get(k) ?? [];
-      if (!list.includes(n)) list.push(n);
-      map.set(k, list);
-    }
-    return map;
-  }, [myDecks]);
+  // In welchen meiner Decks / Side Decks / Testdecks steckt eine Karte? (Name/Vorderseite)
+  const myUses = (name: string): DeckUse[] => myDecks?.byName[cardKey(name)] ?? [];
+  const theirUses = (name: string): DeckUse[] => partnerUses?.[cardKey(name)] ?? [];
   const declined = trade.declined_items ?? [];
   const myDeclined = declined.filter((i) => i.from_user_id === currentUserId);
   const theirDeclined = declined.filter((i) => i.from_user_id !== currentUserId);
@@ -270,9 +289,16 @@ function TradeCard({
             </span>
           )}
           </span>
-          {idx < myItems.length && (decksWith.get(cardKey(i.name))?.length ?? 0) > 0 && (
-            <span className="block truncate text-[11px] text-amber-300" title="Diese Karte steckt in deinem Deck">
-              🃏 im Deck: {decksWith.get(cardKey(i.name))!.join(", ")}
+          {idx < myItems.length && myUses(i.name).length > 0 && (
+            <span className="flex items-center gap-1 min-w-0 text-[11px] text-amber-300" title="Diese Karte steckt in deinem Deck – dort fehlt sie nach dem Tausch">
+              <DeckMark uses={myUses(i.name)} prefix="Steckt in" />
+              <span className="truncate">⚠ in {usesShort(myUses(i.name))}</span>
+            </span>
+          )}
+          {idx >= myItems.length && theirUses(i.name).length > 0 && (
+            <span className="flex items-center gap-1 min-w-0 text-[11px] text-rose-300" title="Steckt beim Partner im Deck">
+              <DeckMark uses={theirUses(i.name)} prefix="Beim Partner in" friend />
+              <span className="truncate">dort in {usesShort(theirUses(i.name))}</span>
             </span>
           )}
         </span>
@@ -468,7 +494,8 @@ function TradeCard({
             const idx = viewerCards.indexOf(card);
             const mine = idx >= 0 && idx < myItems.length;
             const have = !mine && own ? ownedFor(own, card) : null;
-            const decks = !mine && myDecks ? myDeckUses([{ id: card.key, name: card.name }], myDecks.cards, myDecks.decks)[card.key] : undefined;
+            const decks = myUses(card.name);
+            const partner = !mine ? theirUses(card.name) : [];
             return (
               <>
                 <p className={`rounded-xl px-3 py-2 text-sm border ${mine ? "bg-emerald-500/10 border-emerald-400/25 text-emerald-200" : "bg-indigo-500/10 border-indigo-400/25 text-indigo-200"}`}>
@@ -479,17 +506,20 @@ function TradeCard({
                     {have.any ? "✓ " : ""}{ownedText(have)}
                   </p>
                 )}
-                {decks?.length ? (
-                  <div className="rounded-xl bg-indigo-500/10 border border-indigo-400/20 px-3 py-2.5 space-y-1.5">
-                    <p className="text-sm text-indigo-200">In deinen Decks</p>
-                    <div className="flex flex-wrap gap-1.5">
-                      {decks.map((u) => (
-                        <a key={u.deckId} href={`/decks/${u.deckId}`} className="rounded-full bg-white/[0.08] border border-white/10 px-2.5 py-1 text-xs hover:border-white/25">
-                          {u.deckName}
-                          {u.count > 1 && <span className="text-zinc-400"> ×{u.count}</span>}
-                        </a>
-                      ))}
-                    </div>
+                {decks.length ? (
+                  <div
+                    className={`rounded-xl px-3 py-2.5 space-y-1.5 border ${mine ? "bg-amber-500/10 border-amber-400/25" : "bg-indigo-500/10 border-indigo-400/20"}`}
+                  >
+                    <p className={`text-sm ${mine ? "text-amber-200" : "text-indigo-200"}`}>
+                      {mine ? "⚠ Steckt in deinen Decks – dort fehlt sie nach dem Tausch" : "In deinen Decks"}
+                    </p>
+                    <DeckChips uses={decks} link />
+                  </div>
+                ) : null}
+                {partner.length ? (
+                  <div className="rounded-xl bg-rose-500/10 border border-rose-400/20 px-3 py-2.5 space-y-1.5">
+                    <p className="text-sm text-rose-200">Bei {otherEmail.split("@")[0]} im Deck verbaut</p>
+                    <DeckChips uses={partner} />
                   </div>
                 ) : null}
               </>

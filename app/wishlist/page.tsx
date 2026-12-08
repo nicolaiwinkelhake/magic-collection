@@ -5,6 +5,7 @@ import { WishlistClient } from "@/components/WishlistClient";
 import { selectAll } from "@/lib/supabase/selectAll";
 import { attachFolders } from "@/lib/folders";
 import { loadFolderEntries } from "@/lib/folderEntries";
+import { loadDeckUsageRows, usesByName, type DeckUse } from "@/lib/deckUsage";
 
 export default async function WishlistPage() {
   const supabase = createClient();
@@ -71,11 +72,35 @@ export default async function WishlistPage() {
     }
   }
 
+  // Freunde mit Freigabe, die mindestens eine Wunschkarte haben: deren
+  // Deck-Belegung zeigt, ob die Karte dort verbaut ist (Trade unwahrscheinlicher).
+  const owningEmails = new Set(Object.values(ownership).flat().map((e) => e.toLowerCase()));
+  const { data: sharing } = await supabase.rpc("collections_shared_with_me");
+  const owningFriends = ((sharing ?? []) as Array<{ owner_id: string; owner_email: string }>).filter((o) =>
+    owningEmails.has(o.owner_email.toLowerCase()),
+  );
+
   // Eigene Ordner (gemeinsam mit der Sammlung) + Zuordnungen der Wunschkarten
-  const [{ data: folders }, entries] = await Promise.all([
+  const [{ data: folders }, entries, myRows, friendRows] = await Promise.all([
     supabase.from("folders").select("id, name, created_at, parent_id").order("name"),
     loadFolderEntries(supabase, "wishlist"),
+    // Für welche eigenen Decks/Testdecks ist die Wunschkarte gedacht?
+    loadDeckUsageRows(supabase, user.id),
+    Promise.all(owningFriends.map((o) => loadDeckUsageRows(supabase, o.owner_id))),
   ]);
+  const myDeckUses = usesByName(myRows, names);
+  const friendDeckUses: Record<string, Record<string, DeckUse[]>> = {};
+  owningFriends.forEach((o, i) => {
+    for (const [k, uses] of Object.entries(usesByName(friendRows[i], names))) (friendDeckUses[k] ??= {})[o.owner_email] = uses;
+  });
 
-  return <WishlistClient items={attachFolders(items, entries)} ownership={ownership} initialFolders={labelFolders(folders ?? [])} />;
+  return (
+    <WishlistClient
+      items={attachFolders(items, entries)}
+      ownership={ownership}
+      initialFolders={labelFolders(folders ?? [])}
+      myDeckUses={myDeckUses}
+      friendDeckUses={friendDeckUses}
+    />
+  );
 }
