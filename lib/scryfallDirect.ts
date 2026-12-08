@@ -37,8 +37,8 @@ async function get(url: string): Promise<Raw | null> {
 }
 
 /** Katalog-Treffer ohne Zusatzfelder (wie ein Scryfall-Treffer). */
-function strip(p: ScanMatch & { nameDe?: string | null; releasedAt?: string }): ScanMatch {
-  const { nameDe: _n, releasedAt: _r, ...m } = p;
+function strip(p: ScanMatch & { nameDe?: string | null; releasedAt?: string; setType?: string | null }): ScanMatch {
+  const { nameDe: _n, releasedAt: _r, setType: _t, ...m } = p;
   return m;
 }
 

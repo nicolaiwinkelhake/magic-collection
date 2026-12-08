@@ -15,7 +15,7 @@ import { listVerdict, readRegion, referenceStrip, type SearchRegion } from "@/li
 import { loadSetPrior, setPriorIfReady } from "@/lib/setPriorClient";
 import { germanIndexIfReady, loadGermanIndex } from "@/lib/germanIndexClient";
 import { type CardHash } from "@/lib/imageHash";
-import { choosePrint, narrowPrints } from "@/lib/printChoice";
+import { choosePrint, fallbackPrint, narrowPrints } from "@/lib/printChoice";
 import { grayOf, hashOf, printHash } from "@/lib/printHashClient";
 import { loadPrints } from "@/components/ui/PrintPicker";
 import { directByName, directExact, directPrint } from "@/lib/scryfallDirect";
@@ -161,6 +161,8 @@ export function ScanClient({
   // nach dem Speichern in die Sammlung: gleiche Karten auf der Wunschliste? → fragen
   const [cleanupNames, setCleanupNames] = useState<string[] | null>(null);
   const confirmRef = useRef<Pending>(null);
+  // zuletzt gelesene Infozeile (Set + Nummer) ohne Treffer – zweimal gleich gelesen genügt dann
+  const infoSeenRef = useRef<{ key: string; at: number } | null>(null);
   const scanningRef = useRef(false);
   // Standbild fürs Lesen (gelesen wird in mehreren Schritten, das Video läuft weiter)
   const snapRef = useRef<HTMLCanvasElement | null>(null);
@@ -523,14 +525,19 @@ export function ScanClient({
       // nur die übrig gebliebenen Drucke vergleichen (spart Bilder laden)
       if (list.length > 1) for (const p of list.slice(0, MAX_HASH_PRINTS)) hashed.push({ ...p, hash: await printHash(p.id, p.imageUrl) });
       const choice = choosePrint(list.length > 1 ? hashed : list, camHash, info);
-      const best = choice ? { best: choice.best } : null;
+      // Nicht eindeutig (alte Karte ohne Set-Kürzel, gleiches Artwork im Reprint):
+      // Nummernrest bzw. Erstdruck aus der regulären Erweiterung statt eines Reprints
+      const fallback = choice ? null : fallbackPrint(list, info);
+      const best = choice ? { best: choice.best } : fallback ? { best: fallback } : null;
       if (!best || best.best.id === match.id) return;
       setStack((s) => {
         const item = s.find((x) => x.key === key);
         // nur diesen Scan umstellen, und nur solange noch der vermutete Druck drinsteht
         return item && item.id === match.id ? updateItem(s, key, { print: { ...best.best, exact: true } }) : s;
       });
-      setToast(`Druck erkannt${choice?.by === "bild" ? " (Bild)" : ""}: ${best.best.setName ?? best.best.set?.toUpperCase()}`);
+      setToast(
+        `${fallback ? "Druck vermutet" : "Druck erkannt"}${choice?.by === "bild" ? " (Bild)" : ""}: ${best.best.setName ?? best.best.set?.toUpperCase()}`,
+      );
       setTimeout(() => setToast(null), 2500);
     } catch {
       // Bildvergleich ist eine Zugabe – ohne ihn bleibt der Standarddruck
@@ -606,6 +613,18 @@ export function ScanClient({
         if (info?.set && info.number) match = await directPrint(info.set, info.number, info.lang, [...names, ...(guess ? [guess.name] : [])], true).catch(() => null);
         // unscharfe Suche: bei wenig Licht nur bei sehr ähnlichem Text
         for (const raw of names.slice(0, 2)) match ??= await directByName(raw, dimNow ? 0.9 : 0.8).catch(() => null);
+        // Name unlesbar, aber Set + Nummer zweimal hintereinander gleich gelesen
+        // (z. B. Folie/Glanz auf dem Namen): dann gilt die Infozeile allein.
+        if (!match && !guess && info?.set && info.number) {
+          const key = `${info.set}|${info.number}`.toLowerCase();
+          const prev = infoSeenRef.current;
+          infoSeenRef.current = { key, at: Date.now() };
+          if (prev?.key === key && Date.now() - prev.at < 20_000) {
+            match = await directPrint(info.set, info.number, info.lang, [], false).catch(() => null);
+            if (match) infoSeenRef.current = null;
+            scanLog(`info_only ${key} ${match ? match.name : "-"}`);
+          }
+        }
         scanLog(`resolved ${match ? match.name : "-"}`);
         if (match) {
           if (blockedRepeat(match.name, auto, info, listRegion)) return true;

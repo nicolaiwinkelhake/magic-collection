@@ -21,10 +21,11 @@ type Row = {
   eur: number | string | null;
   eur_foil: number | string | null;
   released_at: string | null;
+  set_type?: string | null;
 };
-const COLS = "id, oracle_id, name, name_de, set, set_name, collector_number, type_line, image_url, eur, eur_foil, released_at";
+const COLS = "id, oracle_id, name, name_de, set, set_name, collector_number, type_line, image_url, eur, eur_foil, released_at, set_type";
 
-export type CatalogPrint = ScanMatch & { releasedAt?: string; nameDe?: string | null };
+export type CatalogPrint = ScanMatch & { releasedAt?: string; nameDe?: string | null; setType?: string | null };
 
 let client: ReturnType<typeof createClient> | null = null;
 const db = () => (client ??= createClient());
@@ -58,6 +59,7 @@ export function rowToMatch(r: Row, exact: boolean): CatalogPrint {
     collectorNumber: r.collector_number,
     exact,
     releasedAt: r.released_at ?? undefined,
+    setType: r.set_type ?? null,
     nameDe: r.name_de,
   };
 }
