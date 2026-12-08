@@ -35,6 +35,12 @@ export default async function DeckDetailPage({
     .order("is_commander", { ascending: false })
     .order("name", { ascending: true });
 
+  const { data: sideCards } = await supabase
+    .from("deck_side_cards")
+    .select("*")
+    .eq("deck_id", params.id)
+    .order("name", { ascending: true });
+
   // Welche Deckkarten besitzt der Nutzer bereits in seiner Sammlung?
   const owned = await selectAll<{ name: string }>(() =>
     supabase.from("cards").select("name").eq("user_id", user.id).order("id")
@@ -60,6 +66,7 @@ export default async function DeckDetailPage({
     <DeckDetailClient
       deck={deck}
       initialCards={deckCards ?? []}
+      sideCards={sideCards ?? []}
       missing={missing}
       valueHistory={valueHistory ?? []}
       folders={labelFolders(folders ?? [])}

@@ -65,4 +65,8 @@ describe("deckToText", () => {
     ]);
     expect(text).toBe("Commander\n1 Meren\n\nDeck\n1 Animate Dead\n2 Swamp\n");
   });
+  it("hängt das Side Deck als Sideboard an", () => {
+    const text = deckToText([{ name: "Meren", is_commander: true }, { name: "Swamp", is_commander: false }], [{ name: "Reanimate" }, { name: "Reanimate" }]);
+    expect(text).toBe("Commander\n1 Meren\n\nDeck\n1 Swamp\n\nSideboard\n2 Reanimate\n");
+  });
 });
