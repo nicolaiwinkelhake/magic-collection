@@ -12,6 +12,7 @@ import { CardGrid } from "@/components/CardGrid";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { TradeComposer } from "@/components/TradeComposer";
 import { myDeckUses, ownedFor, ownedText } from "@/lib/ownedMatch";
+import { deckUsage, fromUsageRows, loadDeckUsageRows, type DeckUse } from "@/lib/deckUsage";
 import { useMyCollection } from "@/lib/useMyCollection";
 import { addToBasket, basketCount, basketValue, groupByOwner, loadDrafts, saveDrafts, withDraft, type Basket } from "@/lib/tradeBasket";
 
@@ -33,6 +34,8 @@ export function SharedClient({ owners, notSharing = [] }: { owners: Owner[]; not
   const supabase = useMemo(() => createClient(), []);
   const [selected, setSelected] = useState<string>("");
   const [cards, setCards] = useState<Card[]>([]);
+  // In welchen Decks/Side Decks/Testdecks des Besitzers steckt ein Eintrag?
+  const [ownerDeckUses, setOwnerDeckUses] = useState<Record<string, DeckUse[]>>({});
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [filters, setFilters] = useState<FilterState>(DEFAULT_FILTERS);
@@ -79,18 +82,28 @@ export function SharedClient({ owners, notSharing = [] }: { owners: Owner[]; not
     setLoading(true);
     setError(null);
     setCards([]);
+    setOwnerDeckUses({});
     // Seitenweise: auch RPC-Ergebnisse kappt Supabase bei 1000 Zeilen.
     const fetchOne = (id: string) =>
       selectAll<Card>(() => supabase.rpc("shared_collection", { p_owner: id }).order("name").order("id")).catch(() => null);
+    // Deck-Belegung je Besitzer: jede Deckkarte genau einem Eintrag zuordnen
+    const usesFor = async (id: string, list: Card[] | null) => {
+      if (!list?.length) return {};
+      const u = fromUsageRows(await loadDeckUsageRows(supabase, id));
+      return deckUsage(u.deckCards, u.decks, list);
+    };
     if (ownerId === ALL) {
       const lists = await Promise.all(owners.map((o) => fetchOne(o.owner_id)));
       const failed = owners.filter((_, i) => !lists[i]).map((o) => displayName(o.owner_email));
       setCards(lists.flatMap((l) => l ?? []));
       if (failed.length) setError(`Nicht geladen: ${failed.join(", ")}. Bitte später erneut versuchen.`);
+      const uses = await Promise.all(owners.map((o, i) => usesFor(o.owner_id, lists[i])));
+      setOwnerDeckUses(Object.assign({}, ...uses));
     } else {
       const data = await fetchOne(ownerId);
       if (data) setCards(data);
       else setError("Sammlung konnte nicht geladen werden.");
+      setOwnerDeckUses(await usesFor(ownerId, data));
     }
     setLoading(false);
   }
@@ -289,6 +302,22 @@ export function SharedClient({ owners, notSharing = [] }: { owners: Owner[]; not
                         </span>= in deinem Deck
                       </>
                     )}
+                    {Object.values(ownerDeckUses).some((u) => u.some((x) => !x.test)) && (
+                      <>
+                        {" · "}
+                        <span className="inline-flex align-[-2px] rounded bg-rose-600/90 px-0.5 py-px text-white mr-1" aria-hidden>
+                          <svg viewBox="0 0 24 24" className="w-3 h-3" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                            <path d="M7 4h10a2 2 0 012 2v12a2 2 0 01-2 2H7a2 2 0 01-2-2V6a2 2 0 012-2zM9 2h8a2 2 0 012 2" />
+                          </svg>
+                        </span>= im Deck/Side Deck des Freundes
+                      </>
+                    )}
+                    {Object.values(ownerDeckUses).some((u) => u.every((x) => x.test)) && (
+                      <>
+                        {" · "}
+                        <span className="inline-block rounded bg-amber-500/95 px-1 text-[10px] font-bold text-zinc-950 mr-1" aria-hidden>T</span>= nur in Testdeck
+                      </>
+                    )}
                     {" · "}
                     {missingCount} {missingCount === 1 ? "Eintrag fehlt" : "Einträge fehlen"} dir
                   </p>
@@ -307,6 +336,8 @@ export function SharedClient({ owners, notSharing = [] }: { owners: Owner[]; not
                 readOnly
                 owned={ownedCounts}
                 deckUses={deckUses}
+                ownerDeckUses={ownerDeckUses}
+                ownerName={selected !== ALL ? displayName(owners.find((o) => o.owner_id === selected)?.owner_email ?? "") || undefined : undefined}
                 ownerLabels={ownerLabels}
                 selectAction={{ label: "Zum Trade", onRun: addCards }}
                 detailActions={(card) => {

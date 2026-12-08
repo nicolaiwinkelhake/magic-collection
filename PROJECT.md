@@ -89,6 +89,7 @@ supabase/
   findet nur noch bestehende Freunde (keine E-Mail-Enumeration mehr).
 - **decks** / **deck_cards**: Commander-Decks und ihre Karten.
 - **deck_side_cards** (Migration 059): Side Deck je Deck, gleiche Kartenspalten wie `deck_cards` (ohne Commander).
+- **decks.is_test** (Migration 060): Testdeck-Kennzeichen; `/decks` zeigt nur `false`, `/testdecks` nur `true`. RPC `shared_deck_usage(p_owner)` (security definer) liefert Deck-/Side-/Testdeck-Belegung des Besitzers selbst oder eines Freundes mit Freigabe (`collection_shares`) – nur Name, Druck, Foil, Deckname.
   Zählt nicht zu Anzahl/Analyse/Legalität/Deckwert. Verschieben atomar per RPC `move_deck_cards(p_deck, p_ids, p_to)`.
 - **friendships**: gegenseitige Bestätigung (`pending`/`accepted`).
 - **trades** / **trade_items**: Handelsvorschläge + Positionen. Status (Migration 053):
@@ -263,6 +264,7 @@ pro Deck (nach Farbidentität und schwächsten Kategorien). Dazu Unit-Tests
 
 ## Änderungsprotokoll (neueste zuerst)
 
+- **2026-12-08** Testdecks + Deck-Markierungen in geteilten Sammlungen: Migration 060 (`decks.is_test`, RPC `shared_deck_usage`). Neuer Menüpunkt „Testdecks“ (`/testdecks`, gleiche Liste wie Decks; Commander wird bei Testdecks nicht in die Sammlung eingetragen), Verschieben Deck ⇄ Testdeck im Bearbeiten-Bereich. `DeckUse` kennt `side`/`test`; Beschriftung „Side Deck XY“ / „Test Deck XY“ (`deckUseLabel`). Eigene Sammlung zählt jetzt auch Side Decks; geteilte Sammlung zeigt rosa Abzeichen (Deck des Freundes) bzw. „T“ (nur Testdeck) und im Detail „In Decks von …“.
 - **2026-12-08** Side Deck als eigener Deck-Reiter („Side“ unter 400 px); Füllen über „Aus Sammlung wählen“
   (`TradeCollectionBrowser` mit `hint`/`backLabel`/`target` wiederverwendet) und „Liste importieren“ (`parseDeckList`,
   Überschriften wie „Sideboard“ werden übersprungen). `POST /api/decks/[id]/side` nimmt `entries` und löst über

@@ -23,15 +23,18 @@ export async function PATCH(
   if (!deck) return NextResponse.json({ error: "Deck nicht gefunden" }, { status: 404 });
 
   // partnerName: undefined = unverändert, "" = Partner entfernen
-  const { name, commanderName, partnerName } = (await request.json()) as {
+  const { name, commanderName, partnerName, isTest } = (await request.json()) as {
     name?: string;
     commanderName?: string;
     partnerName?: string;
+    /** zwischen Decks und Testdecks verschieben */
+    isTest?: boolean;
   };
   const updates: Record<string, unknown> = {};
   let commandersChanged = false;
 
   if (name?.trim()) updates.name = name.trim();
+  if (typeof isTest === "boolean") updates.is_test = isTest;
 
   // Eine Commander-Zeile (Haupt-Commander oder Partner) gezielt ersetzen.
   // Früher wurden ALLE Commander-Zeilen gelöscht – ein Partner ging verloren.

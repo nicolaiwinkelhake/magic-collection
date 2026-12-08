@@ -16,7 +16,7 @@ import { ManaCost, RarityDot } from "@/components/ui/Mana";
 import type { Card, Folder } from "@/lib/types";
 import { FolderPicker } from "@/components/ui/FolderPicker";
 import { withFolder } from "@/lib/folders";
-import { copiesInDecks, type DeckUse } from "@/lib/deckUsage";
+import { copiesInDecks, deckUseLabel, type DeckUse } from "@/lib/deckUsage";
 import { groupCards, type GroupKey } from "@/lib/collectionGroups";
 import { SwipeSheet } from "@/components/ui/SwipeSheet";
 import { SelectionBar } from "@/components/ui/SelectionBar";
@@ -34,6 +34,8 @@ export function CardGrid({
   detailActions,
   selectAction,
   deckUses = {},
+  ownerDeckUses,
+  ownerName,
   owned,
   ownerLabels,
   noStock = false,
@@ -50,6 +52,10 @@ export function CardGrid({
   decks?: DeckOption[];
   /** in welchen eigenen Decks steckt der Eintrag (nach card.id) */
   deckUses?: Record<string, DeckUse[]>;
+  /** Geteilte Sammlung: in welchen Decks/Side Decks/Testdecks des Besitzers steckt der Eintrag */
+  ownerDeckUses?: Record<string, DeckUse[]>;
+  /** Geteilte Sammlung eines Freundes: dessen Name (sonst ownerLabels je Eintrag) */
+  ownerName?: string;
   /** Geteilte Sammlung: wie oft ich selbst die Karte habe (je Eintrag-ID) */
   owned?: Record<string, number>;
   /** Geteilte Sammlungen aller Freunde: wem der Eintrag gehört (je Eintrag-ID) */
@@ -291,8 +297,13 @@ export function CardGrid({
                       {ownerLabels?.[card.id] ? <span className="text-sky-300 shrink-0">· von {ownerLabels[card.id]}</span> : null}
                       {owned?.[card.id] ? <span className="text-emerald-400 shrink-0">· ✓ hast du {owned[card.id]}×</span> : null}
                       {deckUses[card.id]?.length ? (
-                        <span className="text-indigo-300 truncate" title={deckUses[card.id].map((u) => u.deckName).join(", ")}>
-                          · {deckUses[card.id].length === 1 ? deckUses[card.id][0].deckName : `${deckUses[card.id].length} Decks`}
+                        <span className={`${deckUses[card.id].every((u) => u.test) ? "text-amber-300" : "text-indigo-300"} truncate`} title={deckUses[card.id].map(deckUseLabel).join(", ")}>
+                          · {usesText(deckUses[card.id])}
+                        </span>
+                      ) : null}
+                      {ownerDeckUses?.[card.id]?.length ? (
+                        <span className={`${ownerDeckUses[card.id].every((u) => u.test) ? "text-amber-300" : "text-rose-300"} truncate`} title={ownerDeckUses[card.id].map(deckUseLabel).join(", ")}>
+                          · {usesText(ownerDeckUses[card.id])}
                         </span>
                       ) : null}
                     </span>
@@ -344,7 +355,12 @@ export function CardGrid({
                   <span className="absolute inset-0 bg-gradient-to-tr from-fuchsia-500/20 via-transparent to-cyan-300/25 mix-blend-screen" aria-hidden />
                 )}
                 <QuantityBadge count={card.quantity} />
-                {deckUses[card.id]?.length ? <DeckBadge uses={deckUses[card.id]} /> : null}
+                {deckUses[card.id]?.length || ownerDeckUses?.[card.id]?.length ? (
+                  <span className="absolute bottom-1.5 left-1.5 flex items-center gap-1">
+                    {deckUses[card.id]?.length ? <DeckBadge uses={deckUses[card.id]} prefix={ownerDeckUses ? "Bei dir in" : "In"} /> : null}
+                    {ownerDeckUses?.[card.id]?.length ? <DeckBadge uses={ownerDeckUses[card.id]} prefix={`Bei ${ownerLabels?.[card.id] ?? ownerName ?? "Freund"} in`} friend /> : null}
+                  </span>
+                ) : null}
                 {owned?.[card.id] ? <OwnedBadge count={owned[card.id]} /> : null}
                 {ownerLabels?.[card.id] ? <OwnerBadge name={ownerLabels[card.id]} shifted={selectMode} /> : null}
                 {card.for_trade ? <TradeBadge shifted={selectMode} lowered={!!ownerLabels?.[card.id]} /> : null}
@@ -472,7 +488,7 @@ export function CardGrid({
           ))}
         </div>
       )
-  ), [shown, groupBy, view, selectMode, selected, deckUses, owned, ownerLabels, percentOf]);
+  ), [shown, groupBy, view, selectMode, selected, deckUses, ownerDeckUses, ownerName, owned, ownerLabels, percentOf]);
 
   if (!local.length) {
     return (
@@ -786,11 +802,11 @@ export function CardGrid({
                     <div className="flex flex-wrap gap-1.5">
                       {deckUses[editing.id].map((u) => (
                         <a
-                          key={u.deckId}
+                          key={`${u.deckId}${u.side ? "-s" : ""}`}
                           href={`/decks/${u.deckId}`}
-                          className="rounded-full bg-white/[0.08] border border-white/10 px-2.5 py-1 text-xs hover:border-white/25"
+                          className={`rounded-full border px-2.5 py-1 text-xs hover:border-white/25 ${u.test ? "bg-amber-500/15 border-amber-400/30 text-amber-100" : "bg-white/[0.08] border-white/10"}`}
                         >
-                          {u.deckName}
+                          {deckUseLabel(u)}
                           {u.count > 1 && <span className="text-zinc-400"> ×{u.count}</span>}
                         </a>
                       ))}
@@ -799,6 +815,26 @@ export function CardGrid({
                       <p className="text-[11px] text-amber-300">
                         {copiesInDecks(deckUses[editing.id])}× in Decks verbaut, aber nur {editing.quantity}× in diesem Eintrag – es fehlen Exemplare in der Sammlung.
                       </p>
+                    )}
+                  </div>
+                ) : null}
+
+                {ownerDeckUses?.[editing.id]?.length ? (
+                  <div className="rounded-xl bg-rose-500/10 border border-rose-400/20 px-3 py-2.5 space-y-1.5">
+                    <p className="text-sm text-rose-200">In Decks von {ownerLabels?.[editing.id] ?? ownerName ?? "deinem Freund"}</p>
+                    <div className="flex flex-wrap gap-1.5">
+                      {ownerDeckUses[editing.id].map((u) => (
+                        <span
+                          key={`${u.deckId}${u.side ? "-s" : ""}`}
+                          className={`rounded-full border px-2.5 py-1 text-xs ${u.test ? "bg-amber-500/15 border-amber-400/30 text-amber-100" : "bg-white/[0.08] border-white/10"}`}
+                        >
+                          {deckUseLabel(u)}
+                          {u.count > 1 && <span className="text-zinc-400"> ×{u.count}</span>}
+                        </span>
+                      ))}
+                    </div>
+                    {copiesInDecks(ownerDeckUses[editing.id]) >= editing.quantity && (
+                      <p className="text-[11px] text-zinc-400">Alle Exemplare sind verbaut – für einen Trade müsste es aus dem Deck.</p>
                     )}
                   </div>
                 ) : null}
@@ -980,17 +1016,32 @@ function OwnedBadge({ count }: { count: number }) {
   );
 }
 
-function DeckBadge({ uses }: { uses: DeckUse[] }) {
-  const title = `In ${uses.length === 1 ? "Deck" : "Decks"}: ${uses.map((u) => u.deckName).join(", ")}`;
+/** Kurztext für die Infozeile: ein Deck mit Namen, sonst Anzahl */
+function usesText(uses: DeckUse[]): string {
+  if (uses.length === 1) return deckUseLabel(uses[0]);
+  if (uses.every((u) => u.test)) return `${uses.length} Testdecks`;
+  return `${uses.length} Decks`;
+}
+
+// Deck-Abzeichen: indigo = eigene Decks, rosa = Decks des Freundes,
+// bernstein mit "T" = nur in Testdecks
+function DeckBadge({ uses, prefix = "In", friend = false }: { uses: DeckUse[]; prefix?: string; friend?: boolean }) {
+  const onlyTest = uses.every((u) => u.test);
+  const title = `${prefix}: ${uses.map(deckUseLabel).join(", ")}`;
+  const color = onlyTest ? "bg-amber-500/95 text-zinc-950" : friend ? "bg-rose-600/90 text-white" : "bg-indigo-600/90 text-white";
   return (
     <span
-      className="absolute bottom-1.5 left-1.5 flex items-center gap-0.5 rounded-md bg-indigo-600/90 px-1 py-0.5 text-[10px] font-semibold text-white ring-1 ring-white/20"
+      className={`flex items-center gap-0.5 rounded-md px-1 py-0.5 text-[10px] font-semibold ring-1 ring-white/20 ${color}`}
       title={title}
       aria-label={title}
     >
-      <svg viewBox="0 0 24 24" className="w-3 h-3" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-        <path d="M7 4h10a2 2 0 012 2v12a2 2 0 01-2 2H7a2 2 0 01-2-2V6a2 2 0 012-2zM9 2h8a2 2 0 012 2" />
-      </svg>
+      {onlyTest ? (
+        <span className="font-bold leading-3">T</span>
+      ) : (
+        <svg viewBox="0 0 24 24" className="w-3 h-3" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+          <path d="M7 4h10a2 2 0 012 2v12a2 2 0 01-2 2H7a2 2 0 01-2-2V6a2 2 0 012-2zM9 2h8a2 2 0 012 2" />
+        </svg>
+      )}
       {uses.length}
     </span>
   );

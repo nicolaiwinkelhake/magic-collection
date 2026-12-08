@@ -9,17 +9,19 @@ import {
   type ResolvedCommander,
 } from "@/lib/deckCommanders";
 
-// Erwartet { name, commanderName, partnerName? }. partnerName = zweiter
+// Erwartet { name, commanderName, partnerName?, isTest? }. partnerName = zweiter
 // Commander (Partner, Background, "Friends forever" …).
 export async function POST(request: Request) {
   const { supabase, user } = await requireUser();
   if (!user) return unauthorized();
 
   const body = await request.json();
-  const { name, commanderName, partnerName } = body as {
+  const { name, commanderName, partnerName, isTest } = body as {
     name: string;
     commanderName: string;
     partnerName?: string;
+    /** Testdeck (Migration 060) */
+    isTest?: boolean;
   };
 
   if (!name?.trim() || !commanderName?.trim()) {
@@ -44,6 +46,7 @@ export async function POST(request: Request) {
       commander_image_url: main.imageUrl,
       // Farbidentität (nicht "colors"): Vereinigung aller Commander.
       color_identity: unionIdentity(commanders.map((c) => identityOf(c.card))),
+      ...(isTest ? { is_test: true } : {}),
     })
     .select()
     .single();
@@ -52,7 +55,8 @@ export async function POST(request: Request) {
 
   // Commander direkt als Deckkarten anlegen und in die Sammlung eintragen.
   await supabase.from("deck_cards").insert(commanders.map((c) => commanderDeckRow(deck.id, user.id, c)));
-  for (const c of commanders) await addCommanderToCollection(supabase, user.id, c);
+  // Testdecks: nur ausprobieren – den Commander nicht in die Sammlung eintragen.
+  if (!isTest) for (const c of commanders) await addCommanderToCollection(supabase, user.id, c);
 
   return NextResponse.json({ deck });
 }

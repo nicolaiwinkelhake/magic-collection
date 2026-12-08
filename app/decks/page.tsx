@@ -13,6 +13,7 @@ export default async function DecksPage() {
   const { data: decks } = await supabase
     .from("decks")
     .select("*")
+    .eq("is_test", false)
     .order("created_at", { ascending: false });
 
   return <DecksClient initialDecks={decks ?? []} />;

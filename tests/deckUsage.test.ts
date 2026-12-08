@@ -58,3 +58,48 @@ describe("deckUsage", () => {
     expect(Object.keys(uses)).toEqual(["x"]);
   });
 });
+
+describe("Side Decks und Testdecks", () => {
+  it("unterscheidet Deck, Side Deck und Testdeck und beschriftet sie", async () => {
+    const { fromUsageRows, deckUseLabel } = await import("@/lib/deckUsage");
+    const rows = [
+      { deck_id: "a", deck_name: "Atraxa", is_test: false, side: false, name: "Sol Ring", scryfall_id: "s1", foil: false },
+      { deck_id: "a", deck_name: "Atraxa", is_test: false, side: true, name: "Swords to Plowshares", scryfall_id: null, foil: null },
+      { deck_id: "t", deck_name: "Krenko", is_test: true, side: false, name: "Goblin Guide", scryfall_id: null, foil: null },
+    ];
+    const u = fromUsageRows(rows);
+    const cards = [
+      { id: "1", name: "Sol Ring", scryfall_id: "s1", quantity: 1 },
+      { id: "2", name: "Swords to Plowshares", quantity: 1 },
+      { id: "3", name: "Goblin Guide", quantity: 2 },
+    ];
+    const uses = deckUsage(u.deckCards, u.decks, cards);
+    expect(uses["1"]).toEqual([{ deckId: "a", deckName: "Atraxa", count: 1 }]);
+    expect(uses["2"]).toEqual([{ deckId: "a", deckName: "Atraxa", count: 1, side: true }]);
+    expect(uses["3"]).toEqual([{ deckId: "t", deckName: "Krenko", count: 1, test: true }]);
+    expect(deckUseLabel(uses["1"][0])).toBe("Atraxa");
+    expect(deckUseLabel(uses["2"][0])).toBe("Side Deck Atraxa");
+    expect(deckUseLabel(uses["3"][0])).toBe("Test Deck Krenko");
+    expect(deckUseLabel({ deckId: "t", deckName: "Krenko", count: 1, test: true, side: true })).toBe("Test Deck Krenko (Side)");
+  });
+
+  it("Deck und Side Deck desselben Decks erscheinen getrennt, normale Decks zuerst", () => {
+    const uses = deckUsage(
+      [
+        { deck_id: "t", name: "Sol Ring" },
+        { deck_id: "a", name: "Sol Ring", side: true },
+        { deck_id: "a", name: "Sol Ring" },
+      ],
+      [
+        { id: "a", name: "Atraxa" },
+        { id: "t", name: "Test", is_test: true },
+      ],
+      [{ id: "1", name: "Sol Ring", quantity: 3 }],
+    );
+    expect(uses["1"].map((x) => [x.deckId, !!x.side, !!x.test])).toEqual([
+      ["a", false, false],
+      ["a", true, false],
+      ["t", false, true],
+    ]);
+  });
+});
