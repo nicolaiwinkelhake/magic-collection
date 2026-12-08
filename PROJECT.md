@@ -261,6 +261,11 @@ pro Deck (nach Farbidentität und schwächsten Kategorien). Dazu Unit-Tests
 
 ## Änderungsprotokoll (neueste zuerst)
 
+- **2026-12-08** Scanner nach Auswertung der `scan_reports` (33 Berichte: 17 nicht erkannt, 12 Druck korrigiert,
+  4 The-List): `fallbackPrint` in `lib/printChoice.ts` – wenn Infozeile + Bild unentschieden sind, Nummernrest
+  (eine Ziffer Abweichung bzw. Ziffern eines Set-Kürzels) oder ältester Druck aus `expansion`/`core` statt Reprint
+  (traf 10 von 12 Korrekturen, vorher 0). Automatik: Set + Nummer zweimal gleich gelesen und kein Name erkennbar →
+  Karte über die Infozeile (trc 476, rvr 246 wären erkannt worden). Katalog-Drucke liefern dafür `set_type`.
 - **2026-12-08** Wertverlauf: Untertitel bei „Gesamtwert seit …“ zeigt jetzt den tatsächlichen Anteil neuer/entfernter
   Karten (Gesamtänderung − Preisänderung) bzw. „keine neuen Karten – nur Preisänderungen“ statt eines festen Hinweises.
 - **2026-12-06** `FilterSheetFrame`: ✕-Knopf „Schließen“ oben links neben dem Titel (alle Filter-Blätter).

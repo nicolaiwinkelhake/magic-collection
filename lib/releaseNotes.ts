@@ -22,6 +22,25 @@ export type Release = {
 
 export const RELEASES: Release[] = [
   {
+    id: "2026-12-08",
+    date: "2026-12-08",
+    title: "Scanner lernt aus deinen Korrekturen",
+    items: [
+      {
+        icon: "📷",
+        title: "Richtiger Druck bei alten Karten",
+        text: "Kann der Scanner Set und Nummer nicht lesen, nimmt er jetzt den Erstdruck aus der regulären Erweiterung statt eines Reprints (z. B. Zendikar statt Modern Masters). Ein gelesener Nummernrest hilft zusätzlich. Ausgewertet aus deinen bisherigen Korrekturen.",
+        href: "/scan",
+      },
+      {
+        icon: "🔎",
+        title: "Karten mit unlesbarem Namen",
+        text: "Wird der Name nicht erkannt, Set und Nummer aber zweimal gleich gelesen, wird die Karte darüber erkannt – z. B. bei Glanz auf dem Namen.",
+        href: "/scan",
+      },
+    ],
+  },
+  {
     id: "2026-12-06",
     date: "2026-12-06",
     title: "Neue Filter",

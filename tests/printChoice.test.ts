@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { choosePrint, narrowPrints, normNumber } from "@/lib/printChoice";
+import { choosePrint, fallbackPrint, narrowPrints, normNumber } from "@/lib/printChoice";
 
 const bits = (fill: number, flip = 0) => {
   const a = new Uint8Array(192).fill(fill);
@@ -33,5 +33,36 @@ describe("Druck bestimmen", () => {
   it("Hilfsfunktionen", () => {
     expect(normNumber("007a")).toBe("7");
     expect(narrowPrints(prints, { set: "xxx" }).list).toHaveLength(4);
+  });
+});
+
+// Echte Korrekturen aus dem Scanner (Druck stand falsch, von Hand korrigiert)
+describe("Ersatzwahl ohne eindeutige Infozeile", () => {
+  type P = { id: string; set: string; collectorNumber: string; setType: string; releasedAt: string };
+  const p = (s: string): P[] =>
+    s.split(" ").map((x) => {
+      const [set, collectorNumber, setType, releasedAt] = x.split(":");
+      return { id: `${set}-${collectorNumber}`, set, collectorNumber, setType, releasedAt };
+    });
+  const cases: Array<[string, string | null, string, string]> = [
+    ["Pyrohemia", "8", "plc:119:expansion:2007-02-02 cmd:132:commander:2011-06-17 cma:86:commander:2017-06-09 plst:PLC-119:masters:2024-08-02", "plc"],
+    ["Exquisite Blood", "235", "avr:102:expansion:2012-05-04 jmp:231:draft_innovation:2020-07-17 lcc:195:commander:2023-11-17 sld:1798:box:2024-08-27", "jmp"],
+    ["Ohran Viper", null, "csp:115:expansion:2006-07-21 ddm:57:duel_deck:2014-03-14 c15:194:commander:2015-11-13", "csp"],
+    ["Vines of Vastwood", "1", "zen:193:expansion:2009-10-02 mm2:168:masters:2015-05-22 plst:ZEN-193:masters:2024-08-02", "zen"],
+    ["Surrakar Spellblade", "3", "roe:90:expansion:2010-04-23 mm2:60:masters:2015-05-22", "roe"],
+    ["Mutagenic Growth", "5", "nph:116:expansion:2011-05-13 mm2:149:masters:2015-05-22", "nph"],
+    ["Become Immense", "150", "ktk:130:expansion:2014-09-26 uma:157:masters:2018-12-07 tsr:358:masters:2021-03-19", "ktk"],
+    ["Sunder Shaman", "0", "rna:210:expansion:2019-01-25 rvr:230:masters:2024-01-12", "rna"],
+    ["Neheb", "10", "war:140:expansion:2019-05-03 pwar:140s:promo:2019-05-03 dmc:125:commander:2022-09-09", "war"],
+    ["Groundswell", "22", "wwk:104:expansion:2010-02-05 ddp:15:duel_deck:2015-08-28 j22:669:draft_innovation:2022-12-02 j25:667:draft_innovation:2024-11-15", "j22"],
+  ];
+  for (const [name, number, list, want] of cases)
+    it(`${name}: ${want}`, () => expect(fallbackPrint(p(list), { number })?.set).toBe(want));
+
+  it("ohne Erweiterungsdruck und ohne Nummernhinweis: keine Wahl", () => {
+    expect(fallbackPrint(p("c20:210:commander:2020-04-17 ddj:12:duel_deck:2012-09-07"), { number: null })).toBeNull();
+  });
+  it("ein einziger Druck: keine Ersatzwahl nötig", () => {
+    expect(fallbackPrint(p("roe:90:expansion:2010-04-23"), null)).toBeNull();
   });
 });

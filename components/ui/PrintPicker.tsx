@@ -23,6 +23,7 @@ type Raw = {
   set_name: string;
   collector_number: string;
   released_at?: string;
+  set_type?: string;
   type_line: string;
   lang?: string;
   prices?: { eur?: string | null; eur_foil?: string | null };
@@ -30,7 +31,7 @@ type Raw = {
   card_faces?: { image_uris?: { normal?: string } }[];
 };
 
-export type Print = ScanMatch & { releasedAt?: string };
+export type Print = ScanMatch & { releasedAt?: string; setType?: string | null };
 
 const MAX_PAGES = 6; // 6 × 175 Drucke
 
@@ -85,6 +86,7 @@ export async function scryfallPrints(name: string): Promise<Print[]> {
         setName: c.set_name,
         collectorNumber: c.collector_number,
         releasedAt: c.released_at,
+        setType: c.set_type ?? null,
         exact: true,
       });
     }

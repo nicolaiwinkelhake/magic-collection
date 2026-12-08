@@ -58,3 +58,41 @@ export function choosePrint<T extends PrintCand>(prints: T[], camHash: CardHash 
   if (scored.length > 1 && scored[1].d - scored[0].d < margin) return null;
   return { best: scored[0].p, by: "bild" };
 }
+
+export type FallbackCand = PrintCand & { setType?: string | null; releasedAt?: string | null };
+
+// Reguläre Erweiterungen (Erstdruck) vor Nachdrucken aus Commander-, Masters-,
+// Duel-Deck- oder Sonderprodukten. Auswertung der Scanner-Korrekturen: Ohne
+// lesbare Infozeile war fast immer der Erstdruck gemeint, gewählt wurde ein Reprint.
+const PRIMARY_SET_TYPES = new Set(["expansion", "core"]);
+
+/** Gleich lange Nummern, die sich in höchstens einer Ziffer unterscheiden ("235" ≈ "231"). */
+function nearNumber(read: string, n: string): boolean {
+  if (read.length !== n.length) return false;
+  let diff = 0;
+  for (let i = 0; i < read.length; i++) if (read[i] !== n[i]) diff++;
+  return diff <= 1;
+}
+
+/**
+ * Ersatzwahl, wenn Infozeile und Bild den Druck nicht eindeutig bestimmen
+ * (z. B. alte Karten ohne Set-Kürzel, gleiches Artwork im Reprint):
+ * 1. teilweise gelesene Nummer (mind. 2 Ziffern), passt zu genau einem Druck
+ *    bis auf eine Ziffer – oder sie ist die Ziffernfolge eines Set-Kürzels ("22" → J22)
+ * 2. sonst der älteste Druck aus einer regulären Erweiterung bzw. einem Grundset
+ * Liefert null, wenn nichts davon greift (dann bleibt der vermutete Druck).
+ */
+export function fallbackPrint<T extends FallbackCand>(prints: T[], info?: PartialInfo | null): T | null {
+  if (prints.length < 2) return null;
+  const read = normNumber(info?.number);
+  if (read.length >= 2) {
+    const near = prints.filter((p) => nearNumber(read, normNumber(p.collectorNumber)));
+    if (near.length === 1) return near[0];
+    const bySet = prints.filter((p) => (p.set ?? "").replace(/\D/g, "") === read);
+    if (bySet.length === 1) return bySet[0];
+  }
+  const primary = prints
+    .filter((p) => p.setType && PRIMARY_SET_TYPES.has(p.setType))
+    .sort((a, b) => (a.releasedAt ?? "9999").localeCompare(b.releasedAt ?? "9999"));
+  return primary[0] ?? null;
+}
