@@ -1,8 +1,13 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Image from "next/image";
 import { CardSearch } from "@/components/CardSearch";
+import { TradeCollectionBrowser, type BrowsableCard } from "@/components/TradeCollectionBrowser";
+import { createClient } from "@/lib/supabase/client";
+import { selectAll } from "@/lib/supabase/selectAll";
+import { addToBasket, type Basket } from "@/lib/tradeBasket";
+import { parseDeckList } from "@/lib/parseDeckList";
 import { ManaCost } from "@/components/ui/Mana";
 import { formatEur } from "@/lib/format";
 
@@ -24,12 +29,72 @@ export type SideCard = {
   foil: boolean;
 };
 
+// Überschriften aus kopierten Decklisten (Moxfield, Archidekt …) überspringen
+const HEADER = /^(commander|deck|main ?deck|sideboard|side ?deck|maybeboard|companion|mainboard)\s*:?\s*(\(\d+\))?$/i;
+const COLL_COLS = "id, scryfall_id, name, name_de, image_url, foil, quantity, price_eur, price_eur_foil, set_code, rarity, type_line, colors, color_identity, cmc, for_trade, created_at";
+
 const priceOf = (c: SideCard) => (c.foil ? c.price_eur_foil ?? c.price_eur : c.price_eur);
 
-export function DeckSideboard({ deckId, cards, onChanged }: { deckId: string; cards: SideCard[]; onChanged: () => void }) {
+const FLASH = "side-deck-flash";
+
+export function DeckSideboard({ deckId, cards: initial, onChanged }: { deckId: string; cards: SideCard[]; onChanged: () => void }) {
+  // eigene Liste: Hinzufügen/Entfernen ohne Neuladen; Verschieben ins Deck lädt die Seite neu
+  const [cards, setCards] = useState<SideCard[]>(initial);
+  useEffect(() => setCards(initial), [initial]);
   const [query, setQuery] = useState("");
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
+  // Meldung über das Neuladen hinweg (nach „ins Deck“)
+  useEffect(() => {
+    try {
+      const m = sessionStorage.getItem(FLASH);
+      if (m) {
+        sessionStorage.removeItem(FLASH);
+        setMsg(m);
+        setTimeout(() => setMsg(null), 3000);
+      }
+    } catch {}
+  }, []);
+  const [panel, setPanel] = useState<"none" | "import">("none");
+  const [text, setText] = useState("");
+  const [browse, setBrowse] = useState(false);
+  const [mine, setMine] = useState<BrowsableCard[] | null>(null);
+  const [mineFailed, setMineFailed] = useState(false);
+  const [basket, setBasket] = useState<Basket>([]);
+
+  async function openCollection() {
+    setBrowse(true);
+    setBasket([]);
+    if (mine) return;
+    try {
+      const supabase = createClient();
+      setMine(await selectAll<BrowsableCard>(() => supabase.from("cards").select(COLL_COLS).order("name").order("id")));
+    } catch {
+      setMineFailed(true);
+    }
+  }
+
+  function closeCollection() {
+    setBrowse(false);
+    const entries = basket.filter((b) => (b.card as BrowsableCard).scryfall_id).map((b) => ({
+      scryfallId: (b.card as BrowsableCard).scryfall_id,
+      quantity: b.qty,
+      foil: b.card.foil,
+    }));
+    const n = basket.reduce((s, b) => s + b.qty, 0);
+    if (entries.length) void call("POST", { entries }, `${n} ${n === 1 ? "Karte" : "Karten"} aus der Sammlung ins Side Deck gelegt`);
+  }
+
+  async function runImport() {
+    const entries = parseDeckList(text).filter((e) => !HEADER.test(e.name.trim()));
+    if (!entries.length) return setMsg("Fehler: keine Karten in der Liste erkannt");
+    const ok = await call("POST", { entries }, "");
+    if (!ok) return;
+    const n = entries.reduce((s, e) => s + e.quantity, 0) - (ok.notFound?.length ?? 0);
+    setMsg(ok.notFound?.length ? `${ok.inserted} Karten importiert · nicht gefunden: ${ok.notFound.join(", ")}` : `${ok.inserted ?? n} Karten importiert`);
+    setText("");
+    setPanel("none");
+  }
 
   // gleiche Karte (Druck + Foil) gestapelt
   const stacks = useMemo(() => {
@@ -42,7 +107,11 @@ export function DeckSideboard({ deckId, cards, onChanged }: { deckId: string; ca
   }, [cards]);
   const value = cards.reduce((s, c) => s + (priceOf(c) ?? 0), 0);
 
-  async function call(method: "POST" | "PATCH" | "DELETE", body: unknown, done: string) {
+  async function call(
+    method: "POST" | "PATCH" | "DELETE",
+    body: { ids?: string[]; [k: string]: unknown },
+    done: string,
+  ): Promise<{ inserted?: number; notFound?: string[]; cards?: SideCard[] } | null> {
     setBusy(true);
     setMsg(null);
     const res = await fetch(`/api/decks/${deckId}/side`, {
@@ -51,14 +120,26 @@ export function DeckSideboard({ deckId, cards, onChanged }: { deckId: string; ca
       body: JSON.stringify(body),
     }).catch(() => null);
     setBusy(false);
+    const data = await res?.json().catch(() => ({}));
     if (!res?.ok) {
-      const data = await res?.json().catch(() => ({}));
-      setMsg(`Fehler: ${data?.error ?? res?.status ?? "Verbindung"}`);
-      return;
+      setMsg(`Fehler: ${data?.error ?? res?.status ?? "Verbindung"}${data?.notFound?.length ? ` (${data.notFound.join(", ")})` : ""}`);
+      return null;
     }
-    setMsg(done);
-    setTimeout(() => setMsg(null), 2500);
-    onChanged();
+    if (method === "POST" && Array.isArray(data?.cards)) setCards((c) => [...c, ...data.cards]);
+    if (method === "DELETE") setCards((c) => c.filter((x) => !body.ids?.includes(x.id)));
+    if (method === "PATCH") {
+      // Deck ändert sich → Seite neu laden, Meldung mitnehmen
+      try {
+        if (done) sessionStorage.setItem(FLASH, done);
+      } catch {}
+      onChanged();
+      return data ?? {};
+    }
+    if (done) {
+      setMsg(done);
+      setTimeout(() => setMsg(null), 2500);
+    }
+    return data ?? {};
   }
 
   return (
@@ -70,9 +151,39 @@ export function DeckSideboard({ deckId, cards, onChanged }: { deckId: string; ca
         {cards.length > 0 && <span className="text-sm text-emerald-400 tabular-nums">{formatEur(value)}</span>}
       </div>
       <p className="text-xs text-zinc-500">
-        Karten zum Austauschen oder als Ideen. Sie zählen nicht zum Deck (Anzahl, Analyse, Legalität, Deckwert). Mit ↑ kommen sie ins Deck, aus
-        dem Deck kommen Karten über „Auswählen“ oder die Kartenansicht hierher.
+        Karten zum Austauschen oder als Ideen. Sie zählen nicht zum Deck (Anzahl, Analyse, Legalität, Deckwert). Mit ↑ kommen sie ins Deck;
+        aus dem Deck (Reiter „Karten“) kommen sie über „Auswählen“ oder die Kartenansicht hierher.
       </p>
+
+      <div className="grid grid-cols-2 gap-2">
+        <button type="button" onClick={() => void openCollection()} disabled={busy} className="btn-secondary h-10 text-sm disabled:opacity-40">
+          Aus Sammlung wählen
+        </button>
+        <button
+          type="button"
+          onClick={() => setPanel((v) => (v === "import" ? "none" : "import"))}
+          aria-expanded={panel === "import"}
+          className={`btn-secondary h-10 text-sm ${panel === "import" ? "ring-1 ring-indigo-400/60" : ""}`}
+        >
+          Liste importieren
+        </button>
+      </div>
+      {panel === "import" && (
+        <div className="space-y-2">
+          <textarea
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            rows={6}
+            placeholder={"1 Sol Ring\n2x Lightning Bolt\n1 Brainstorm (C21) 263 *F*"}
+            aria-label="Kartenliste für das Side Deck"
+            className="w-full rounded-xl bg-white/5 border border-white/10 p-3 text-sm outline-none focus:border-indigo-400/70 placeholder:text-zinc-600"
+          />
+          <p className="text-[11px] text-zinc-500">Eine Karte pro Zeile, wie beim Deck-Import. Kopierte Listen aus Moxfield, Archidekt & Co. gehen auch.</p>
+          <button type="button" onClick={() => void runImport()} disabled={busy || !text.trim()} className="btn-primary w-full disabled:opacity-40">
+            {busy ? "Importiere …" : "Ins Side Deck importieren"}
+          </button>
+        </div>
+      )}
 
       <CardSearch
         value={query}
@@ -144,6 +255,19 @@ export function DeckSideboard({ deckId, cards, onChanged }: { deckId: string; ca
             );
           })}
         </ul>
+      )}
+      {browse && (
+        <TradeCollectionBrowser
+          title="Deine Sammlung"
+          cards={mine}
+          failed={mineFailed}
+          basket={basket}
+          onAdd={(card) => setBasket((b) => addToBasket(b, [card]))}
+          onClose={closeCollection}
+          hint="Antippen legt die Karte ins Side Deck"
+          backLabel="Ins Side Deck übernehmen"
+          target="ins Side Deck"
+        />
       )}
     </section>
   );

@@ -21,6 +21,7 @@ export type BrowsableCard = BasketCard & {
   created_at?: string | null;
   cmc: number | null;
   for_trade?: boolean;
+  scryfall_id?: string | null;
 };
 
 const PAGE = 90;
@@ -32,7 +33,14 @@ export function TradeCollectionBrowser({
   basket,
   onAdd,
   onClose,
+  hint = "Antippen legt die Karte in den Trade",
+  backLabel = "Zurück zum Trade",
+  target = "in den Trade",
 }: {
+  /** Untertitel, Rückweg und Ziel – Standard: Trade; auch fürs Side Deck genutzt */
+  hint?: string;
+  backLabel?: string;
+  target?: string;
   title: string;
   cards: BrowsableCard[] | null;
   failed: boolean;
@@ -51,12 +59,12 @@ export function TradeCollectionBrowser({
     // Klicks nicht an den Hintergrund des Trade-Fensters weiterreichen (der schließt sonst)
     <div className="fixed inset-0 z-[80] flex flex-col bg-zinc-950" role="dialog" aria-modal="true" aria-label={title} onClick={(e) => e.stopPropagation()}>
       <div className="flex items-center gap-3 px-4 pt-[max(env(safe-area-inset-top),0.75rem)] pb-3 border-b border-white/[0.06]">
-        <button onClick={onClose} aria-label="Zurück zum Trade" className="icon-btn w-9 h-9 shrink-0">
+        <button onClick={onClose} aria-label={backLabel} className="icon-btn w-9 h-9 shrink-0">
           ←
         </button>
         <div className="min-w-0">
           <h2 className="text-lg font-semibold truncate">{title}</h2>
-          <p className="text-xs text-zinc-500">Antippen legt die Karte in den Trade</p>
+          <p className="text-xs text-zinc-500">{hint}</p>
         </div>
       </div>
 
@@ -89,7 +97,7 @@ export function TradeCollectionBrowser({
                     onAdd(c);
                     haptic("tap");
                   }}
-                  aria-label={`${c.name} in den Trade legen${n ? ` (schon ${n})` : ""}`}
+                  aria-label={`${c.name} ${target} legen${n ? ` (schon ${n})` : ""}`}
                   className={`relative block w-full text-left rounded-[10px] ${full ? "opacity-60" : ""}`}
                 >
                   <span className={`relative block aspect-[244/340] rounded-[4.75%/3.5%] overflow-hidden bg-zinc-900 shadow-md shadow-black/40 ${n ? "ring-2 ring-indigo-400" : ""}`}>
@@ -130,7 +138,7 @@ export function TradeCollectionBrowser({
 
       <div className="border-t border-white/[0.06] px-4 pt-3 pb-[max(env(safe-area-inset-bottom),1rem)]">
         <button onClick={onClose} className="btn-primary w-full">
-          Zurück zum Trade{total ? ` (${total} ${total === 1 ? "Karte" : "Karten"} gewählt)` : ""}
+          {backLabel}{total ? ` (${total} ${total === 1 ? "Karte" : "Karten"} gewählt)` : ""}
         </button>
       </div>
     </div>

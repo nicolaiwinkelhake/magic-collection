@@ -29,7 +29,7 @@ export const RELEASES: Release[] = [
       {
         icon: "🗂",
         title: "Side Deck für jedes Deck",
-        text: "Im Reiter „Karten“ gibt es unten das Side Deck: Karten zum Austauschen oder als Ideen. Sie zählen nicht zum Deck. Mit ↑ kommen sie ins Deck, über „Auswählen“ → „→ Side Deck“ oder die Kartenansicht wieder zurück. Beim Kopieren der Deckliste kommen sie als „Sideboard“ mit.",
+        text: "Jedes Deck hat einen eigenen Reiter „Side Deck“: Karten zum Austauschen oder als Ideen, die nicht zum Deck zählen. Füllen per Suche, „Aus Sammlung wählen“ oder „Liste importieren“ (auch kopierte Listen aus Moxfield & Co.). Mit ↑ kommen Karten ins Deck, im Reiter „Karten“ über „Auswählen“ → „→ Side Deck“ zurück. Beim Kopieren der Deckliste kommen sie als „Sideboard“ mit.",
         href: "/decks",
       },
       {
