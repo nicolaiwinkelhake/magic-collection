@@ -162,15 +162,19 @@ export function DeckDetailClient({
     const checkRes = await fetch(`/api/cards/check?name=${encodeURIComponent(name)}`);
     const checkData = checkRes.ok ? await checkRes.json() : { owned: false };
 
-    if (checkData.owned) {
-      // Karte besitzen → nur zum Deck hinzufügen
+    if (checkData.owned || deck.is_test) {
+      // Karte besitzen (oder Testdeck) → nur zum Deck hinzufügen, Sammlung bleibt unverändert
       await fetch(`/api/decks/${deck.id}/cards`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         // Karte ist schon in der Sammlung → nur ins Deck legen, nicht doppelt zählen.
         body: JSON.stringify({ names: [name], addToCollection: false }),
       });
-      setSuggestMsg({ text: `„${name}" ist in deiner Sammlung und wurde zum Deck hinzugefügt.`, type: "success" });
+      setSuggestMsg(
+        checkData.owned
+          ? { text: `„${name}" ist in deiner Sammlung und wurde zum Deck hinzugefügt.`, type: "success" }
+          : { text: `„${name}" wurde ins Testdeck gelegt (nicht in deiner Sammlung – als „fehlt“ markiert).`, type: "info" },
+      );
     } else {
       // Karte nicht in Sammlung → auf Wunschliste
       const wishRes = await fetch("/api/wishlist", {
@@ -219,6 +223,10 @@ export function DeckDetailClient({
 
   // Testdeck (Migration 060): eigene Liste unter "Testdecks"
   const listHref = deck.is_test ? "/testdecks" : "/decks";
+  // Testdecks dürfen Karten enthalten, die man (noch) nicht besitzt – sie
+  // werden in der Kartenliste als "fehlt" markiert, nicht in die Sammlung gebucht.
+  const missingNames = useMemo(() => new Set(missing.map((c) => c.name.toLowerCase())), [missing]);
+  const isMissing = (name: string) => !!deck.is_test && missingNames.has(name.toLowerCase());
   const [movingKind, setMovingKind] = useState(false);
   async function toggleTest() {
     setMovingKind(true);
@@ -557,6 +565,11 @@ export function DeckDetailClient({
               <span className="font-semibold text-emerald-400 tabular-nums">{formattedValue}</span>
               <span className="text-zinc-300 tabular-nums">{stats.totalCards} Karten</span>
               <span className="text-zinc-400 tabular-nums">Ø {stats.avgCmc} MW</span>
+              {deck.is_test && (
+                <span className={`tabular-nums ${missing.length ? "text-amber-300" : "text-emerald-400"}`}>
+                  {missing.length ? `${missing.length} fehlen dir` : "alles vorhanden"}
+                </span>
+              )}
               <Link
                 href={`/commanders/${encodeURIComponent(deck.commander_name)}${
                   deck.partner_name ? `?partner=${encodeURIComponent(deck.partner_name)}` : ""
@@ -1001,6 +1014,7 @@ export function DeckDetailClient({
         {/* Import */}
         <DeckImport
           deckId={deck.id}
+          test={!!deck.is_test}
           commanders={[deck.commander_name, deck.partner_name].filter((c): c is string => !!c)}
           folders={folders}
         />
@@ -1098,6 +1112,11 @@ export function DeckDetailClient({
                               {count > 1 && <span className="text-xs text-zinc-500 tabular-nums">{count}×</span>}
                               <span className="truncate text-sm font-medium">{card.name}</span>
                               <ManaCost cost={card.mana_cost} size="xs" />
+                              {isMissing(card.name) && (
+                                <span className="shrink-0 rounded bg-amber-500/15 border border-amber-400/30 px-1 text-[10px] font-semibold text-amber-300" title="Nicht in deiner Sammlung">
+                                  fehlt
+                                </span>
+                              )}
                             </span>
                             {owners?.length ? (
                               <span
@@ -1172,6 +1191,11 @@ export function DeckDetailClient({
                               </div>
                             )}
                             <QuantityBadge count={count} />
+                            {isMissing(card.name) && (
+                              <span className="absolute bottom-1.5 left-1.5 rounded-md bg-amber-500/95 px-1 py-0.5 text-[10px] font-bold text-zinc-950 ring-1 ring-white/30" title="Nicht in deiner Sammlung">
+                                fehlt
+                              </span>
+                            )}
                           </button>
                           {selectMode && !card.is_commander && (
                             <SelectCheck selected={selected.has(card.id)} className="pointer-events-none absolute top-1.5 left-1.5 z-10" />

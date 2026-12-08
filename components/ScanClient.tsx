@@ -891,6 +891,8 @@ export function ScanClient({
     if (target.kind === "deck") {
       const ok = await post(`/api/decks/${target.deckId}/cards`, {
         entries: items.map((s) => ({ name: s.name, scryfallId: s.id, quantity: s.quantity, foil: s.foil })),
+        // gescannte Karten liegen vor dir – auch bei Testdecks in die Sammlung
+        addToCollection: true,
       });
       if (ok) items.forEach((s) => saved.add(s.key));
       else failed = items.length;

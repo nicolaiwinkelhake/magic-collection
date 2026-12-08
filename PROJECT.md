@@ -264,6 +264,7 @@ pro Deck (nach Farbidentität und schwächsten Kategorien). Dazu Unit-Tests
 
 ## Änderungsprotokoll (neueste zuerst)
 
+- **2026-12-08** Testdecks mit Karten, die man nicht besitzt: `POST /api/decks/[id]/cards` bucht bei `is_test` nur bei ausdrücklichem `addToCollection: true` in die Sammlung (Scanner sendet das, Import-Haken ist im Testdeck standardmäßig aus und wird nicht für normale Decks gemerkt). Vorschläge landen im Testdeck statt auf der Wunschliste. Nicht besessene Karten tragen im Testdeck „fehlt“, der Deckkopf zeigt „N fehlen dir“.
 - **2026-12-08** Testdecks + Deck-Markierungen in geteilten Sammlungen: Migration 060 (`decks.is_test`, RPC `shared_deck_usage`). Neuer Menüpunkt „Testdecks“ (`/testdecks`, gleiche Liste wie Decks; Commander wird bei Testdecks nicht in die Sammlung eingetragen), Verschieben Deck ⇄ Testdeck im Bearbeiten-Bereich. `DeckUse` kennt `side`/`test`; Beschriftung „Side Deck XY“ / „Test Deck XY“ (`deckUseLabel`). Eigene Sammlung zählt jetzt auch Side Decks; geteilte Sammlung zeigt rosa Abzeichen (Deck des Freundes) bzw. „T“ (nur Testdeck) und im Detail „In Decks von …“.
 - **2026-12-08** Side Deck als eigener Deck-Reiter („Side“ unter 400 px); Füllen über „Aus Sammlung wählen“
   (`TradeCollectionBrowser` mit `hint`/`backLabel`/`target` wiederverwendet) und „Liste importieren“ (`parseDeckList`,

@@ -38,7 +38,7 @@ export async function POST(
 
   const { data: deck } = await supabase
     .from("decks")
-    .select("id")
+    .select("id, is_test")
     .eq("id", params.id)
     .eq("user_id", user.id)
     .single();
@@ -50,7 +50,9 @@ export async function POST(
   const body = await request.json().catch(() => ({}));
   // false: Karten nur ins Deck legen (z. B. eine bereits besessene Karte aus
   // den Vorschlägen übernehmen) – sonst würde die Sammlung doppelt zählen.
-  const addToCollection = body.addToCollection !== false;
+  // Testdecks (Migration 060) dürfen Karten enthalten, die man nicht besitzt:
+  // dort nur in die Sammlung buchen, wenn ausdrücklich gewünscht (Import-Haken, Scanner).
+  const addToCollection = deck.is_test ? body.addToCollection === true : body.addToCollection !== false;
   // Optional: Sammlungskarten zusätzlich diesem Ordner zuordnen (Migration 015)
   const folderId: string | null =
     typeof body.folderId === "string" && /^[0-9a-f-]{36}$/i.test(body.folderId) ? body.folderId : null;
