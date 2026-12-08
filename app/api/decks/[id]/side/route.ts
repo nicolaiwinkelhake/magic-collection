@@ -1,5 +1,9 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
+import { getPrices, type ScryfallCard } from "@/lib/scryfall";
+import { resolveCards, ResolveUnavailableError } from "@/lib/resolveCards";
+
+export const maxDuration = 60;
 
 // Side Deck eines Decks (Migration 059). Karten hier zählen nicht zum Deck
 // (Anzahl, Analyse, Legalität, Deckwert) und reservieren keine Sammlungskarten.
@@ -17,48 +21,69 @@ async function auth(deckId: string) {
   return { supabase, user } as const;
 }
 
-// Karten aus dem Katalog ins Side Deck legen. Body: { scryfallIds: string[] } (je Eintrag eine Kopie)
+// Karten ins Side Deck legen.
+// Body: { scryfallIds: string[] } (je Eintrag eine Kopie, z. B. aus der Sammlung)
+//    oder { entries: [{ name?, scryfallId?, set?, collectorNumber?, quantity?, foil? }] } (Listen-Import)
+// Auflösung wie beim Deck-Import: Katalog zuerst, Rest über Scryfall.
 export async function POST(request: Request, { params }: { params: { id: string } }) {
   const a = await auth(params.id);
   if ("error" in a) return a.error;
   const body = await request.json().catch(() => ({}));
-  const wanted = ids(body.scryfallIds);
-  if (!wanted.length) return NextResponse.json({ error: "Keine Karten angegeben" }, { status: 400 });
-  const { data: found, error: e1 } = await a.supabase
-    .from("catalog_cards")
-    .select("id, name, image_url, mana_cost, cmc, type_line, colors, color_identity, produced_mana, oracle_text, eur, eur_foil, set, collector_number")
-    .in("id", Array.from(new Set(wanted)));
-  if (e1) return NextResponse.json({ error: e1.message }, { status: 500 });
-  const byId = new Map((found ?? []).map((c) => [c.id as string, c]));
-  const rows = wanted.flatMap((id) => {
-    const c = byId.get(id);
-    return c
-      ? [
-          {
-            deck_id: params.id,
-            user_id: a.user.id,
-            scryfall_id: c.id,
-            name: c.name,
-            image_url: c.image_url,
-            mana_cost: c.mana_cost,
-            cmc: c.cmc,
-            type_line: c.type_line,
-            colors: c.colors,
-            color_identity: c.color_identity,
-            produced_mana: c.produced_mana,
-            oracle_text: c.oracle_text,
-            price_eur: c.eur,
-            price_eur_foil: c.eur_foil,
-            set_code: c.set,
-            collector_number: c.collector_number,
-          },
-        ]
-      : [];
+  type Entry = { name?: string; scryfallId?: string; set?: string; collectorNumber?: string; quantity?: number; foil?: boolean };
+  const raw: Entry[] = Array.isArray(body.entries)
+    ? body.entries.slice(0, 500)
+    : ids(body.scryfallIds).map((id) => ({ scryfallId: id, foil: false }));
+  const items = raw
+    .map((e, i) => ({
+      i,
+      name: String(e.name ?? "").trim(),
+      scryfallId: typeof e.scryfallId === "string" && UUID.test(e.scryfallId) ? e.scryfallId : undefined,
+      set: e.set || undefined,
+      collectorNumber: e.collectorNumber || undefined,
+      quantity: Math.min(99, Math.max(1, Math.floor(Number(e.quantity) || 1))),
+      foil: Boolean(e.foil),
+    }))
+    .filter((e) => e.name || e.scryfallId);
+  if (!items.length) return NextResponse.json({ error: "Keine Karten angegeben" }, { status: 400 });
+
+  let resolved: Map<number, ScryfallCard>;
+  try {
+    resolved = await resolveCards(items);
+  } catch (e) {
+    if (e instanceof ResolveUnavailableError)
+      return NextResponse.json({ error: "Scryfall ist gerade nicht erreichbar – bitte gleich erneut versuchen." }, { status: 503 });
+    throw e;
+  }
+  const notFound = Array.from(new Set(items.filter((it) => !resolved.has(it.i)).map((it) => it.name || it.scryfallId!)));
+  const rows = items.flatMap((it) => {
+    const card = resolved.get(it.i);
+    if (!card) return [];
+    const { eur, eurFoil } = getPrices(card);
+    const row = {
+      deck_id: params.id,
+      user_id: a.user.id,
+      scryfall_id: card.id,
+      name: card.name,
+      image_url: card.image_uris?.normal ?? card.card_faces?.[0]?.image_uris?.normal ?? null,
+      mana_cost: card.mana_cost ?? null,
+      cmc: card.cmc,
+      type_line: card.type_line,
+      colors: card.colors ?? [],
+      color_identity: card.color_identity ?? card.colors ?? [],
+      produced_mana: card.produced_mana ?? [],
+      oracle_text: card.oracle_text ?? null,
+      price_eur: eur,
+      price_eur_foil: eurFoil,
+      set_code: card.set ?? null,
+      collector_number: card.collector_number ?? null,
+      foil: it.foil,
+    };
+    return Array.from({ length: it.quantity }, () => row);
   });
-  if (!rows.length) return NextResponse.json({ error: "Karte nicht im Katalog gefunden" }, { status: 404 });
-  const { data, error } = await a.supabase.from("deck_side_cards").insert(rows).select("*");
+  if (!rows.length) return NextResponse.json({ error: "Keine der Karten wurde gefunden.", notFound }, { status: 404 });
+  const { data: added, error } = await a.supabase.from("deck_side_cards").insert(rows).select("*");
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
-  return NextResponse.json({ cards: data ?? [] });
+  return NextResponse.json({ inserted: rows.length, notFound, cards: added ?? [] });
 }
 
 // Verschieben. Body: { ids: string[], to: "side" | "main" } – "side": Deckkarten-IDs, "main": Side-Deck-IDs

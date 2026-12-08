@@ -263,6 +263,10 @@ pro Deck (nach Farbidentität und schwächsten Kategorien). Dazu Unit-Tests
 
 ## Änderungsprotokoll (neueste zuerst)
 
+- **2026-12-08** Side Deck als eigener Deck-Reiter („Side“ unter 400 px); Füllen über „Aus Sammlung wählen“
+  (`TradeCollectionBrowser` mit `hint`/`backLabel`/`target` wiederverwendet) und „Liste importieren“ (`parseDeckList`,
+  Überschriften wie „Sideboard“ werden übersprungen). `POST /api/decks/[id]/side` nimmt `entries` und löst über
+  `resolveCards` auf (Katalog zuerst), liefert `notFound` + eingefügte Karten; Liste aktualisiert sich ohne Neuladen.
 - **2026-12-08** Side Deck je Deck: Tabelle `deck_side_cards` + RPC `move_deck_cards` (Migration 059), API
   `/api/decks/[id]/side` (POST aus Katalog, PATCH verschieben, DELETE). Karten-Reiter: Bereich „Side Deck“ mit
   Suche, ↑ ins Deck, ✕; Auswahlleiste „→ Side Deck“, Kartenansicht „Ins Side Deck“. Export hängt „Sideboard“ an.

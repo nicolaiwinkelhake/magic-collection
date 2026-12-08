@@ -43,6 +43,7 @@ const DECK_TABS = [
   { key: "analysis", label: "Analyse" },
   { key: "improve", label: "Tuning" },
   { key: "cards", label: "Karten" },
+  { key: "side", label: "Side Deck", short: "Side" },
   { key: "test", label: "Testen" },
   { key: "history", label: "Verlauf" },
 ] as const;
@@ -624,9 +625,16 @@ export function DeckDetailClient({
               key={t.key}
               onClick={() => setTab(t.key)}
               aria-current={tab === t.key ? "page" : undefined}
-              className={`segment flex-1 ${tab === t.key ? "segment-active" : ""}`}
+              className={`segment flex-1 max-[399px]:px-0 max-[399px]:text-[11px] ${tab === t.key ? "segment-active" : ""}`}
             >
-              {t.label}
+              {"short" in t ? (
+                <>
+                  <span className="min-[400px]:hidden">{t.short}</span>
+                  <span className="hidden min-[400px]:inline">{t.label}</span>
+                </>
+              ) : (
+                t.label
+              )}
             </button>
           ))}
         </div>
@@ -1171,9 +1179,10 @@ export function DeckDetailClient({
             ))}
           </div>
         </div>
-        <DeckSideboard deckId={deck.id} cards={sideCards} onChanged={() => router.refresh()} />
         </>
       )}
+
+      {tab === "side" && <DeckSideboard deckId={deck.id} cards={sideCards} onChanged={() => router.refresh()} />}
 
       {tab === "test" && (
         <>
