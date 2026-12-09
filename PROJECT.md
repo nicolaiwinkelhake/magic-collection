@@ -264,6 +264,7 @@ pro Deck (nach Farbidentität und schwächsten Kategorien). Dazu Unit-Tests
 
 ## Änderungsprotokoll (neueste zuerst)
 
+- **2026-12-09** Fix: Neu angelegtes (Test-)Deck fehlte bis zu 3 Minuten in der Liste – nach dem Anlegen fehlte `router.refresh()` (Seiten-Zwischenspeicher `staleTimes`).
 - **2026-12-08** Deck-Zeichen auf Wunschliste und Trades: `usesByName` (lib/deckUsage) fasst `shared_deck_usage` nach Kartenname zusammen; `components/ui/DeckMark.tsx` (Zeichen, Kurztext, Chips). `useMyCollection` lädt die Belegung jetzt über die RPC (inkl. Side Decks/Testdecks, `myDecks.byName`). Trades: Warnung bei abzugebenden Karten aus eigenen Decks, rosa Hinweis, wenn eine erhaltene Karte beim Partner verbaut ist (nur bei geteilter Sammlung). Wunschliste: „für Deck/Test Deck XY“ und verbaute Exemplare bei Freunden (Server lädt die Belegung nur für besitzende Freunde mit Freigabe).
 - **2026-12-08** Gemischte Deck-Abzeichen: Steckt eine Karte in normalen Decks und in Testdecks, zeigt das Raster beide Abzeichen (Deck + „T“, `DeckBadges` in CardGrid, umbrechend nach oben); Infozeile z. B. „Atraxa + Test Deck Goblins“. Legende der geteilten Sammlung: „T = im Testdeck“.
 - **2026-12-08** Testdecks überall erkennbar: `deckDisplayName` (lib/deckTypes) zeigt „Test Deck XY“ in Auswahllisten (In ein Deck legen, Deck-Filter der Sammlung, Scanner-Ziel, Commander-Seiten) und in „Entdecken“ (Testdecks zählen dort mit). Neues Testdeck: Haken „Commander besitze ich“ (Standard an) → `commanderToCollection` trägt den Commander wie bei Decks in die Sammlung ein.

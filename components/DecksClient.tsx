@@ -41,7 +41,10 @@ export function DecksClient({ initialDecks, test = false }: { initialDecks: Deck
       return;
     }
 
+    // Zwischenspeicher der Seiten leeren (staleTimes): sonst zeigt die Liste
+    // beim Zurückgehen noch bis zu 3 Minuten den alten Stand ohne das neue Deck.
     router.push(`/decks/${data.deck.id}`);
+    router.refresh();
   }
 
   return (
