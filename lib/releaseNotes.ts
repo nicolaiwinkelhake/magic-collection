@@ -22,6 +22,19 @@ export type Release = {
 
 export const RELEASES: Release[] = [
   {
+    id: "2026-12-10",
+    date: "2026-12-10",
+    title: "Side-Deck-Import füllt die Sammlung",
+    items: [
+      {
+        icon: "🗂",
+        title: "Side Deck: Import auch in die Sammlung",
+        text: "Beim „Liste importieren“ im Side Deck gibt es jetzt den Haken „Auch in die Sammlung buchen“ (wie beim Deck-Import). Angehakt landen die Karten zusätzlich in deiner Sammlung, vorhandene Mengen werden addiert. Bei Testdecks ist der Haken anfangs aus.",
+        href: "/decks",
+      },
+    ],
+  },
+  {
     id: "2026-12-08b",
     date: "2026-12-08",
     title: "Testdecks und Deck-Markierungen bei Freunden",

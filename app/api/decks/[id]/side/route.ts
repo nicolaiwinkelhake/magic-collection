@@ -25,6 +25,8 @@ async function auth(deckId: string) {
 // Body: { scryfallIds: string[] } (je Eintrag eine Kopie, z. B. aus der Sammlung)
 //    oder { entries: [{ name?, scryfallId?, set?, collectorNumber?, quantity?, foil? }] } (Listen-Import)
 // Auflösung wie beim Deck-Import: Katalog zuerst, Rest über Scryfall.
+// addToCollection: true → die Karten zusätzlich in die Sammlung buchen (Listen-Import;
+// vorhandene Mengen werden addiert). Ohne Angabe bleibt die Sammlung unverändert.
 export async function POST(request: Request, { params }: { params: { id: string } }) {
   const a = await auth(params.id);
   if ("error" in a) return a.error;
@@ -83,7 +85,52 @@ export async function POST(request: Request, { params }: { params: { id: string 
   if (!rows.length) return NextResponse.json({ error: "Keine der Karten wurde gefunden.", notFound }, { status: 404 });
   const { data: added, error } = await a.supabase.from("deck_side_cards").insert(rows).select("*");
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
-  return NextResponse.json({ inserted: rows.length, notFound, cards: added ?? [] });
+
+  let booked = 0;
+  if (body.addToCollection === true) {
+    // je Druck + Foil zusammenfassen, bestehende Menge addieren
+    const groups = new Map<string, { card: ScryfallCard; foil: boolean; qty: number }>();
+    for (const it of items) {
+      const card = resolved.get(it.i);
+      if (!card) continue;
+      const k = `${card.id}_${it.foil}`;
+      const g = groups.get(k) ?? { card, foil: it.foil, qty: 0 };
+      g.qty += it.quantity;
+      groups.set(k, g);
+    }
+    const { data: existing } = await a.supabase
+      .from("cards")
+      .select("scryfall_id, foil, quantity")
+      .eq("user_id", a.user.id)
+      .in("scryfall_id", Array.from(new Set(Array.from(groups.values(), (g) => g.card.id))));
+    const have = new Map((existing ?? []).map((r) => [`${r.scryfall_id}_${r.foil}`, r.quantity as number]));
+    const collectionRows = Array.from(groups.values(), ({ card, foil, qty }) => {
+      const { eur, eurFoil } = getPrices(card);
+      return {
+        user_id: a.user.id,
+        scryfall_id: card.id,
+        name: card.name,
+        image_url: card.image_uris?.normal ?? card.card_faces?.[0]?.image_uris?.normal ?? null,
+        mana_cost: card.mana_cost ?? null,
+        cmc: card.cmc,
+        type_line: card.type_line,
+        colors: card.colors ?? [],
+        oracle_text: card.oracle_text ?? null,
+        rarity: card.rarity,
+        set_code: card.set,
+        collector_number: card.collector_number,
+        quantity: (have.get(`${card.id}_${foil}`) ?? 0) + qty,
+        foil,
+        price_eur: eur,
+        price_eur_foil: eurFoil,
+        price_updated_at: new Date().toISOString(),
+      };
+    });
+    const { error: upsertError } = await a.supabase.from("cards").upsert(collectionRows, { onConflict: "user_id,scryfall_id,foil,language" });
+    if (upsertError) console.error("Side-Deck-Import: Sammlung nicht aktualisiert", upsertError);
+    else booked = Array.from(groups.values()).reduce((s, g) => s + g.qty, 0);
+  }
+  return NextResponse.json({ inserted: rows.length, booked, notFound, cards: added ?? [] });
 }
 
 // Verschieben. Body: { ids: string[], to: "side" | "main" } – "side": Deckkarten-IDs, "main": Side-Deck-IDs

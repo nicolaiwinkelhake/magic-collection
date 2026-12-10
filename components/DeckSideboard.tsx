@@ -37,7 +37,18 @@ const priceOf = (c: SideCard) => (c.foil ? c.price_eur_foil ?? c.price_eur : c.p
 
 const FLASH = "side-deck-flash";
 
-export function DeckSideboard({ deckId, cards: initial, onChanged }: { deckId: string; cards: SideCard[]; onChanged: () => void }) {
+export function DeckSideboard({
+  deckId,
+  cards: initial,
+  onChanged,
+  isTest = false,
+}: {
+  deckId: string;
+  cards: SideCard[];
+  onChanged: () => void;
+  /** Testdeck: Import bucht standardmäßig nicht in die Sammlung */
+  isTest?: boolean;
+}) {
   // eigene Liste: Hinzufügen/Entfernen ohne Neuladen; Verschieben ins Deck lädt die Seite neu
   const [cards, setCards] = useState<SideCard[]>(initial);
   useEffect(() => setCards(initial), [initial]);
@@ -57,6 +68,21 @@ export function DeckSideboard({ deckId, cards: initial, onChanged }: { deckId: s
   }, []);
   const [panel, setPanel] = useState<"none" | "import">("none");
   const [text, setText] = useState("");
+  // Importierte Karten auch in die Sammlung buchen? (wie beim Deck-Import; Wahl wird gemerkt, nicht bei Testdecks)
+  const [toCollection, setToCollectionState] = useState(!isTest);
+  useEffect(() => {
+    if (isTest) return;
+    try {
+      if (localStorage.getItem("side-import-to-collection") === "0") setToCollectionState(false);
+    } catch {}
+  }, [isTest]);
+  const setToCollection = (v: boolean) => {
+    setToCollectionState(v);
+    if (isTest) return;
+    try {
+      localStorage.setItem("side-import-to-collection", v ? "1" : "0");
+    } catch {}
+  };
   const [browse, setBrowse] = useState(false);
   const [mine, setMine] = useState<BrowsableCard[] | null>(null);
   const [mineFailed, setMineFailed] = useState(false);
@@ -88,10 +114,22 @@ export function DeckSideboard({ deckId, cards: initial, onChanged }: { deckId: s
   async function runImport() {
     const entries = parseDeckList(text).filter((e) => !HEADER.test(e.name.trim()));
     if (!entries.length) return setMsg("Fehler: keine Karten in der Liste erkannt");
-    const ok = await call("POST", { entries }, "");
+    const ok = await call("POST", { entries, addToCollection: toCollection }, "");
     if (!ok) return;
     const n = entries.reduce((s, e) => s + e.quantity, 0) - (ok.notFound?.length ?? 0);
-    setMsg(ok.notFound?.length ? `${ok.inserted} Karten importiert · nicht gefunden: ${ok.notFound.join(", ")}` : `${ok.inserted ?? n} Karten importiert`);
+    const booked = ok.booked ? ` · ${ok.booked} in die Sammlung gebucht` : "";
+    const done = ok.notFound?.length
+      ? `${ok.inserted} Karten importiert${booked} · nicht gefunden: ${ok.notFound.join(", ")}`
+      : `${ok.inserted ?? n} Karten importiert${booked}`;
+    setMsg(done);
+    if (ok.booked) {
+      // Sammlung hat sich geändert: Seiten-Zwischenspeicher leeren (sonst fehlen die
+      // Karten bis zu 3 Minuten in der Sammlung); Meldung übersteht das Neuladen
+      try {
+        sessionStorage.setItem(FLASH, done);
+      } catch {}
+      onChanged();
+    }
     setText("");
     setPanel("none");
   }
@@ -111,7 +149,7 @@ export function DeckSideboard({ deckId, cards: initial, onChanged }: { deckId: s
     method: "POST" | "PATCH" | "DELETE",
     body: { ids?: string[]; [k: string]: unknown },
     done: string,
-  ): Promise<{ inserted?: number; notFound?: string[]; cards?: SideCard[] } | null> {
+  ): Promise<{ inserted?: number; booked?: number; notFound?: string[]; cards?: SideCard[] } | null> {
     setBusy(true);
     setMsg(null);
     const res = await fetch(`/api/decks/${deckId}/side`, {
@@ -179,6 +217,17 @@ export function DeckSideboard({ deckId, cards: initial, onChanged }: { deckId: s
             className="w-full rounded-xl bg-white/5 border border-white/10 p-3 text-sm outline-none focus:border-indigo-400/70 placeholder:text-zinc-600"
           />
           <p className="text-[11px] text-zinc-500">Eine Karte pro Zeile, wie beim Deck-Import. Kopierte Listen aus Moxfield, Archidekt & Co. gehen auch.</p>
+          <label className="flex items-start gap-2 text-sm cursor-pointer">
+            <input type="checkbox" checked={toCollection} onChange={(e) => setToCollection(e.target.checked)} disabled={busy} className="rounded mt-0.5" />
+            <span>
+              <span className="text-zinc-200">Auch in die Sammlung buchen</span>
+              <span className="block text-xs text-zinc-500">
+                {toCollection
+                  ? "Die Karten kommen ins Side Deck und zusätzlich in deine Sammlung."
+                  : "Nur ins Side Deck – deine Sammlung bleibt unverändert (z. B. wenn du die Karten schon hast oder erst planst)."}
+              </span>
+            </span>
+          </label>
           <button type="button" onClick={() => void runImport()} disabled={busy || !text.trim()} className="btn-primary w-full disabled:opacity-40">
             {busy ? "Importiere …" : "Ins Side Deck importieren"}
           </button>
