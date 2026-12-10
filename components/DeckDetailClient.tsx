@@ -1238,7 +1238,7 @@ export function DeckDetailClient({
         </>
       )}
 
-      {tab === "side" && <DeckSideboard deckId={deck.id} cards={sideCards} onChanged={() => router.refresh()} />}
+      {tab === "side" && <DeckSideboard deckId={deck.id} cards={sideCards} isTest={!!deck.is_test} onChanged={() => router.refresh()} />}
 
       {tab === "test" && (
         <>
