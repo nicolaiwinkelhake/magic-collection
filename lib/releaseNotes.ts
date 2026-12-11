@@ -40,6 +40,12 @@ export const RELEASES: Release[] = [
     title: "Decks schneller bearbeiten",
     items: [
       {
+        icon: "🔁",
+        title: "Trades nach Status",
+        text: "Reiter zeigen, was auf dich wartet, was beim Partner liegt, was vereinbart und was erledigt ist.",
+        href: "/trades",
+      },
+      {
         icon: "🧭",
         title: "Aufgeräumtes „Mehr“-Menü",
         text: "Die Bereiche sind jetzt gruppiert. Rote Zähler zeigen Trades, die auf deine Zustimmung warten, und neue Freundschaftsanfragen.",

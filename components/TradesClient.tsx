@@ -1,6 +1,7 @@
 "use client";
 
-import { confirmDialog } from "@/lib/dialogs";
+import { confirmDialog, showToast } from "@/lib/dialogs";
+import { TRADE_BUCKETS, defaultBucket, groupTrades, type TradeBucket } from "@/lib/tradeGroups";
 import { useEffect, useMemo, useState } from "react";
 import { cardKey } from "@/lib/wishlistMatch";
 import { useRouter } from "next/navigation";
@@ -103,6 +104,8 @@ export function TradesClient({
     };
   }, [trades, currentUserId]);
   const [message, setMessage] = useState<string | null>(null);
+  const groups = useMemo(() => groupTrades(trades, currentUserId), [trades, currentUserId]);
+  const [bucket, setBucket] = useState<TradeBucket>(() => defaultBucket(groups));
   // Trade-Editor: neu anlegen ("new") oder bestehenden Trade bearbeiten
   const [editor, setEditor] = useState<"new" | EditableTrade | null>(null);
   const friendList = friends.map((f) => ({ id: f.id, name: f.email.split("@")[0] }));
@@ -120,7 +123,14 @@ export function TradesClient({
       return;
     }
     haptic(action === "accept" || action === "complete" ? "success" : "tap");
-    if (action === "delete") setMessage("Trade gelöscht.");
+    if (action === "delete") showToast("Trade gelöscht");
+    else if (action === "accept") {
+      showToast("Trade angenommen – jetzt unter „Vereinbart“");
+      setBucket("agreed");
+    } else if (action === "complete") {
+      showToast("Trade durchgeführt – Karten umgebucht");
+      setBucket("done");
+    } else if (action === "decline") showToast("Trade abgesagt");
     router.refresh();
   }
 
@@ -158,29 +168,62 @@ export function TradesClient({
           onSaved={(msg) => {
             setEditor(null);
             setMessage(msg);
+            setBucket("partner");
             router.refresh();
           }}
         />
       )}
 
-      {/* Historie */}
-      <section className="space-y-4">
-        <h2 className="font-medium text-zinc-300">Verlauf</h2>
+      {/* Trades nach Status */}
+      <section className="space-y-3" aria-label="Deine Trades">
         {trades.length === 0 ? (
           <p className="text-zinc-500 text-sm">Noch keine Trades.</p>
         ) : (
-          trades.map((trade) => (
-            <TradeCard
-              key={trade.id}
-              trade={trade}
-              currentUserId={currentUserId}
-              onRespond={respond}
-              onEdit={(t) => setEditor(t)}
-              own={mine.own}
-              myDecks={mine.myDecks}
-              partnerUses={partnerUses[trade.proposer_id === currentUserId ? trade.partner_id : trade.proposer_id]}
-            />
-          ))
+          <>
+            <div className="-mx-4 px-4 flex gap-2 overflow-x-auto no-scrollbar" role="tablist" aria-label="Trades nach Status">
+              {TRADE_BUCKETS.map((b) => {
+                const n = groups[b.key].length;
+                const on = bucket === b.key;
+                return (
+                  <button
+                    key={b.key}
+                    type="button"
+                    role="tab"
+                    aria-selected={on}
+                    onClick={() => setBucket(b.key)}
+                    className={`chip ${on ? "chip-active" : ""}`}
+                  >
+                    {b.label}
+                    <span
+                      className={`tabular-nums ${
+                        b.key === "me" && n > 0 ? "rounded-full bg-rose-500 px-1.5 text-[11px] font-bold text-white" : "text-zinc-500"
+                      }`}
+                    >
+                      {n}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+            {groups[bucket].length === 0 ? (
+              <p className="surface p-4 text-sm text-zinc-400">{TRADE_BUCKETS.find((b) => b.key === bucket)?.empty}</p>
+            ) : (
+              <div className="space-y-4" role="tabpanel">
+                {groups[bucket].map((trade) => (
+                  <TradeCard
+                    key={trade.id}
+                    trade={trade}
+                    currentUserId={currentUserId}
+                    onRespond={respond}
+                    onEdit={(t) => setEditor(t)}
+                    own={mine.own}
+                    myDecks={mine.myDecks}
+                    partnerUses={partnerUses[trade.proposer_id === currentUserId ? trade.partner_id : trade.proposer_id]}
+                  />
+                ))}
+              </div>
+            )}
+          </>
         )}
       </section>
     </main>
