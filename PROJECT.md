@@ -260,7 +260,7 @@ pro Deck (nach Farbidentität und schwächsten Kategorien). Dazu Unit-Tests
 - **Katalog: fehlende Versionen** (z. B. Tormods Krypta „The Dark Italian“) – prüfen.
 - **Usability-Fahrplan** (Analyse vom 11.12.2026): ✓ 1 Dialog-Bausteine ·
   ✓ 2 Deck-Detail (Start „Karten“, Karte hinzufügen, Suche/Filter, ⋯-Menü) ·
-  ✓ 3 Deck-Übersicht · 4 Navigation („Mehr“ gruppieren, Badges) · 5 Trades nach
+  ✓ 3 Deck-Übersicht · ✓ 4 Navigation („Mehr“ gruppieren, Badges) · ✓ 5 Trades nach
   Status · 6 Feinschliff (Tippflächen, Schriftgrößen, Ladezustände).
 
 ### Bewusst nicht geplant
@@ -272,6 +272,7 @@ pro Deck (nach Farbidentität und schwächsten Kategorien). Dazu Unit-Tests
 
 ## Änderungsprotokoll (neueste zuerst)
 
+- **2026-12-11** Trades nach Status: Reiter „Warten auf dich“ (rote Zahl), „Beim Partner“, „Vereinbart“, „Erledigt“ statt einer langen Verlaufsliste (`lib/tradeGroups.ts`). Start im ersten sinnvollen Reiter (dich → vereinbart → Partner → erledigt); nach Annehmen/Durchführen/Neu-Anlegen springt die Ansicht in den passenden Reiter, Rückmeldungen als Einblendung.
 - **2026-12-11** Navigation: „Mehr“ (Handy-Blatt und Desktop-Menü) in Gruppen „Sammeln & Decks“, „Freunde & Tauschen“, „Werkzeuge“ (`MORE_GROUPS` in AppNav). Rote Zähler für Trades, die auf mich warten (`pending` und `awaiting_id ?? partner_id` = ich, `lib/navBadges.ts`), und Freundschaftsanfragen an mich – am Eintrag und als Summe am „Mehr“-Knopf; neu geladen bei jedem Seitenwechsel.
 - **2026-12-11** Deck-Übersicht (/decks, /testdecks): Kopfzeile mit Anzahl, Karten gesamt und Gesamtwert; je Deck „N/100 Karten“ (gelb, wenn unvollständig), Wert und „N fehlen“ (nicht in der Sammlung, ohne Commander). Suche (Name/Commander/Partner), Farbfilter (alle gewählten Farben enthalten; Farblos exklusiv) und Sortierung Neueste/Name/Wert/Kartenzahl (gemerkt unter `decks-sort`). Daten: `lib/loadDeckOverview.ts` (Server), Logik `lib/deckOverview.ts`.
 - **2026-12-11** Deck-Detail aufgeräumt: startet im Reiter „Karten“ (jetzt erster Reiter; `?tab=` und der gemerkte Reiter gelten weiter). Oben „Karte hinzufügen“ mit `CardSearch` – besessene Karten nur ins Deck, nicht besessene im normalen Deck nach Rückfrage auch in die Sammlung, im Testdeck nur ins Deck; Doppelte (außer Standardländern) werden abgewiesen. Kartenliste mit Suche (Name/Typ) und Rollen-Chips statt der Kacheln „Karten nach Rolle“; Import und Export im „⋯“-Menü (`actionSheet` in `lib/dialogs.ts`).
