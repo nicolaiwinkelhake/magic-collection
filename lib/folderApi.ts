@@ -1,6 +1,7 @@
 // Kleine Browser-Helfer für Ordner (anlegen, Karten zuordnen) – gemeinsam
 // von Sammlung, Wunschliste, Import und Scanner genutzt.
 import type { Folder } from "@/lib/types";
+import { confirmDialog, promptDialog } from "@/lib/dialogs";
 
 export async function createFolder(name: string): Promise<{ folder?: Folder; error?: string }> {
   const res = await fetch("/api/folders", {
@@ -15,7 +16,7 @@ export async function createFolder(name: string): Promise<{ folder?: Folder; err
 
 /** Nach einem Namen fragen und den Ordner anlegen (null bei Abbruch). */
 export async function promptCreateFolder(): Promise<{ folder?: Folder; error?: string } | null> {
-  const name = window.prompt("Name des neuen Ordners (z. B. Trade-Binder):")?.trim();
+  const name = await promptDialog({ title: "Neuer Ordner", label: "Name", placeholder: "z. B. Trade-Binder", confirmLabel: "Anlegen" });
   if (!name) return null;
   return createFolder(name);
 }
@@ -38,7 +39,7 @@ export async function setFolderEntries(
 
 /** Nach neuem Namen fragen und umbenennen. Liefert eine Fehlermeldung oder null. */
 export async function renameFolder(f: Folder): Promise<string | null> {
-  const name = window.prompt("Neuer Name:", f.name)?.trim();
+  const name = await promptDialog({ title: "Ordner umbenennen", label: "Neuer Name", defaultValue: f.name, confirmLabel: "Speichern" });
   if (!name || name === f.name) return null;
   const res = await fetch("/api/folders", {
     method: "PATCH",
@@ -55,10 +56,13 @@ export async function renameFolder(f: Folder): Promise<string | null> {
  * oder null (gelöscht).
  */
 export async function deleteFolder(f: Folder, entriesHere: number): Promise<string | null> {
-  const msg = entriesHere
-    ? `Ordner „${f.name}“ löschen? Die Karten darin bleiben in deiner Sammlung bzw. Wunschliste – nur der Ordner verschwindet.`
-    : `Leeren Ordner „${f.name}“ löschen?`;
-  if (!window.confirm(msg)) return "cancelled";
+  const ok = await confirmDialog({
+    title: entriesHere ? `Ordner „${f.name}“ löschen?` : `Leeren Ordner „${f.name}“ löschen?`,
+    message: entriesHere ? "Die Karten darin bleiben in deiner Sammlung bzw. Wunschliste – nur der Ordner verschwindet." : undefined,
+    confirmLabel: "Löschen",
+    danger: true,
+  });
+  if (!ok) return "cancelled";
   const res = await fetch("/api/folders", {
     method: "DELETE",
     headers: { "Content-Type": "application/json" },

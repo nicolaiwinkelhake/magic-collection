@@ -31,6 +31,7 @@ import { createClient } from "@/lib/supabase/client";
 import { assignToFriends, basketFromFriendCopies } from "@/lib/wishlistTrade";
 import { loadDrafts, saveDrafts, withDraft, basketCount, basketValue, type Basket, type BasketCard } from "@/lib/tradeBasket";
 import { haptic } from "@/lib/haptics";
+import { showError } from "@/lib/dialogs";
 
 type WishItem = {
   id: string;
@@ -252,7 +253,7 @@ export function WishlistClient({
     setFolderBusy(false);
     if (!r) return;
     if (r.error || !r.folder) {
-      alert(r.error ?? "Ordner konnte nicht angelegt werden");
+      showError(r.error ?? "Ordner konnte nicht angelegt werden");
       return;
     }
     selectFolder(r.folder.id);
@@ -262,7 +263,7 @@ export function WishlistClient({
     setFolderBusy(true);
     const err = await renameFolder(f);
     setFolderBusy(false);
-    if (err) alert(err);
+    if (err) showError(err);
     router.refresh();
   }
   async function handleDeleteFolder(f: Folder) {
@@ -271,7 +272,7 @@ export function WishlistClient({
     setFolderBusy(false);
     if (r === "cancelled") return;
     if (r) {
-      alert(r);
+      showError(r);
       return;
     }
     selectFolder(ALL);
@@ -312,7 +313,7 @@ export function WishlistClient({
     setRemoving(false);
     if (!res?.ok) {
       haptic("error");
-      alert("Entfernen fehlgeschlagen – bitte erneut versuchen.");
+      showError("Entfernen fehlgeschlagen – bitte erneut versuchen.");
       return;
     }
     haptic("tap");

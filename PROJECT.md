@@ -122,6 +122,10 @@ supabase/
    Karten (`lib/priceChange.ts`), nicht den Gesamtwert (neue Karten ≠ Gewinn).
 6. **Mobil zuerst**: jede UI-Änderung wird bei 360 und 390 px geprüft
    (kein horizontaler Überstand, `overflow-x: clip` global).
+7. **Keine Browser-Fenster**: statt `alert/confirm/prompt` die App-Dialoge aus
+   `lib/dialogs.ts` (`confirmDialog`, `promptDialog`, `showToast`, `showError`),
+   angezeigt vom `DialogHost` im Layout. Löschen mit Rückfrage nur, wenn es nicht
+   rückgängig zu machen ist; sonst sofort ausführen + Einblendung „Rückgängig“.
 
 ## Setup / Resume
 
@@ -254,6 +258,10 @@ pro Deck (nach Farbidentität und schwächsten Kategorien). Dazu Unit-Tests
 ## Backlog / offen
 
 - **Katalog: fehlende Versionen** (z. B. Tormods Krypta „The Dark Italian“) – prüfen.
+- **Usability-Fahrplan** (Analyse vom 11.12.2026): ✓ 1 Dialog-Bausteine ·
+  2 Deck-Detail (Start „Karten“, Karte hinzufügen, Suche/Filter, ⋯-Menü) ·
+  3 Deck-Übersicht · 4 Navigation („Mehr“ gruppieren, Badges) · 5 Trades nach
+  Status · 6 Feinschliff (Tippflächen, Schriftgrößen, Ladezustände).
 
 ### Bewusst nicht geplant
 - Native iOS-/Android-App (Apple-Entwicklerkonto 99 €/Jahr) – PWA mit Web-Push reicht.
@@ -264,6 +272,7 @@ pro Deck (nach Farbidentität und schwächsten Kategorien). Dazu Unit-Tests
 
 ## Änderungsprotokoll (neueste zuerst)
 
+- **2026-12-11** App-Dialoge statt Browser-Fenster: `lib/dialogs.ts` + `components/ui/DialogHost.tsx` (Bestätigungs- und Eingabe-Blatt im Stil der Filter-Blätter, Einblendungen über der Tab-Leiste mit optionalem „Rückgängig“). Alle 28 `alert/confirm/prompt` ersetzt (Ordner, Decks, Import, Scanner, Verkaufen, Trades, Wunschliste, Auswahlleiste). Karte aus dem Deck entfernen geht jetzt ohne Rückfrage, mit „Rückgängig“ (fügt denselben Druck wieder hinzu, Sammlung unberührt). Preis-Eingaben über `parseEuro` (Komma/Punkt/€).
 - **2026-12-10** Side-Deck-Import bucht in die Sammlung: `POST /api/decks/[id]/side` mit `addToCollection: true` addiert die Karten (je Druck + Foil) in `cards`; Haken „Auch in die Sammlung buchen“ im Import (Standard an, bei Testdecks aus; Wahl gemerkt unter `side-import-to-collection`). Danach `router.refresh()`, damit die Sammlung sofort stimmt. „Aus Sammlung wählen“ und Suche buchen weiterhin nicht.
 - **2026-12-09** Fix: Neu angelegtes (Test-)Deck fehlte bis zu 3 Minuten in der Liste – nach dem Anlegen fehlte `router.refresh()` (Seiten-Zwischenspeicher `staleTimes`).
 - **2026-12-08** Deck-Zeichen auf Wunschliste und Trades: `usesByName` (lib/deckUsage) fasst `shared_deck_usage` nach Kartenname zusammen; `components/ui/DeckMark.tsx` (Zeichen, Kurztext, Chips). `useMyCollection` lädt die Belegung jetzt über die RPC (inkl. Side Decks/Testdecks, `myDecks.byName`). Trades: Warnung bei abzugebenden Karten aus eigenen Decks, rosa Hinweis, wenn eine erhaltene Karte beim Partner verbaut ist (nur bei geteilter Sammlung). Wunschliste: „für Deck/Test Deck XY“ und verbaute Exemplare bei Freunden (Server lädt die Belegung nur für besitzende Freunde mit Freigabe).

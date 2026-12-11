@@ -1,5 +1,6 @@
 "use client";
 
+import { confirmDialog } from "@/lib/dialogs";
 import { useEffect, useMemo, useState } from "react";
 import { cardKey } from "@/lib/wishlistMatch";
 import { useRouter } from "next/navigation";
@@ -336,7 +337,7 @@ function TradeCard({
   async function complete() {
     const give = myItems.reduce((n, i) => n + i.quantity, 0);
     const get = theirItems.reduce((n, i) => n + i.quantity, 0);
-    if (!confirm(`Trade jetzt durchführen?\n\n${give} Karte(n) werden aus deiner Sammlung entfernt und ${get} Karte(n) hinzugefügt – bei ${otherEmail.split("@")[0]} umgekehrt.\n\nNur tun, wenn ihr die Karten wirklich getauscht habt.`)) return;
+    if (!(await confirmDialog({ title: "Trade jetzt durchführen?", message: `${give} Karte(n) werden aus deiner Sammlung entfernt und ${get} Karte(n) hinzugefügt – bei ${otherEmail.split("@")[0]} umgekehrt.\n\nNur tun, wenn ihr die Karten wirklich getauscht habt.`, confirmLabel: "Durchführen" }))) return;
     setCompleting(true);
     await onRespond(trade.id, "complete");
     setCompleting(false);
@@ -425,8 +426,8 @@ function TradeCard({
               {completing ? "Buche um …" : "✓ Durchführen"}
             </button>
             <button
-              onClick={() => {
-                if (confirm("Vereinbarten Trade absagen? Es werden keine Karten bewegt.")) onRespond(trade.id, "decline");
+              onClick={async () => {
+                if (await confirmDialog({ title: "Vereinbarten Trade absagen?", message: "Es werden keine Karten bewegt.", confirmLabel: "Absagen", danger: true })) onRespond(trade.id, "decline");
               }}
               className="text-red-400 hover:underline text-sm"
             >
@@ -444,8 +445,8 @@ function TradeCard({
       {(trade.status === "declined" || trade.status === "cancelled") && (
         <div className="pt-1">
           <button
-            onClick={() => {
-              if (confirm(`Trade${trade.name ? ` „${trade.name}“` : ""} löschen? Er verschwindet aus deinem Verlauf.`)) onRespond(trade.id, "delete");
+            onClick={async () => {
+              if (await confirmDialog({ title: `Trade${trade.name ? ` „${trade.name}“` : ""} löschen?`, message: "Er verschwindet aus deinem Verlauf.", confirmLabel: "Löschen", danger: true })) onRespond(trade.id, "delete");
             }}
             className="text-red-400 hover:underline text-sm"
           >
@@ -457,9 +458,9 @@ function TradeCard({
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2 pt-1">
           {canAccept && (
             <button
-              onClick={() => {
+              onClick={async () => {
                 const partial = canPick && pickedCount < trade.items.length;
-                if (partial && !confirm(`Nur ${pickedCount} von ${trade.items.length} Karten annehmen? Die übrigen fallen aus dem Trade.`)) return;
+                if (partial && !(await confirmDialog({ title: `Nur ${pickedCount} von ${trade.items.length} Karten annehmen?`, message: "Die übrigen fallen aus dem Trade.", confirmLabel: "Annehmen" }))) return;
                 onRespond(trade.id, "accept", partial ? { itemIds: trade.items.filter(isPicked).map((i) => i.id!) } : {});
               }}
               disabled={canPick && pickedCount === 0}
@@ -541,8 +542,8 @@ function TradeDraftList() {
   const entries = Object.entries(drafts).sort((a, b) => b[1].updated.localeCompare(a[1].updated));
   if (!entries.length) return null;
 
-  const discard = (id: string) => {
-    if (!confirm(`Angefangenen Trade mit ${drafts[id].name} verwerfen?`)) return;
+  const discard = async (id: string) => {
+    if (!(await confirmDialog({ title: `Angefangenen Trade mit ${drafts[id].name} verwerfen?`, confirmLabel: "Verwerfen", danger: true }))) return;
     const next = withDraft(drafts, id, drafts[id].name, [], new Date().toISOString());
     saveDrafts(next);
     setDrafts(next);

@@ -1,5 +1,6 @@
 "use client";
 
+import { confirmDialog, promptDialog } from "@/lib/dialogs";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ListFormatHelp } from "@/components/ListFormatHelp";
 import { WishlistCleanup } from "@/components/WishlistCleanup";
@@ -269,9 +270,11 @@ export function ImportForm({
     if (!skipped.length) return;
     const n = skipped.reduce((s, it) => s + it.quantity, 0);
     if (
-      !window.confirm(
-        `${n} übersprungene ${n === 1 ? "Karte" : "Karten"} zusätzlich in die Sammlung buchen?\n\nDie Menge der vorhandenen Einträge wird um diese Exemplare erhöht. Nur sinnvoll, wenn du die Karten wirklich zusätzlich hast (z. B. weil sie mehrfach in der Datei standen).`,
-      )
+      !(await confirmDialog({
+        title: `${n} übersprungene ${n === 1 ? "Karte" : "Karten"} zusätzlich in die Sammlung buchen?`,
+        message: "Die Menge der vorhandenen Einträge wird um diese Exemplare erhöht. Nur sinnvoll, wenn du die Karten wirklich zusätzlich hast (z. B. weil sie mehrfach in der Datei standen).",
+        confirmLabel: "Zusätzlich buchen",
+      }))
     )
       return;
     const entries: SourceEntry[] = skipped.map((it) => ({
@@ -333,7 +336,7 @@ export function ImportForm({
               disabled={running}
               onChange={async (e) => {
                 if (e.target.value === "__new") {
-                  const name = window.prompt("Name des neuen Ordners:")?.trim();
+                  const name = await promptDialog({ title: "Neuer Ordner", label: "Name", confirmLabel: "Anlegen" });
                   if (!name) return;
                   const r = await createFolder(name);
                   if (r.folder) {
