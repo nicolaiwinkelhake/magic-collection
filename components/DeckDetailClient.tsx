@@ -1,6 +1,8 @@
 "use client";
 
-import { confirmDialog, showError, showToast } from "@/lib/dialogs";
+import { actionSheet, confirmDialog, showError, showToast } from "@/lib/dialogs";
+import { CardSearch } from "@/components/CardSearch";
+import { BASIC_LAND } from "@/lib/deckUsage";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { SaltPanel } from "@/components/SaltPanel";
 import { LegalityBadge, LegalityPanel, useCommanderLegality } from "@/components/LegalityPanel";
@@ -41,9 +43,9 @@ import { toggle, toggleAll } from "@/lib/selection";
 const artCrop = (url: string) => url.replace("/normal/", "/art_crop/").replace("/large/", "/art_crop/");
 
 const DECK_TABS = [
+  { key: "cards", label: "Karten" },
   { key: "analysis", label: "Analyse" },
   { key: "improve", label: "Tuning" },
-  { key: "cards", label: "Karten" },
   { key: "side", label: "Side Deck", short: "Side" },
   { key: "test", label: "Testen" },
   { key: "history", label: "Verlauf" },
@@ -73,9 +75,9 @@ export function DeckDetailClient({
   initialTab?: string;
 }) {
   const router = useRouter();
-  const [tab, setTabState] = useState<DeckTab>(() => DECK_TABS.find((t) => t.key === initialTab)?.key ?? "analysis");
+  const [tab, setTabState] = useState<DeckTab>(() => DECK_TABS.find((t) => t.key === initialTab)?.key ?? "cards");
   // Reiter je Deck merken: router.refresh (z. B. nach einem Import) baut die
-  // Seite neu auf – ohne das spränge sie zurück auf „Analyse“.
+  // Seite neu auf – ohne das spränge sie zurück auf „Karten“.
   const tabKey = `deck-tab:${deck.id}`;
   const setTab = (t: DeckTab) => {
     setTabState(t);
@@ -121,7 +123,79 @@ export function DeckDetailClient({
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [removing, setRemoving] = useState(false);
   const [suggestView, setSuggestView] = useState<{ category: string; index: number } | null>(null);
-  const [exportMsg, setExportMsg] = useState<string | null>(null);
+  const [importOpen, setImportOpen] = useState(false);
+  const [addQuery, setAddQuery] = useState("");
+  const [adding, setAdding] = useState(false);
+
+  // „⋯“-Menü der Kartenliste: Import und Export
+  async function openDeckMenu() {
+    const i = await actionSheet({
+      title: "Deckliste",
+      actions: [
+        { icon: "📥", label: "Karten importieren", hint: "Liste einfügen oder Datei (Moxfield, Archidekt …)" },
+        { icon: "📋", label: "Deckliste kopieren", hint: "Zum Einfügen in Moxfield oder Archidekt" },
+        { icon: "💾", label: "Als .txt speichern" },
+      ],
+    });
+    if (i === 0) setImportOpen(true);
+    else if (i === 1) {
+      await navigator.clipboard?.writeText(deckToText(initialCards, sideCards)).catch(() => {});
+      showToast("Deckliste kopiert");
+    } else if (i === 2) {
+      const url = URL.createObjectURL(new Blob([deckToText(initialCards, sideCards)], { type: "text/plain;charset=utf-8" }));
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `${deck.name.replace(/[^\w\- ]+/g, "").trim() || "deck"}.txt`;
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+  }
+
+  // Eine Karte über die Suche ins Deck legen. Besessene Karten nur ins Deck;
+  // nicht besessene im normalen Deck nach Rückfrage auch in die Sammlung
+  // buchen (wie beim Import), im Testdeck nur ins Deck (dann „fehlt“).
+  async function addCard(pick: { name: string; scryfallId?: string }) {
+    const name = pick.name;
+    if (!BASIC_LAND.test(name) && initialCards.some((c) => c.name.toLowerCase() === name.toLowerCase())) {
+      showError(`„${name}“ ist schon im Deck`);
+      return;
+    }
+    setAdding(true);
+    let toCollection = false;
+    if (!deck.is_test) {
+      const check = await fetch(`/api/cards/check?name=${encodeURIComponent(name)}`).catch(() => null);
+      const owned = check?.ok ? ((await check.json().catch(() => ({}))) as { owned?: boolean }).owned : false;
+      if (!owned) {
+        const ok = await confirmDialog({
+          title: `„${name}“ hast du noch nicht`,
+          message: "Beim Hinzufügen wird die Karte auch in deine Sammlung gebucht – wie beim Import. Nur zum Ausprobieren? Dann lieber ein Testdeck nutzen.",
+          confirmLabel: "Hinzufügen",
+        });
+        if (!ok) {
+          setAdding(false);
+          return;
+        }
+        toCollection = true;
+      }
+    }
+    const res = await fetch(`/api/decks/${deck.id}/cards`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        ...(pick.scryfallId ? { entries: [{ name, quantity: 1, scryfallId: pick.scryfallId }] } : { names: [name] }),
+        addToCollection: toCollection,
+      }),
+    }).catch(() => null);
+    setAdding(false);
+    if (!res?.ok) {
+      const data = await res?.json().catch(() => null);
+      showError(data?.error ?? "Hinzufügen fehlgeschlagen");
+      return;
+    }
+    setAddQuery("");
+    showToast(toCollection ? `„${name}“ hinzugefügt und in die Sammlung gebucht` : deck.is_test ? `„${name}“ ins Testdeck gelegt` : `„${name}“ hinzugefügt`);
+    router.refresh();
+  }
   const [cardView, setCardView] = useCardView(true);
   const [ownership, setOwnership] = useState<FriendOwnership>({});
   const [loadingOwnership, setLoadingOwnership] = useState(false);
@@ -441,47 +515,27 @@ export function DeckDetailClient({
     return Array.from(groups.values());
   }, [initialCards]);
 
-  // Filter über die Kacheln "Karten nach Rolle": nur Karten dieser Rolle zeigen
+  // Filter über die Rollen-Chips: nur Karten dieser Rolle zeigen
   const [roleFilter, setRoleFilter] = useState<string | null>(null);
   const listRef = useRef<HTMLDivElement>(null);
   const roleIds = useMemo(() => {
     const g = roleFilter ? categories.find((c) => c.category === roleFilter) : undefined;
     return g ? new Set(g.cards.map((c) => c.id)) : null;
   }, [roleFilter, categories]);
-  const shownStacks = useMemo(
-    () => (roleIds ? stackedCards.filter((stack) => stack.some((c) => roleIds.has(c.id))) : stackedCards),
-    [stackedCards, roleIds],
-  );
+  // Suche in der Deckliste (Name oder Typzeile, Groß/Klein egal)
+  const [listQuery, setListQuery] = useState("");
+  const shownStacks = useMemo(() => {
+    const q = listQuery.trim().toLowerCase();
+    return stackedCards.filter(
+      (stack) =>
+        (!roleIds || stack.some((c) => roleIds.has(c.id))) &&
+        (!q || stack[0].name.toLowerCase().includes(q) || (stack[0].type_line ?? "").toLowerCase().includes(q)),
+    );
+  }, [stackedCards, roleIds, listQuery]);
   useEffect(() => {
     if (roleFilter && !categories.some((c) => c.category === roleFilter)) setRoleFilter(null);
   }, [roleFilter, categories]);
-  // Kartenliste direkt unter die festen Leisten (Kopfzeile + Reiter) holen.
-  // Die Höhe der Leisten wird gemessen (iPhone: Notch/Statusleiste), und es
-  // wird sofort statt animiert gesprungen – eine Animation wurde auf dem
-  // iPhone durch nachladende Bilder unterbrochen und landete zu weit oben.
-  function scrollToList() {
-    const run = () => {
-      const el = listRef.current;
-      if (!el) return;
-      const bar = document.querySelector('nav[aria-label="Deck-Bereiche"]');
-      const offset = (bar ? bar.getBoundingClientRect().bottom : 140) + 8;
-      const top = el.getBoundingClientRect().top + window.scrollY - offset;
-      window.scrollTo({ top: Math.max(0, top), behavior: "auto" });
-    };
-    requestAnimationFrame(() => {
-      run();
-      setTimeout(run, 250); // nach Layout-Verschiebungen (Bilder) nachjustieren
-    });
-  }
-  function pickRole(category: string) {
-    const next = roleFilter === category ? null : category;
-    setRoleFilter(next);
-    scrollToList();
-  }
-  function clearRole() {
-    setRoleFilter(null);
-    scrollToList();
-  }
+  const shownCount = shownStacks.reduce((n, st) => n + st.length, 0);
 
   const typeGroups = useMemo(() => groupByType(shownStacks), [shownStacks]);
 
@@ -1007,95 +1061,116 @@ export function DeckDetailClient({
 
       {tab === "cards" && (
         <>
-        <div className="flex flex-wrap gap-3 text-sm">
-          <button
-            onClick={() => {
-              void navigator.clipboard?.writeText(deckToText(initialCards, sideCards));
-              setExportMsg("Deckliste kopiert – z. B. in Moxfield oder Archidekt einfügen.");
-            }}
-            className="bg-zinc-800 border border-zinc-700 hover:border-zinc-500 rounded-md px-3 py-1.5"
-          >
-            Deckliste kopieren
-          </button>
-          <button
-            onClick={() => {
-              const url = URL.createObjectURL(new Blob([deckToText(initialCards, sideCards)], { type: "text/plain;charset=utf-8" }));
-              const a = document.createElement("a");
-              a.href = url;
-              a.download = `${deck.name.replace(/[^\w\- ]+/g, "").trim() || "deck"}.txt`;
-              a.click();
-              URL.revokeObjectURL(url);
-            }}
-            className="bg-zinc-800 border border-zinc-700 hover:border-zinc-500 rounded-md px-3 py-1.5"
-          >
-            Als .txt speichern
-          </button>
-          {exportMsg && <span className="self-center text-emerald-300">{exportMsg}</span>}
-        </div>
-        {/* Import */}
-        <DeckImport
-          deckId={deck.id}
-          test={!!deck.is_test}
-          commanders={[deck.commander_name, deck.partner_name].filter((c): c is string => !!c)}
-          folders={folders}
-        />
+        {/* Karte hinzufügen */}
+        <section className="surface p-3 space-y-2" aria-label="Karte hinzufügen">
+          <h2 className="px-1 text-sm font-semibold text-zinc-300">Karte hinzufügen</h2>
+          <CardSearch
+            value={addQuery}
+            onChange={setAddQuery}
+            onPick={(match) => void addCard({ name: match.name, scryfallId: match.id })}
+            onFallback={(v) => v.trim() && void addCard({ name: v.trim() })}
+            busy={adding}
+            suggestions={[]}
+            onSuggestion={setAddQuery}
+          />
+        </section>
 
-        {/* Rollen-Kategorien */}
-        <div className="surface p-4">
-          <h2 className="font-medium mb-3">Karten nach Rolle</h2>
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+        {importOpen && (
+          <div className="space-y-2">
+            <div className="flex items-center justify-between gap-2 px-1">
+              <h2 className="text-sm font-semibold text-zinc-300">Deckliste importieren</h2>
+              <button type="button" onClick={() => setImportOpen(false)} className="text-sm text-zinc-400 hover:text-white h-9 px-2">
+                Schließen
+              </button>
+            </div>
+            <DeckImport
+              deckId={deck.id}
+              test={!!deck.is_test}
+              commanders={[deck.commander_name, deck.partner_name].filter((c): c is string => !!c)}
+              folders={folders}
+            />
+          </div>
+        )}
+
+        <div ref={listRef} className="space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="font-medium text-lg min-w-0 truncate">
+              Kartenliste{" "}
+              <span className="text-sm font-normal text-zinc-500 tabular-nums">{stats.totalCards}</span>
+              {loadingOwnership && <span className="text-xs font-normal text-zinc-500"> · prüfe Freunde…</span>}
+            </h2>
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                onClick={() => {
+                  setSelectMode((v) => !v);
+                  setSelected(new Set());
+                }}
+                className={`rounded-lg px-3 h-9 text-xs font-medium border transition ${
+                  selectMode ? "bg-indigo-500/20 border-indigo-400/60 text-white" : "bg-white/5 border-white/10 text-zinc-300 hover:border-white/20"
+                }`}
+              >
+                {selectMode ? "Fertig" : "Auswählen"}
+              </button>
+              <button type="button" onClick={() => void openDeckMenu()} aria-label="Weitere Aktionen: Import und Export" className="icon-btn w-9 h-9">
+                <span aria-hidden className="text-lg leading-none">⋯</span>
+              </button>
+            </div>
+          </div>
+
+          {/* Suche und Rollen-Filter in der Deckliste */}
+          <div className="flex items-center gap-2">
+          <div className="relative min-w-0 flex-1">
+            <svg viewBox="0 0 24 24" className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-zinc-500" fill="none" stroke="currentColor" strokeWidth={2} aria-hidden>
+              <circle cx="11" cy="11" r="7" />
+              <path d="m20 20-3.5-3.5" />
+            </svg>
+            <input
+              type="search"
+              value={listQuery}
+              onChange={(e) => setListQuery(e.target.value)}
+              placeholder="Im Deck suchen …"
+              aria-label="In der Deckliste suchen (Name oder Typ)"
+              className="input pl-10"
+            />
+          </div>
+          <CardViewToggle mode={cardView} onChange={setCardView} allowList />
+          </div>
+          <div className="-mx-4 px-4 flex gap-2 overflow-x-auto no-scrollbar" role="group" aria-label="Nach Rolle filtern">
+            <button type="button" onClick={() => setRoleFilter(null)} aria-pressed={!roleFilter} className={`chip ${!roleFilter ? "chip-active" : ""}`}>
+              Alle <span className="tabular-nums text-zinc-500">{stats.totalCards}</span>
+            </button>
             {categories.map((group) => {
               const active = roleFilter === group.category;
               return (
                 <button
                   key={group.category}
                   type="button"
-                  onClick={() => pickRole(group.category)}
+                  onClick={() => setRoleFilter(active ? null : group.category)}
                   aria-pressed={active}
-                  title={active ? "Filter aufheben" : `Nur ${group.category} in der Kartenliste zeigen`}
-                  className={`press rounded-md px-3 py-2 flex items-center justify-between text-left transition ${
-                    active ? "bg-indigo-500/25 ring-1 ring-inset ring-indigo-400/60" : "bg-zinc-800 active:bg-zinc-700 hover:bg-zinc-700/80"
-                  }`}
+                  className={`chip ${active ? "chip-active" : ""}`}
                 >
-                  <span className={`text-sm ${active ? "text-white" : "text-zinc-300"}`}>{group.category}</span>
-                  <span className="text-sm font-semibold">{group.cards.length}</span>
+                  {group.category} <span className="tabular-nums text-zinc-500">{group.cards.length}</span>
                 </button>
               );
             })}
           </div>
-        </div>
-
-        <div ref={listRef}>
-          <div className="flex items-center justify-between gap-3 mb-3">
-            <h2 className="font-medium text-lg">
-              Kartenliste {loadingOwnership && (
-                <span className="text-xs font-normal text-zinc-500">(prüfe Freunde...)</span>
-              )}
-            </h2>
-            <div className="flex items-center gap-2">
+          {(roleFilter || listQuery.trim()) && (
+            <p className="text-sm text-zinc-400" aria-live="polite">
+              {shownCount} {shownCount === 1 ? "Karte" : "Karten"} gefunden ·{" "}
               <button
+                type="button"
                 onClick={() => {
-                  setSelectMode((v) => !v);
-                  setSelected(new Set());
+                  setRoleFilter(null);
+                  setListQuery("");
                 }}
-                className={`rounded-lg px-3 h-8 text-xs font-medium border transition ${
-                  selectMode ? "bg-indigo-500/20 border-indigo-400/60 text-white" : "bg-white/5 border-white/10 text-zinc-300 hover:border-white/20"
-                }`}
+                className="text-indigo-300 hover:underline"
               >
-                {selectMode ? "Fertig" : "Auswählen"}
+                Filter zurücksetzen
               </button>
-              <CardViewToggle mode={cardView} onChange={setCardView} allowList />
-            </div>
-          </div>
-          {roleFilter && (
-            <div className="mb-3 flex items-center gap-2 text-sm">
-              <span className="rounded-full bg-indigo-500/20 border border-indigo-400/40 px-3 py-1 text-indigo-100">
-                Nur {roleFilter} · {categories.find((c) => c.category === roleFilter)?.cards.length ?? 0}
-              </span>
-              <button type="button" onClick={clearRole} className="text-zinc-400 hover:text-white underline-offset-2 hover:underline">
-                Alle zeigen
-              </button>
-            </div>
+            </p>
+          )}
+          {typeGroups.length === 0 && (
+            <p className="surface p-4 text-sm text-zinc-400">Keine Karte im Deck passt zu deiner Suche.</p>
           )}
           <div className="space-y-5">
             {typeGroups.map((g) => (
