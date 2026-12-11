@@ -260,7 +260,7 @@ pro Deck (nach Farbidentität und schwächsten Kategorien). Dazu Unit-Tests
 - **Katalog: fehlende Versionen** (z. B. Tormods Krypta „The Dark Italian“) – prüfen.
 - **Usability-Fahrplan** (Analyse vom 11.12.2026): ✓ 1 Dialog-Bausteine ·
   ✓ 2 Deck-Detail (Start „Karten“, Karte hinzufügen, Suche/Filter, ⋯-Menü) ·
-  ✓ 3 Deck-Übersicht · 4 Navigation („Mehr“ gruppieren, Badges) · ✓ 5 Trades nach
+  ✓ 3 Deck-Übersicht · ✓ 4 Navigation („Mehr“ gruppieren, Badges) · ✓ 5 Trades nach
   Status · 6 Feinschliff (Tippflächen, Schriftgrößen, Ladezustände).
 
 ### Bewusst nicht geplant
