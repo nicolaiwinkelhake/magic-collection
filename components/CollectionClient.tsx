@@ -16,6 +16,7 @@ import { DEFAULT_FILTERS, filterAndSortCards, setCodes } from "@/lib/cardFilters
 import type { DeckUse } from "@/lib/deckUsage";
 import { PriceTrend, usePriceBaselines, usePriceTrendPeriod } from "@/components/ui/PriceTrend";
 import { cardPercent } from "@/lib/priceChange";
+import { showError } from "@/lib/dialogs";
 
 export function CollectionClient({
   initialCards,
@@ -68,7 +69,7 @@ export function CollectionClient({
     setFolderBusy(false);
     if (!r) return;
     if (r.error || !r.folder) {
-      alert(r.error ?? "Ordner konnte nicht angelegt werden");
+      showError(r.error ?? "Ordner konnte nicht angelegt werden");
       return;
     }
     selectFolder(r.folder.id);
@@ -79,7 +80,7 @@ export function CollectionClient({
     setFolderBusy(true);
     const err = await renameFolder(f);
     setFolderBusy(false);
-    if (err) alert(err);
+    if (err) showError(err);
     router.refresh();
   }
 
@@ -89,7 +90,7 @@ export function CollectionClient({
     setFolderBusy(false);
     if (r === "cancelled") return;
     if (r) {
-      alert(r);
+      showError(r);
       return;
     }
     selectFolder(ALL);

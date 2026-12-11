@@ -3,6 +3,7 @@
 // Karten ins Deck importieren – gleich aufgebaut wie „Karten importieren“ in
 // der Sammlung: Ordnerwahl, Format-Hilfe, Liste/CSV/Link, Fortschritt und ein
 // Bericht (hinzugefügt, mehrfach, nicht gefunden).
+import { confirmDialog, promptDialog } from "@/lib/dialogs";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { fileToEntries, textToEntries, type ParsedSource } from "@/lib/importSource";
@@ -129,7 +130,7 @@ export function DeckImport({
       setNotice(parsed.problem);
       return false;
     }
-    if (replace && !confirm("Bestehende Deckliste wirklich durch diese Karten ersetzen? Der Commander bleibt erhalten.")) return false;
+    if (replace && !(await confirmDialog({ title: "Deckliste ersetzen?", message: "Die bestehende Deckliste wird durch diese Karten ersetzt. Der Commander bleibt erhalten.", confirmLabel: "Ersetzen", danger: true }))) return false;
     const total = sumQty(parsed.entries);
     setNotice(null);
     showReport(null);
@@ -221,7 +222,7 @@ export function DeckImport({
               disabled={busy}
               onChange={async (e) => {
                 if (e.target.value === "__new") {
-                  const name = window.prompt("Name des neuen Ordners:")?.trim();
+                  const name = await promptDialog({ title: "Neuer Ordner", label: "Name", confirmLabel: "Anlegen" });
                   if (!name) return;
                   const r = await createFolder(name);
                   if (r.folder) {

@@ -4,6 +4,8 @@
 // Tab-Leiste), mit Anzahl, Alle/Keine, Abbrechen und der Aktion.
 // Vor dem Ausführen fragt sie nach – Entfernen ist nicht rückgängig zu machen.
 
+import { confirmDialog } from "@/lib/dialogs";
+
 export function SelectionBar({
   count,
   total,
@@ -64,8 +66,10 @@ export function SelectionBar({
             {allSelected ? "Keine" : `Alle ${total.toLocaleString("de-DE")}`}
           </button>
           <button
-            onClick={() => {
-              if (count && (!confirmText || confirm(withCount(confirmText, count)))) onConfirm();
+            onClick={async () => {
+              if (!count) return;
+              if (confirmText && !(await confirmDialog({ title: withCount(confirmText, count), confirmLabel: actionLabel, danger: tone !== "primary" }))) return;
+              onConfirm();
             }}
             disabled={!count || busy}
             className={`shrink-0 rounded-xl h-10 px-3.5 text-sm font-semibold whitespace-nowrap disabled:opacity-40 ${

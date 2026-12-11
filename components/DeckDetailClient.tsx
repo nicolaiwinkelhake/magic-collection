@@ -1,5 +1,6 @@
 "use client";
 
+import { confirmDialog, showError, showToast } from "@/lib/dialogs";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { SaltPanel } from "@/components/SaltPanel";
 import { LegalityBadge, LegalityPanel, useCommanderLegality } from "@/components/LegalityPanel";
@@ -280,25 +281,45 @@ export function DeckDetailClient({
   }
 
   async function deleteDeck() {
-    if (!confirm("Dieses Deck wirklich löschen?")) return;
+    if (!(await confirmDialog({ title: `Deck „${deck.name}“ löschen?`, message: "Die Karten bleiben in deiner Sammlung. Das lässt sich nicht rückgängig machen.", confirmLabel: "Löschen", danger: true }))) return;
     await fetch(`/api/decks/${deck.id}`, { method: "DELETE" });
     router.push(listHref);
     router.refresh();
   }
 
+  // Sofort entfernen, mit „Rückgängig“ in der Einblendung (fügt denselben
+  // Druck wieder hinzu, ohne die Sammlung anzufassen).
   async function removeDeckCard(cardId: string, cardName: string) {
-    if (!confirm(`"${cardName}" wirklich aus dem Deck entfernen? Die Karte bleibt in deiner Sammlung.`)) return;
+    const card = initialCards.find((c) => c.id === cardId);
     const res = await fetch(`/api/decks/${deck.id}/cards`, {
       method: "DELETE",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ cardId }),
-    });
-    if (!res.ok) {
-      const data = await res.json().catch(() => ({}));
-      alert(`Fehler beim Entfernen: ${data.error ?? res.status}`);
+    }).catch(() => null);
+    if (!res?.ok) {
+      const data = await res?.json().catch(() => ({}));
+      showError(`Fehler beim Entfernen: ${data?.error ?? res?.status ?? "Verbindung"}`);
       return;
     }
     router.refresh();
+    showToast(`„${cardName}“ aus dem Deck entfernt`, {
+      undo: card
+        ? async () => {
+            const r = await fetch(`/api/decks/${deck.id}/cards`, {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                entries: [{ name: card.name, quantity: 1, scryfallId: card.scryfall_id, foil: !!card.foil }],
+                addToCollection: false,
+              }),
+            }).catch(() => null);
+            if (r?.ok) {
+              showToast(`„${cardName}“ ist wieder im Deck`);
+              router.refresh();
+            } else showError("Wiederherstellen fehlgeschlagen");
+          }
+        : undefined,
+    });
   }
 
   // Auswahl beenden, wenn der Reiter wechselt
@@ -322,7 +343,7 @@ export function DeckDetailClient({
     setRemoving(false);
     if (!res?.ok) {
       const data = await res?.json().catch(() => ({}));
-      alert(`Fehler beim Entfernen: ${data?.error ?? res?.status ?? "Verbindung"}`);
+      showError(`Fehler beim Entfernen: ${data?.error ?? res?.status ?? "Verbindung"}`);
       return;
     }
     setSelected(new Set());
@@ -342,7 +363,7 @@ export function DeckDetailClient({
     setRemoving(false);
     if (!res?.ok) {
       const data = await res?.json().catch(() => ({}));
-      alert(`Fehler beim Verschieben: ${data?.error ?? res?.status ?? "Verbindung"}`);
+      showError(`Fehler beim Verschieben: ${data?.error ?? res?.status ?? "Verbindung"}`);
       return;
     }
     setSelected(new Set());

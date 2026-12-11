@@ -1,5 +1,6 @@
 "use client";
 
+import { confirmDialog } from "@/lib/dialogs";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { WishlistCleanup } from "@/components/WishlistCleanup";
 import { useRouter } from "next/navigation";
@@ -1190,7 +1191,7 @@ export function ScanClient({
           {stackSheet}
           {saveBar}
           <button
-            onClick={() => confirm("Stapel wirklich leeren? Nicht gespeicherte Scans gehen verloren.") && setStack([])}
+            onClick={async () => (await confirmDialog({ title: "Stapel leeren?", message: "Nicht gespeicherte Scans gehen verloren.", confirmLabel: "Leeren", danger: true })) && setStack([])}
             className="w-full text-sm text-zinc-500 hover:text-red-400 py-1"
           >
             Stapel leeren

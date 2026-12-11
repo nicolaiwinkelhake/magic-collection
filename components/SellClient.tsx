@@ -1,5 +1,6 @@
 "use client";
 
+import { confirmDialog, parseEuro, promptDialog } from "@/lib/dialogs";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
@@ -556,8 +557,8 @@ function CardmarketTab({
           <button
             className="btn-secondary h-10"
             disabled={busy}
-            onClick={() => {
-              if (!confirm(`Alle ${count} Karten als verkauft markieren? Sie werden aus der Sammlung ausgebucht.`)) return;
+            onClick={async () => {
+              if (!(await confirmDialog({ title: `Alle ${count} Karten als verkauft markieren?`, message: "Sie werden aus der Sammlung ausgebucht.", confirmLabel: "Als verkauft buchen", danger: true }))) return;
               onSell(entries.map((e) => ({ entry_id: e.id, quantity: qtyOf(e), price: priceOf(e) })), `${count} Karten als verkauft gebucht`);
             }}
           >
@@ -636,8 +637,8 @@ function KleinanzeigenTab({
   onError: (m: string) => void;
   onOpen: (list: Entry[], e: Entry) => void;
 }) {
-  const newAd = () => {
-    const name = window.prompt("Name der Anzeige (z. B. „Elfen-Bundle“ oder „Commander-Staples“):")?.trim();
+  const newAd = async () => {
+    const name = await promptDialog({ title: "Neue Anzeige", label: "Name der Anzeige", placeholder: "z. B. Elfen-Bundle", confirmLabel: "Anlegen" });
     if (name) onNewAd(name);
   };
 
@@ -780,21 +781,35 @@ function AdCard({
     }
   }
 
-  function soldAll() {
-    const raw = window.prompt(`Ganze Anzeige „${ad.name}“ verkauft – für wie viel Euro?`, price != null ? String(price).replace(".", ",") : "");
+  async function soldAll() {
+    const raw = await promptDialog({
+      title: `Ganze Anzeige „${ad.name}“ verkauft`,
+      message: `${count} ${count === 1 ? "Karte wird" : "Karten werden"} aus der Sammlung ausgebucht.`,
+      label: "Erlös gesamt in Euro",
+      defaultValue: price != null ? String(price).replace(".", ",") : "",
+      inputMode: "decimal",
+      confirmLabel: "Verkauft",
+    });
     if (raw == null) return;
-    const total = Number(raw.trim().replace(",", "."));
-    if (!Number.isFinite(total) || total < 0) return onError("Bitte einen gültigen Betrag eingeben.");
+    const total = parseEuro(raw);
+    if (total == null) return onError("Bitte einen gültigen Betrag eingeben.");
     const per = splitRevenue(total, items);
     onSell(entries.map((e, i) => ({ entry_id: e.id, quantity: qtyOf(e), price: per[i] })), `„${ad.name}“ verkauft – ${count} Karten ausgebucht`);
   }
 
-  function soldOne(e: Entry) {
+  async function soldOne(e: Entry) {
     const suggestionOne = marketPrice(e.card);
-    const raw = window.prompt(`${e.card.name} einzeln verkauft – Preis je Karte in Euro?`, suggestionOne != null ? String(suggestionOne).replace(".", ",") : "");
+    const raw = await promptDialog({
+      title: `${e.card.name} einzeln verkauft`,
+      label: "Preis je Karte in Euro (leer = ohne Preis)",
+      defaultValue: suggestionOne != null ? String(suggestionOne).replace(".", ",") : "",
+      inputMode: "decimal",
+      allowEmpty: true,
+      confirmLabel: "Verkauft",
+    });
     if (raw == null) return;
-    const p = raw.trim() === "" ? null : Number(raw.trim().replace(",", "."));
-    if (p !== null && (!Number.isFinite(p) || p < 0)) return onError("Bitte einen gültigen Betrag eingeben.");
+    const p = raw === "" ? null : parseEuro(raw);
+    if (raw !== "" && p == null) return onError("Bitte einen gültigen Betrag eingeben.");
     onSell([{ entry_id: e.id, quantity: qtyOf(e), price: p }], `${e.card.name} als verkauft gebucht`);
   }
 
@@ -864,8 +879,8 @@ function AdCard({
             )}
             <button
               className="btn-ghost h-10"
-              onClick={() => {
-                const n = window.prompt("Neuer Name der Anzeige:", ad.name)?.trim();
+              onClick={async () => {
+                const n = await promptDialog({ title: "Anzeige umbenennen", label: "Neuer Name", defaultValue: ad.name, confirmLabel: "Speichern" });
                 if (n && n !== ad.name) onRename(n);
               }}
             >
@@ -873,7 +888,7 @@ function AdCard({
             </button>
             <button
               className="btn-ghost h-10 text-red-300"
-              onClick={() => confirm(`Anzeige „${ad.name}“ auflösen? Die Karten bleiben in deiner Sammlung.`) && onDelete()}
+              onClick={async () => (await confirmDialog({ title: `Anzeige „${ad.name}“ auflösen?`, message: "Die Karten bleiben in deiner Sammlung.", confirmLabel: "Auflösen", danger: true })) && onDelete()}
             >
               Auflösen
             </button>

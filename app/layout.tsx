@@ -1,3 +1,4 @@
+import { DialogHost } from "@/components/ui/DialogHost";
 import "./globals.css";
 import { GeistSans } from "geist/font/sans";
 import { GeistMono } from "geist/font/mono";
@@ -55,6 +56,7 @@ export default async function RootLayout({
         {children}
         <PWAProvider />
         <IconUpdateHint />
+        <DialogHost />
         {user && <WhatsNew />}
         {user && <UserPrompts />}
       </body>

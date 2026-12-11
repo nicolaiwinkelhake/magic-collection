@@ -22,6 +22,23 @@ export type Release = {
 
 export const RELEASES: Release[] = [
   {
+    id: "2026-12-11",
+    date: "2026-12-11",
+    title: "Neue Dialoge mit „Rückgängig“",
+    items: [
+      {
+        icon: "🪟",
+        title: "Keine Browser-Fenster mehr",
+        text: "Rückfragen und Eingaben (z. B. Ordnername, Verkaufspreis) erscheinen jetzt als Blatt von unten – größer, besser lesbar und mit klarer roter Taste bei endgültigen Aktionen.",
+      },
+      {
+        icon: "↩️",
+        title: "Rückgängig statt Rückfrage",
+        text: "Karte aus dem Deck entfernt? Ein Tipp auf „Rückgängig“ in der Einblendung holt sie zurück.",
+      },
+    ],
+  },
+  {
     id: "2026-12-10",
     date: "2026-12-10",
     title: "Side-Deck-Import füllt die Sammlung",
