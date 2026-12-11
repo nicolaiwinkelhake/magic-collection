@@ -25,6 +25,8 @@ export type PromptOptions = {
   /** leere Eingabe erlauben (sonst ist „OK“ gesperrt) */
   allowEmpty?: boolean;
 };
+export type ActionOption = { label: string; icon?: string; hint?: string; danger?: boolean };
+export type ActionSheetOptions = { title: string; message?: string; actions: ActionOption[] };
 export type ToastOptions = {
   tone?: "success" | "error" | "info";
   /** zeigt „Rückgängig“; wird beim Antippen aufgerufen */
@@ -35,7 +37,8 @@ export type ToastOptions = {
 
 export type DialogRequest =
   | ({ kind: "confirm"; resolve: (ok: boolean) => void } & ConfirmOptions)
-  | ({ kind: "prompt"; resolve: (value: string | null) => void } & PromptOptions);
+  | ({ kind: "prompt"; resolve: (value: string | null) => void } & PromptOptions)
+  | ({ kind: "actions"; resolve: (index: number | null) => void } & ActionSheetOptions);
 export type ToastRequest = { id: number; text: string } & ToastOptions;
 
 type Listener<T> = (x: T) => void;
@@ -65,6 +68,12 @@ export function promptDialog(opts: PromptOptions): Promise<string | null> {
     return Promise.resolve(v == null ? null : v.trim());
   }
   return new Promise((resolve) => dialogListeners.forEach((l) => l({ kind: "prompt", resolve, ...opts })));
+}
+
+/** Auswahlblatt (z. B. „⋯“-Menü); liefert den Index der gewählten Aktion oder null. */
+export function actionSheet(opts: ActionSheetOptions): Promise<number | null> {
+  if (!dialogListeners.size) return Promise.resolve(null);
+  return new Promise((resolve) => dialogListeners.forEach((l) => l({ kind: "actions", resolve, ...opts })));
 }
 
 /** Kurze Einblendung unten (über der Tab-Leiste). */

@@ -24,8 +24,13 @@ export const RELEASES: Release[] = [
   {
     id: "2026-12-11",
     date: "2026-12-11",
-    title: "Neue Dialoge mit „Rückgängig“",
+    title: "Decks schneller bearbeiten",
     items: [
+      {
+        icon: "🃏",
+        title: "Deck öffnet mit den Karten",
+        text: "Oben gleich „Karte hinzufügen“, darunter Suche und Rollen-Filter für die Deckliste. Import und Export findest du im ⋯-Menü.",
+      },
       {
         icon: "🪟",
         title: "Keine Browser-Fenster mehr",

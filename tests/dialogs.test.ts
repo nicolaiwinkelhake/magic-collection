@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { onDialog, onToast, confirmDialog, promptDialog, showToast, parseEuro } from "@/lib/dialogs";
+import { onDialog, onToast, confirmDialog, promptDialog, actionSheet, showToast, parseEuro } from "@/lib/dialogs";
 
 describe("parseEuro", () => {
   it("liest Komma, Punkt und Euro-Zeichen", () => {
@@ -18,9 +18,10 @@ describe("parseEuro", () => {
 
 describe("Dialog-Ereignisse", () => {
   it("confirm und prompt werden über den Host beantwortet", async () => {
-    const off = onDialog((d) => (d.kind === "confirm" ? d.resolve(true) : d.resolve("Binder")));
+    const off = onDialog((d) => (d.kind === "confirm" ? d.resolve(true) : d.kind === "prompt" ? d.resolve("Binder") : d.resolve(1)));
     await expect(confirmDialog({ title: "Löschen?" })).resolves.toBe(true);
     await expect(promptDialog({ title: "Name" })).resolves.toBe("Binder");
+    await expect(actionSheet({ title: "Deck", actions: [{ label: "A" }, { label: "B" }] })).resolves.toBe(1);
     off();
   });
   it("Einblendungen erhalten fortlaufende IDs und Optionen", () => {

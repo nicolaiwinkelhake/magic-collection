@@ -71,7 +71,8 @@ function DialogSheet({ req, onDone }: { req: DialogRequest; onDone: () => void }
   const inputRef = useRef<HTMLInputElement>(null);
   const close = (ok: boolean) => {
     if (req.kind === "confirm") req.resolve(ok);
-    else req.resolve(ok ? value.trim() : null);
+    else if (req.kind === "prompt") req.resolve(ok ? value.trim() : null);
+    else req.resolve(null);
     onDone();
   };
   useEffect(() => {
@@ -103,6 +104,32 @@ function DialogSheet({ req, onDone }: { req: DialogRequest; onDone: () => void }
           <h2 className="text-lg font-semibold leading-snug">{req.title}</h2>
           {req.message && <p className="text-sm text-zinc-400 whitespace-pre-line">{req.message}</p>}
         </div>
+        {req.kind === "actions" && (
+          <ul className="-mx-2 space-y-1">
+            {req.actions.map((a, i) => (
+              <li key={i}>
+                <button
+                  type="button"
+                  onClick={() => {
+                    req.resolve(i);
+                    onDone();
+                  }}
+                  className={`w-full flex items-center gap-3 rounded-2xl px-3 min-h-[3.25rem] py-2 text-left hover:bg-white/[0.06] active:bg-white/10 ${a.danger ? "text-rose-300" : "text-zinc-100"}`}
+                >
+                  {a.icon && (
+                    <span className="grid place-items-center w-9 h-9 shrink-0 rounded-xl bg-white/[0.06] text-lg" aria-hidden>
+                      {a.icon}
+                    </span>
+                  )}
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-[15px] font-medium">{a.label}</span>
+                    {a.hint && <span className="block text-xs text-zinc-500">{a.hint}</span>}
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
         {req.kind === "prompt" && (
           <label className="block space-y-1.5">
             {req.label && <span className="text-sm text-zinc-400">{req.label}</span>}
@@ -117,6 +144,11 @@ function DialogSheet({ req, onDone }: { req: DialogRequest; onDone: () => void }
             />
           </label>
         )}
+        {req.kind === "actions" ? (
+          <button type="button" onClick={() => close(false)} className="btn-secondary w-full h-12">
+            Abbrechen
+          </button>
+        ) : (
         <div className="flex gap-2 pt-1">
           <button type="button" onClick={() => close(false)} className="btn-secondary flex-1 h-12">
             {(req.kind === "confirm" && req.cancelLabel) || "Abbrechen"}
@@ -129,6 +161,7 @@ function DialogSheet({ req, onDone }: { req: DialogRequest; onDone: () => void }
             {req.confirmLabel ?? (req.kind === "prompt" ? "OK" : "Bestätigen")}
           </button>
         </div>
+        )}
       </form>
     </div>
   );

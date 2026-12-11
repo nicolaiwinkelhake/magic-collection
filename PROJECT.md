@@ -259,7 +259,7 @@ pro Deck (nach Farbidentität und schwächsten Kategorien). Dazu Unit-Tests
 
 - **Katalog: fehlende Versionen** (z. B. Tormods Krypta „The Dark Italian“) – prüfen.
 - **Usability-Fahrplan** (Analyse vom 11.12.2026): ✓ 1 Dialog-Bausteine ·
-  2 Deck-Detail (Start „Karten“, Karte hinzufügen, Suche/Filter, ⋯-Menü) ·
+  ✓ 2 Deck-Detail (Start „Karten“, Karte hinzufügen, Suche/Filter, ⋯-Menü) ·
   3 Deck-Übersicht · 4 Navigation („Mehr“ gruppieren, Badges) · 5 Trades nach
   Status · 6 Feinschliff (Tippflächen, Schriftgrößen, Ladezustände).
 
@@ -272,6 +272,7 @@ pro Deck (nach Farbidentität und schwächsten Kategorien). Dazu Unit-Tests
 
 ## Änderungsprotokoll (neueste zuerst)
 
+- **2026-12-11** Deck-Detail aufgeräumt: startet im Reiter „Karten“ (jetzt erster Reiter; `?tab=` und der gemerkte Reiter gelten weiter). Oben „Karte hinzufügen“ mit `CardSearch` – besessene Karten nur ins Deck, nicht besessene im normalen Deck nach Rückfrage auch in die Sammlung, im Testdeck nur ins Deck; Doppelte (außer Standardländern) werden abgewiesen. Kartenliste mit Suche (Name/Typ) und Rollen-Chips statt der Kacheln „Karten nach Rolle“; Import und Export im „⋯“-Menü (`actionSheet` in `lib/dialogs.ts`).
 - **2026-12-11** App-Dialoge statt Browser-Fenster: `lib/dialogs.ts` + `components/ui/DialogHost.tsx` (Bestätigungs- und Eingabe-Blatt im Stil der Filter-Blätter, Einblendungen über der Tab-Leiste mit optionalem „Rückgängig“). Alle 28 `alert/confirm/prompt` ersetzt (Ordner, Decks, Import, Scanner, Verkaufen, Trades, Wunschliste, Auswahlleiste). Karte aus dem Deck entfernen geht jetzt ohne Rückfrage, mit „Rückgängig“ (fügt denselben Druck wieder hinzu, Sammlung unberührt). Preis-Eingaben über `parseEuro` (Komma/Punkt/€).
 - **2026-12-10** Side-Deck-Import bucht in die Sammlung: `POST /api/decks/[id]/side` mit `addToCollection: true` addiert die Karten (je Druck + Foil) in `cards`; Haken „Auch in die Sammlung buchen“ im Import (Standard an, bei Testdecks aus; Wahl gemerkt unter `side-import-to-collection`). Danach `router.refresh()`, damit die Sammlung sofort stimmt. „Aus Sammlung wählen“ und Suche buchen weiterhin nicht.
 - **2026-12-09** Fix: Neu angelegtes (Test-)Deck fehlte bis zu 3 Minuten in der Liste – nach dem Anlegen fehlte `router.refresh()` (Seiten-Zwischenspeicher `staleTimes`).
