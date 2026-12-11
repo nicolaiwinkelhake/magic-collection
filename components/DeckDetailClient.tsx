@@ -123,7 +123,8 @@ export function DeckDetailClient({
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [removing, setRemoving] = useState(false);
   const [suggestView, setSuggestView] = useState<{ category: string; index: number } | null>(null);
-  const [importOpen, setImportOpen] = useState(false);
+  // Fast leeres Deck (nur Commander): Import gleich offen zeigen
+  const [importOpen, setImportOpen] = useState(() => initialCards.filter((c) => !c.is_commander).length === 0);
   const [addQuery, setAddQuery] = useState("");
   const [adding, setAdding] = useState(false);
 
@@ -1063,7 +1064,18 @@ export function DeckDetailClient({
         <>
         {/* Karte hinzufügen */}
         <section className="surface p-3 space-y-2" aria-label="Karte hinzufügen">
-          <h2 className="px-1 text-sm font-semibold text-zinc-300">Karte hinzufügen</h2>
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="px-1 text-sm font-semibold text-zinc-300">Karte hinzufügen</h2>
+            {!importOpen && (
+              <button
+                type="button"
+                onClick={() => setImportOpen(true)}
+                className="hit relative inline-flex items-center gap-1.5 rounded-full border border-indigo-400/40 bg-indigo-500/10 px-3 h-8 text-xs font-medium text-indigo-200 hover:bg-indigo-500/20"
+              >
+                <span aria-hidden>📥</span> Liste importieren
+              </button>
+            )}
+          </div>
           <CardSearch
             value={addQuery}
             onChange={setAddQuery}
