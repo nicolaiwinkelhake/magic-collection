@@ -5,6 +5,7 @@ import Link from "next/link";
 import { BrandMark } from "@/components/ui/Brand";
 import { usePathname, useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
+import { tradesAwaitingMe, type TradeRow } from "@/lib/navBadges";
 
 // Gemeinsame Navigation für alle Seiten.
 // Handy/Tablet: Kopfzeile wie bei iOS – der Seitentitel erscheint klein,
@@ -23,29 +24,49 @@ const MAIN: NavLink[] = [
   { href: "/scan", label: "Scannen", icon: "scan" },
 ];
 
-const MORE: NavLink[] = [
-  { href: "/testdecks", label: "Testdecks", icon: "flask" },
-  { href: "/wishlist", label: "Wunschliste", icon: "star" },
-  { href: "/ai-deck-generator", label: "AI Deck Generator", icon: "sparkles" },
-  { href: "/catalog", label: "Katalog", icon: "book" },
-  { href: "/sets", label: "Sets", icon: "box" },
-  { href: "/sell", label: "Extern verkaufen", icon: "tag" },
-  { href: "/trades", label: "Trades", icon: "swap" },
-  { href: "/loans", label: "Verliehen", icon: "hand" },
-  { href: "/stats", label: "Wertverlauf", icon: "chart" },
-  { href: "/friends", label: "Freunde", icon: "users" },
-  { href: "/shared", label: "Geteilte Sammlungen", icon: "link" },
-  { href: "/news", label: "Neuigkeiten", icon: "bell" },
+// „Mehr“ in Gruppen, damit man nicht 13 gleich aussehende Kacheln absuchen muss.
+const MORE_GROUPS: { title: string; links: NavLink[] }[] = [
+  {
+    title: "Sammeln & Decks",
+    links: [
+      { href: "/testdecks", label: "Testdecks", icon: "flask" },
+      { href: "/wishlist", label: "Wunschliste", icon: "star" },
+      { href: "/stats", label: "Wertverlauf", icon: "chart" },
+      { href: "/catalog", label: "Katalog", icon: "book" },
+      { href: "/sets", label: "Sets", icon: "box" },
+    ],
+  },
+  {
+    title: "Freunde & Tauschen",
+    links: [
+      { href: "/friends", label: "Freunde", icon: "users" },
+      { href: "/shared", label: "Geteilte Sammlungen", icon: "link" },
+      { href: "/trades", label: "Trades", icon: "swap" },
+      { href: "/loans", label: "Verliehen", icon: "hand" },
+      { href: "/sell", label: "Extern verkaufen", icon: "tag" },
+    ],
+  },
+  {
+    title: "Werkzeuge",
+    links: [
+      { href: "/ai-deck-generator", label: "AI Deck Generator", icon: "sparkles" },
+      { href: "/news", label: "Neuigkeiten", icon: "bell" },
+    ],
+  },
 ];
+const MORE: NavLink[] = MORE_GROUPS.flatMap((g) => g.links);
 
-// Tab-Leiste unten (Handy). Commander landet im "Mehr"-Blatt.
+// Tab-Leiste unten (Handy). Commander landet im "Mehr"-Blatt (Gruppe 1).
 const TABS: NavLink[] = [
   { href: "/collection", label: "Sammlung", icon: "collection" },
   { href: "/decks", label: "Decks", icon: "decks" },
   { href: "/scan", label: "Scannen", icon: "scan" },
   { href: "/discover", label: "Entdecken", icon: "discover" },
 ];
-const SHEET: NavLink[] = [{ href: "/commanders", label: "Commander", icon: "crown" }, ...MORE];
+const SHEET_GROUPS = MORE_GROUPS.map((g, i) =>
+  i === 0 ? { ...g, links: [{ href: "/commanders", label: "Commander", icon: "crown" as IconName }, ...g.links] } : g,
+);
+const SHEET: NavLink[] = SHEET_GROUPS.flatMap((g) => g.links);
 
 const HIDDEN_ON = ["/login", "/signup", "/auth", "/forgot-password", "/reset-password"];
 
@@ -56,6 +77,32 @@ export function AppNav({ email }: { email: string | null }) {
   const [moreOpen, setMoreOpen] = useState(false);
   // Nach dem Scrollen: Glas-Hintergrund + kleiner Titel in der Kopfzeile
   const [scrolled, setScrolled] = useState(false);
+  // Zähler: Trades, die auf mich warten; Freundschaftsanfragen an mich
+  const [badges, setBadges] = useState<Record<string, number>>({});
+  useEffect(() => {
+    if (!email) return;
+    let alive = true;
+    (async () => {
+      const supabase = createClient();
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
+      if (!user) return;
+      const [trades, requests] = await Promise.all([
+        supabase.from("trades").select("status, partner_id, awaiting_id").eq("status", "pending"),
+        supabase.from("friendships").select("id").eq("friend_id", user.id).eq("status", "pending"),
+      ]);
+      if (!alive) return;
+      setBadges({
+        "/trades": tradesAwaitingMe((trades.data ?? []) as TradeRow[], user.id),
+        "/friends": requests.data?.length ?? 0,
+      });
+    })().catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [email, pathname]);
+  const badgeTotal = Object.values(badges).reduce((a, b) => a + b, 0);
 
   useEffect(() => {
     // Nur beim Überschreiten der Schwelle neu rendern, höchstens einmal pro Frame
@@ -150,17 +197,24 @@ export function AppNav({ email }: { email: string | null }) {
                 }`}
               >
                 Mehr
+                {badgeTotal > 0 && <Badge n={badgeTotal} />}
                 <Icon name="chevron" className="w-4 h-4" />
               </button>
               {moreOpen && (
                 <>
                   <div className="fixed inset-0 z-0" onClick={() => setMoreOpen(false)} aria-hidden />
                   <div className="absolute left-0 z-10 mt-2 w-64 rounded-2xl border border-white/10 bg-zinc-900 p-1.5 shadow-2xl shadow-black/60 animate-fade-up">
-                    {MORE.map((l) => (
-                      <Link key={l.href} href={l.href} className={desktopLink(l.href)}>
-                        <Icon name={l.icon} className="w-4 h-4" />
-                        {l.label}
-                      </Link>
+                    {MORE_GROUPS.map((g) => (
+                      <div key={g.title} className="py-1 first:pt-0">
+                        <p className="px-3 pt-1 pb-1 text-[11px] font-semibold uppercase tracking-wide text-zinc-500">{g.title}</p>
+                        {g.links.map((l) => (
+                          <Link key={l.href} href={l.href} className={desktopLink(l.href)}>
+                            <Icon name={l.icon} className="w-4 h-4" />
+                            <span className="flex-1">{l.label}</span>
+                            {badges[l.href] ? <Badge n={badges[l.href]} /> : null}
+                          </Link>
+                        ))}
+                      </div>
                     ))}
                   </div>
                 </>
@@ -225,6 +279,7 @@ export function AppNav({ email }: { email: string | null }) {
             onClick={() => setSheetOpen(true)}
             aria-expanded={sheetOpen}
             aria-controls="more-sheet"
+            aria-label={badgeTotal > 0 ? `Mehr – ${badgeTotal} offen` : "Mehr"}
             className="flex flex-col items-center justify-center"
           >
             <span
@@ -232,7 +287,14 @@ export function AppNav({ email }: { email: string | null }) {
                 sheetActive ? "bg-white/10 text-white" : "text-zinc-500"
               }`}
             >
-              <Icon name="grid" className="w-[22px] h-[22px]" />
+              <span className="relative">
+                <Icon name="grid" className="w-[22px] h-[22px]" />
+                {badgeTotal > 0 && (
+                  <span className="absolute -top-1.5 -right-2.5">
+                    <Badge n={badgeTotal} />
+                  </span>
+                )}
+              </span>
               <span className="text-[10px] font-medium">Mehr</span>
             </span>
           </button>
@@ -260,23 +322,35 @@ export function AppNav({ email }: { email: string | null }) {
               </span>
               <Icon name="chevron" className="w-5 h-5 -rotate-90 text-zinc-500" />
             </Link>
-            <div className="grid grid-cols-3 gap-2.5">
-              {SHEET.map((l) => (
-                <Link
-                  key={l.href}
-                  href={l.href}
-                  aria-current={isActive(l.href) ? "page" : undefined}
-                  className={`press flex flex-col items-center gap-2 rounded-2xl px-2 py-4 text-center text-xs font-medium transition ${
-                    isActive(l.href)
-                      ? "bg-indigo-500/20 text-white ring-1 ring-inset ring-indigo-400/40"
-                      : "bg-white/[0.05] text-zinc-300 active:bg-white/10"
-                  }`}
-                >
-                  <span className="grid place-items-center w-10 h-10 rounded-xl bg-white/[0.06]">
-                    <Icon name={l.icon} className="w-[22px] h-[22px]" />
-                  </span>
-                  {l.label}
-                </Link>
+            <div className="space-y-4">
+              {SHEET_GROUPS.map((g) => (
+                <section key={g.title} aria-label={g.title}>
+                  <h3 className="mb-2 px-1 text-xs font-semibold uppercase tracking-wide text-zinc-500">{g.title}</h3>
+                  <div className="grid grid-cols-3 gap-2.5">
+                    {g.links.map((l) => (
+                      <Link
+                        key={l.href}
+                        href={l.href}
+                        aria-current={isActive(l.href) ? "page" : undefined}
+                        className={`press relative flex flex-col items-center gap-2 rounded-2xl px-2 py-3.5 text-center text-xs font-medium transition ${
+                          isActive(l.href)
+                            ? "bg-indigo-500/20 text-white ring-1 ring-inset ring-indigo-400/40"
+                            : "bg-white/[0.05] text-zinc-300 active:bg-white/10"
+                        }`}
+                      >
+                        {badges[l.href] ? (
+                          <span className="absolute top-2 right-2">
+                            <Badge n={badges[l.href]} />
+                          </span>
+                        ) : null}
+                        <span className="grid place-items-center w-10 h-10 rounded-xl bg-white/[0.06]">
+                          <Icon name={l.icon} className="w-[22px] h-[22px]" />
+                        </span>
+                        {l.label}
+                      </Link>
+                    ))}
+                  </div>
+                </section>
               ))}
             </div>
             <button onClick={logout} className="btn-ghost w-full mt-4 text-red-400 hover:text-red-300">
@@ -287,6 +361,14 @@ export function AppNav({ email }: { email: string | null }) {
         </div>
       )}
     </>
+  );
+}
+
+function Badge({ n }: { n: number }) {
+  return (
+    <span className="inline-grid place-items-center min-w-[1.125rem] h-[1.125rem] px-1 rounded-full bg-rose-500 text-[10px] font-bold leading-none text-white tabular-nums ring-2 ring-zinc-900" aria-label={`${n} offen`}>
+      {n > 9 ? "9+" : n}
+    </span>
   );
 }
 
