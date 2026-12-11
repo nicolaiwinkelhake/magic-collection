@@ -1,6 +1,7 @@
 import { createClient } from "@/lib/supabase/server";
 import { redirect } from "next/navigation";
 import { DecksClient } from "@/components/DecksClient";
+import { loadDeckOverview } from "@/lib/loadDeckOverview";
 
 // Testdecks: gleiche Seite wie Decks, nur für Decks zum Ausprobieren.
 // Ihre Karten tragen in der Sammlung die Markierung "Test Deck XY".
@@ -12,11 +13,7 @@ export default async function TestDecksPage() {
 
   if (!user) redirect("/login");
 
-  const { data: decks } = await supabase
-    .from("decks")
-    .select("*")
-    .eq("is_test", true)
-    .order("created_at", { ascending: false });
+  const { decks, stats } = await loadDeckOverview(supabase, user.id, true);
 
-  return <DecksClient initialDecks={decks ?? []} test />;
+  return <DecksClient initialDecks={decks} stats={stats} test />;
 }

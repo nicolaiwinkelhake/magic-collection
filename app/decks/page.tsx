@@ -1,6 +1,7 @@
 import { createClient } from "@/lib/supabase/server";
 import { redirect } from "next/navigation";
 import { DecksClient } from "@/components/DecksClient";
+import { loadDeckOverview } from "@/lib/loadDeckOverview";
 
 export default async function DecksPage() {
   const supabase = createClient();
@@ -10,11 +11,7 @@ export default async function DecksPage() {
 
   if (!user) redirect("/login");
 
-  const { data: decks } = await supabase
-    .from("decks")
-    .select("*")
-    .eq("is_test", false)
-    .order("created_at", { ascending: false });
+  const { decks, stats } = await loadDeckOverview(supabase, user.id, false);
 
-  return <DecksClient initialDecks={decks ?? []} />;
+  return <DecksClient initialDecks={decks} stats={stats} />;
 }

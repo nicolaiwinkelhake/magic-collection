@@ -1,18 +1,59 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import Image from "next/image";
 import type { Deck } from "@/lib/deckTypes";
-import { ColorIdentity } from "@/components/ui/Mana";
+import { ColorIdentity, ManaPip } from "@/components/ui/Mana";
+import { DECK_SORTS, filterSortDecks, type DeckSort, type DeckStats } from "@/lib/deckOverview";
+import { formatEur } from "@/lib/format";
 import { PageHeader } from "@/components/ui/PageHeader";
 
 // Scryfall liefert zu jedem Bild auch einen reinen Artwork-Ausschnitt.
 const artCrop = (url: string) => url.replace("/normal/", "/art_crop/").replace("/large/", "/art_crop/");
 
-export function DecksClient({ initialDecks, test = false }: { initialDecks: Deck[]; test?: boolean }) {
+const COLORS = ["W", "U", "B", "R", "G", "C"] as const;
+const COLOR_NAMES: Record<string, string> = { W: "Weiß", U: "Blau", B: "Schwarz", R: "Rot", G: "Grün", C: "Farblos" };
+
+export function DecksClient({
+  initialDecks,
+  stats = {},
+  test = false,
+}: {
+  initialDecks: Deck[];
+  stats?: Record<string, DeckStats>;
+  test?: boolean;
+}) {
   const router = useRouter();
+  const [query, setQuery] = useState("");
+  const [colors, setColors] = useState<string[]>([]);
+  const [sort, setSortState] = useState<DeckSort>("new");
+  // gemerkte Sortierung erst nach dem ersten Rendern lesen (kein Hydration-Unterschied)
+  useEffect(() => {
+    try {
+      const v = window.localStorage.getItem("decks-sort");
+      if (DECK_SORTS.some((o) => o.key === v)) setSortState(v as DeckSort);
+    } catch {}
+  }, []);
+  const setSort = (v: DeckSort) => {
+    setSortState(v);
+    try {
+      window.localStorage.setItem("decks-sort", v);
+    } catch {}
+  };
+  const shown = useMemo(() => filterSortDecks(initialDecks, stats, { query, colors, sort }), [initialDecks, stats, query, colors, sort]);
+  const totals = useMemo(
+    () =>
+      initialDecks.reduce(
+        (t, d) => ({ cards: t.cards + (stats[d.id]?.cards ?? 0), value: t.value + (stats[d.id]?.value ?? 0) }),
+        { cards: 0, value: 0 },
+      ),
+    [initialDecks, stats],
+  );
+  const filtered = query.trim() !== "" || colors.length > 0;
+  const toggleColor = (c: string) =>
+    setColors((list) => (c === "C" ? (list.includes("C") ? [] : ["C"]) : list.includes(c) ? list.filter((x) => x !== c) : [...list.filter((x) => x !== "C"), c]));
   const [name, setName] = useState("");
   const [commanderName, setCommanderName] = useState("");
   const [partnerName, setPartnerName] = useState("");
@@ -51,7 +92,7 @@ export function DecksClient({ initialDecks, test = false }: { initialDecks: Deck
     <main className="page">
       <PageHeader
         title={test ? "Testdecks" : "Decks"}
-        subtitle={test ? `${initialDecks.length} ${initialDecks.length === 1 ? "Testdeck" : "Testdecks"} · zum Ausprobieren` : `${initialDecks.length} Commander-Decks`}
+        subtitle={`${initialDecks.length} ${test ? (initialDecks.length === 1 ? "Testdeck" : "Testdecks") : initialDecks.length === 1 ? "Deck" : "Decks"} · ${totals.cards.toLocaleString("de-DE")} Karten · ${formatEur(totals.value)}`}
         actions={
           <button onClick={() => setFormOpen((v) => !v)} aria-expanded={formOpen} className="btn-primary rounded-full h-10">
             <span className="text-lg leading-none" aria-hidden>{formOpen ? "×" : "+"}</span>
@@ -124,12 +165,81 @@ export function DecksClient({ initialDecks, test = false }: { initialDecks: Deck
           {test ? "Noch keine Testdecks angelegt." : "Noch keine Decks angelegt."}
         </p>
       ) : (
+        <>
+        {initialDecks.length > 1 && (
+          <div className="space-y-2">
+            <div className="flex items-center gap-2">
+              <div className="relative min-w-0 flex-1">
+                <svg viewBox="0 0 24 24" className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-zinc-500" fill="none" stroke="currentColor" strokeWidth={2} aria-hidden>
+                  <circle cx="11" cy="11" r="7" />
+                  <path d="m20 20-3.5-3.5" />
+                </svg>
+                <input
+                  type="search"
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                  placeholder="Suchen …"
+                  aria-label="Decks durchsuchen (Name oder Commander)"
+                  className="input pl-10"
+                />
+              </div>
+              <label className="relative shrink-0">
+                <span className="sr-only">Sortieren nach</span>
+                <select
+                  value={sort}
+                  onChange={(e) => setSort(e.target.value as DeckSort)}
+                  className="input w-auto appearance-none pr-8"
+                >
+                  {DECK_SORTS.map((o) => (
+                    <option key={o.key} value={o.key}>
+                      {o.label}
+                    </option>
+                  ))}
+                </select>
+                <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs text-zinc-500" aria-hidden>▼</span>
+              </label>
+            </div>
+            <div className="flex items-center gap-1.5 flex-wrap" role="group" aria-label="Nach Farben filtern">
+              {COLORS.map((c) => {
+                const on = colors.includes(c);
+                return (
+                  <button
+                    key={c}
+                    type="button"
+                    onClick={() => toggleColor(c)}
+                    aria-pressed={on}
+                    aria-label={COLOR_NAMES[c]}
+                    title={COLOR_NAMES[c]}
+                    className={`grid place-items-center w-10 h-10 rounded-full border transition ${on ? "bg-indigo-500/25 border-indigo-400/70" : "bg-white/[0.04] border-white/10 opacity-70 hover:opacity-100"}`}
+                  >
+                    <ManaPip symbol={c} />
+                  </button>
+                );
+              })}
+              {filtered && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setQuery("");
+                    setColors([]);
+                  }}
+                  className="ml-auto h-10 px-2 text-sm text-indigo-300 hover:underline"
+                >
+                  {shown.length} von {initialDecks.length} · zurücksetzen
+                </button>
+              )}
+            </div>
+          </div>
+        )}
+        {shown.length === 0 && <p className="surface p-4 text-sm text-zinc-400">Kein Deck passt zu deiner Suche.</p>}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-          {initialDecks.map((deck) => (
+          {shown.map((deck) => {
+            const st = stats[deck.id];
+            return (
             <Link
               key={deck.id}
               href={`/decks/${deck.id}`}
-              className="surface group relative block h-36 sm:h-44 overflow-hidden transition hover:border-white/25 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400"
+              className="surface group relative block h-40 sm:h-48 overflow-hidden transition hover:border-white/25 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400"
             >
               {deck.commander_image_url && (
                 <Image
@@ -150,10 +260,23 @@ export function DecksClient({ initialDecks, test = false }: { initialDecks: Deck
                   {deck.commander_name}
                   {deck.partner_name && ` + ${deck.partner_name}`}
                 </p>
+                {st && (
+                  <p className="mt-1 flex items-center gap-x-2 gap-y-1 flex-wrap text-xs tabular-nums">
+                    <span className={st.cards === 100 ? "text-zinc-300" : "text-amber-300"} title={st.cards === 100 ? "Deck vollständig" : "Ein Commander-Deck hat 100 Karten"}>
+                      {st.cards}/100 Karten
+                    </span>
+                    <span className="text-emerald-400 font-medium">{formatEur(st.value)}</span>
+                    {st.missing > 0 && (
+                      <span className="rounded bg-amber-500/15 border border-amber-400/30 px-1.5 text-amber-300">{st.missing} fehlen</span>
+                    )}
+                  </p>
+                )}
               </div>
             </Link>
-          ))}
+            );
+          })}
         </div>
+        </>
       )}
     </main>
   );
