@@ -246,8 +246,8 @@ type SynergyData = {
   poolSize: number;
   combosAvailable: boolean;
   combosFrom?: string | null;
-  complete: Array<{ cards: string[]; produces: string[]; inDeck: string | null }>;
-  almost: Array<{ cards: string[]; produces: string[]; missing: string; missingEur: number | null; missingImage: string | null; friends: FriendCopy[] }>;
+  complete: Array<{ id?: string | null; cards: string[]; produces: string[]; inDeck: string | null }>;
+  almost: Array<{ id?: string | null; cards: string[]; produces: string[]; missing: string; missingEur: number | null; missingImage: string | null; friends: FriendCopy[] }>;
   unused: Array<{ name: string; deck: string; deckId: string; inclusion: number; synergy: number; image: string | null; eur: number | null }>;
 };
 
@@ -291,6 +291,7 @@ function Synergies({ onTrade }: { onTrade: (c: FriendCopy) => void }) {
 
       <div className="space-y-2">
         <h3 className="text-sm font-semibold">Combos, die du komplett besitzt</h3>
+        <p className="text-xs text-zinc-400">Tippe eine Combo an: Anleitung, passendes Deck und was du dafür rausnehmen kannst.</p>
         {data.combosFrom && (
           <p className="text-xs text-zinc-500">
             Commander Spellbook antwortet gerade nicht – Stand vom {new Date(data.combosFrom).toLocaleDateString("de-DE")}.
@@ -302,15 +303,35 @@ function Synergies({ onTrade }: { onTrade: (c: FriendCopy) => void }) {
           <Hint>Keine vollständige Combo in deiner Sammlung gefunden.</Hint>
         ) : (
           <ul className="space-y-2">
-            {data.complete.map((c, i) => (
-              <li key={i} className="surface p-3">
-                <p className="text-sm font-medium">{c.cards.join(" + ")}</p>
-                <p className="text-[11px] text-zinc-400">
-                  {c.produces.join(" · ") || "Combo"}
-                  {c.inDeck ? <span className="text-emerald-300"> · steckt in „{c.inDeck}“</span> : <span className="text-amber-300"> · in keinem Deck vereint</span>}
-                </p>
-              </li>
-            ))}
+            {data.complete.map((c, i) => {
+              const body = (
+                <>
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-sm font-medium">{c.cards.join(" + ")}</span>
+                    <span className="block text-[11px] text-zinc-400">
+                      {c.produces.join(" · ") || "Combo"}
+                      {c.inDeck ? <span className="text-emerald-300"> · steckt in „{c.inDeck}“</span> : <span className="text-amber-300"> · in keinem Deck vereint</span>}
+                    </span>
+                  </span>
+                  {c.id && (
+                    <span className="text-zinc-500 text-lg" aria-hidden>
+                      ›
+                    </span>
+                  )}
+                </>
+              );
+              return (
+                <li key={c.id ?? i}>
+                  {c.id ? (
+                    <Link href={`/discover/combo/${encodeURIComponent(c.id)}`} className="surface press flex items-center gap-3 p-3">
+                      {body}
+                    </Link>
+                  ) : (
+                    <div className="surface flex items-center gap-3 p-3">{body}</div>
+                  )}
+                </li>
+              );
+            })}
           </ul>
         )}
       </div>
@@ -323,10 +344,26 @@ function Synergies({ onTrade }: { onTrade: (c: FriendCopy) => void }) {
               <li key={i} className="surface flex items-center gap-3 p-3">
                 <Thumb src={c.missingImage} alt={c.missing} />
                 <div className="min-w-0 flex-1">
-                  <p className="text-sm">
-                    {c.cards.filter((n) => n !== c.missing).join(" + ")} <span className="font-semibold text-indigo-200">+ {c.missing}</span>
-                  </p>
-                  <p className="text-[11px] text-zinc-400">{c.produces.join(" · ")}</p>
+                  {c.id ? (
+                    <Link href={`/discover/combo/${encodeURIComponent(c.id)}`} className="press block">
+                      <span className="flex items-start gap-2">
+                        <span className="min-w-0 flex-1 text-sm">
+                          {c.cards.filter((n) => n !== c.missing).join(" + ")} <span className="font-semibold text-indigo-200">+ {c.missing}</span>
+                        </span>
+                        <span className="text-zinc-500 text-lg leading-none" aria-hidden>
+                          ›
+                        </span>
+                      </span>
+                      <span className="block text-[11px] text-zinc-400">{c.produces.join(" · ")}</span>
+                    </Link>
+                  ) : (
+                    <>
+                      <p className="text-sm">
+                        {c.cards.filter((n) => n !== c.missing).join(" + ")} <span className="font-semibold text-indigo-200">+ {c.missing}</span>
+                      </p>
+                      <p className="text-[11px] text-zinc-400">{c.produces.join(" · ")}</p>
+                    </>
+                  )}
                   <div className="mt-1 flex flex-wrap gap-1">
                     {Array.from(new Map(c.friends.map((f) => [f.ownerId, f])).values()).map((f) => (
                       <button key={f.ownerId} onClick={() => onTrade(f)} className="press rounded-full bg-indigo-500/20 text-indigo-200 px-2.5 py-0.5 text-[11px] font-medium ring-1 ring-inset ring-indigo-400/40">

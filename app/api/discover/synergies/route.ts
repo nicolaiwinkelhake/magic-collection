@@ -50,6 +50,7 @@ export async function GET() {
 
   const deckWith = (cards: string[]) => decks.find((d) => cards.every((n) => d.cards.some((c) => c.name === n)))?.name ?? null;
   const complete = (combos?.included ?? []).slice(0, 15).map((c) => ({
+    id: c.id ?? null,
     cards: c.cards,
     produces: c.produces.slice(0, 3),
     description: c.description,
@@ -61,6 +62,7 @@ export async function GET() {
     const missing = c.missing[0];
     const f = friends.byName.get(missing) ?? [];
     return {
+      id: c.id ?? null,
       cards: c.cards,
       produces: c.produces.slice(0, 3),
       description: c.description,
