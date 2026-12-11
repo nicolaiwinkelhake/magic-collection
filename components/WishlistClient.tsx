@@ -520,7 +520,7 @@ export function WishlistClient({
                   type="button"
                   onClick={() => setFriendFilter((f) => (f ? null : "any"))}
                   aria-pressed={!!activeFriend}
-                  className={`shrink-0 inline-flex items-center gap-1.5 rounded-full border px-3 h-8 text-xs font-medium transition ${
+                  className={`hit relative shrink-0 inline-flex items-center gap-1.5 rounded-full border px-3 h-8 text-xs font-medium transition ${
                     activeFriend ? "bg-indigo-500/20 border-indigo-400/60 text-white" : "bg-white/5 border-white/10 text-zinc-300 hover:border-white/20"
                   }`}
                   title="Nur Karten, die ein Freund hat"
@@ -544,7 +544,7 @@ export function WishlistClient({
                   </button>
                 ))}
               {tradeFriend && tradeNames.length > 0 && (
-                <button onClick={() => void startTrade(tradeNames, tradeFriend)} disabled={tradeBusy} className="btn-primary h-8 px-3 text-xs shrink-0 ml-auto">
+                <button onClick={() => void startTrade(tradeNames, tradeFriend)} disabled={tradeBusy} className="hit relative btn-primary h-8 px-3 text-xs shrink-0 ml-auto">
                   {tradeBusy ? "Lade …" : `🔁 Trade mit ${friendLabel(tradeFriend)} (${tradeNames.length})`}
                 </button>
               )}
@@ -575,7 +575,7 @@ export function WishlistClient({
                 setSelectMode((v) => !v);
                 setSelected(new Set());
               }}
-              className={`rounded-lg px-3 h-8 text-xs font-medium border transition ${
+              className={`hit relative rounded-lg px-3 h-8 text-xs font-medium border transition ${
                 selectMode ? "bg-indigo-500/20 border-indigo-400/60 text-white" : "bg-white/5 border-white/10 text-zinc-300 hover:border-white/20"
               }`}
             >
@@ -772,7 +772,7 @@ function Stat({ label, value }: { label: string; value: string }) {
   return (
     <div className="rounded-xl bg-black/25 px-2 py-2">
       <dd className="text-base font-semibold tabular-nums">{value}</dd>
-      <dt className="text-[11px] text-zinc-400">{label}</dt>
+      <dt className="text-xs text-zinc-400">{label}</dt>
     </div>
   );
 }

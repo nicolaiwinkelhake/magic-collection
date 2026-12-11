@@ -383,7 +383,7 @@ export function ImportForm({
             <span className="text-zinc-600 text-sm">oder</span>
 
             <label
-              className={`bg-zinc-800 border border-zinc-700 hover:border-zinc-500 transition rounded-md px-4 py-2 text-sm ${
+              className={`btn-secondary ${
                 running ? "opacity-50 pointer-events-none" : "cursor-pointer"
               }`}
             >
@@ -472,7 +472,7 @@ export function ImportForm({
                   {target === "collection" && !job.allowDuplicates && summary.skipped.items > 0 && (
                     <button
                       onClick={() => void rebookSkipped()}
-                      className="bg-zinc-800 border border-amber-500/40 hover:border-amber-400 rounded-md px-3 py-1.5 text-sm text-amber-200"
+                      className="btn-secondary border-amber-500/40 text-amber-200"
                       title="Übersprungene Zeilen erneut buchen und die Menge erhöhen"
                     >
                       Übersprungene nachbuchen ({summary.skipped.cards})
@@ -481,7 +481,7 @@ export function ImportForm({
                   {notImportedCount > 0 && (
                     <button
                       onClick={downloadNotImported}
-                      className="bg-zinc-800 border border-zinc-700 hover:border-zinc-500 rounded-md px-3 py-1.5 text-sm"
+                      className="btn-secondary"
                     >
                       Nicht importierte als CSV ({notImportedCount})
                     </button>

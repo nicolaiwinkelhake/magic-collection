@@ -126,6 +126,9 @@ supabase/
    `lib/dialogs.ts` (`confirmDialog`, `promptDialog`, `showToast`, `showError`),
    angezeigt vom `DialogHost` im Layout. Löschen mit Rückfrage nur, wenn es nicht
    rückgängig zu machen ist; sonst sofort ausführen + Einblendung „Rückgängig“.
+8. **Tippflächen**: kleine Knöpfe behalten ihre Optik, bekommen aber `hit`
+   (unsichtbare Fläche ≥ 44 px auf Touch-Geräten). Lesbarer Text mindestens
+   12 px; 10–11 px nur für Abzeichen auf Kartenbildern und die Tab-Leiste.
 
 ## Setup / Resume
 
@@ -261,7 +264,7 @@ pro Deck (nach Farbidentität und schwächsten Kategorien). Dazu Unit-Tests
 - **Usability-Fahrplan** (Analyse vom 11.12.2026): ✓ 1 Dialog-Bausteine ·
   ✓ 2 Deck-Detail (Start „Karten“, Karte hinzufügen, Suche/Filter, ⋯-Menü) ·
   ✓ 3 Deck-Übersicht · ✓ 4 Navigation („Mehr“ gruppieren, Badges) · ✓ 5 Trades nach
-  Status · 6 Feinschliff (Tippflächen, Schriftgrößen, Ladezustände).
+  Status · ✓ 6 Feinschliff (Tippflächen, Schriftgrößen, Ladezustände).
 
 ### Bewusst nicht geplant
 - Native iOS-/Android-App (Apple-Entwicklerkonto 99 €/Jahr) – PWA mit Web-Push reicht.
@@ -272,6 +275,7 @@ pro Deck (nach Farbidentität und schwächsten Kategorien). Dazu Unit-Tests
 
 ## Änderungsprotokoll (neueste zuerst)
 
+- **2026-12-11** Feinschliff: Knöpfe im alten Stil (`bg-zinc-800 … rounded-md`) auf `btn-secondary`/`btn-ghost`/`chip`/`segmented` umgestellt; erklärende Texte von 10–11 px auf 12 px (`text-xs`), Abzeichen auf Kartenbildern bleiben klein. Neue Utility `.hit` (globals.css): auf Touch-Geräten unsichtbare Tippfläche ≥ 44 px Höhe für 55 kleine Knöpfe/Links, ohne sichtbare Änderung. Ladegerüste je Seitentyp (`components/ui/Skeletons.tsx`: Deck-Übersicht, Deck-Detail, Listen) für /decks, /testdecks, /decks/[id], /trades, /friends, /loans, /news.
 - **2026-12-11** Trades nach Status: Reiter „Warten auf dich“ (rote Zahl), „Beim Partner“, „Vereinbart“, „Erledigt“ statt einer langen Verlaufsliste (`lib/tradeGroups.ts`). Start im ersten sinnvollen Reiter (dich → vereinbart → Partner → erledigt); nach Annehmen/Durchführen/Neu-Anlegen springt die Ansicht in den passenden Reiter, Rückmeldungen als Einblendung.
 - **2026-12-11** Navigation: „Mehr“ (Handy-Blatt und Desktop-Menü) in Gruppen „Sammeln & Decks“, „Freunde & Tauschen“, „Werkzeuge“ (`MORE_GROUPS` in AppNav). Rote Zähler für Trades, die auf mich warten (`pending` und `awaiting_id ?? partner_id` = ich, `lib/navBadges.ts`), und Freundschaftsanfragen an mich – am Eintrag und als Summe am „Mehr“-Knopf; neu geladen bei jedem Seitenwechsel.
 - **2026-12-11** Deck-Übersicht (/decks, /testdecks): Kopfzeile mit Anzahl, Karten gesamt und Gesamtwert; je Deck „N/100 Karten“ (gelb, wenn unvollständig), Wert und „N fehlen“ (nicht in der Sammlung, ohne Commander). Suche (Name/Commander/Partner), Farbfilter (alle gewählten Farben enthalten; Farblos exklusiv) und Sortierung Neueste/Name/Wert/Kartenzahl (gemerkt unter `decks-sort`). Daten: `lib/loadDeckOverview.ts` (Server), Logik `lib/deckOverview.ts`.

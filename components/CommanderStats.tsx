@@ -26,12 +26,12 @@ export function CommanderStats({ stats }: { stats: CommanderStatsData }) {
           <div className="flex items-end gap-1.5 h-24" role="img" aria-label={`Karten je Manawert: ${stats.curve.map((v, i) => `${i}${i === 7 ? "+" : ""}: ${v}`).join(", ")}`}>
             {stats.curve.map((v, i) => (
               <div key={i} className="flex-1 flex flex-col items-center justify-end h-full gap-1">
-                <span className="text-[10px] text-zinc-400 tabular-nums">{v || ""}</span>
+                <span className="text-[11px] text-zinc-400 tabular-nums">{v || ""}</span>
                 <div className="w-full rounded-t bg-violet-500/80" style={{ height: `${Math.max(v ? 4 : 0, (v / maxCurve) * 100)}%` }} />
               </div>
             ))}
           </div>
-          <div className="flex gap-1.5 text-[10px] text-zinc-500">
+          <div className="flex gap-1.5 text-[11px] text-zinc-500">
             {stats.curve.map((_, i) => (
               <span key={i} className="flex-1 text-center">
                 {i === 7 ? "7+" : i}
@@ -61,12 +61,12 @@ export function CommanderStats({ stats }: { stats: CommanderStatsData }) {
           <div className="flex items-end gap-2 h-16" role="img" aria-label={`Anteil je Bracket: ${stats.brackets.map((v, i) => `${i + 1}: ${pct(v, bracketTotal)} %`).join(", ")}`}>
             {stats.brackets.map((v, i) => (
               <div key={i} className="flex-1 flex flex-col items-center justify-end h-full gap-1">
-                <span className="text-[10px] text-zinc-400 tabular-nums">{pct(v, bracketTotal)} %</span>
+                <span className="text-[11px] text-zinc-400 tabular-nums">{pct(v, bracketTotal)} %</span>
                 <div className="w-full rounded-t bg-sky-500/70" style={{ height: `${Math.max(v ? 4 : 0, (v / maxBracket) * 100)}%` }} />
               </div>
             ))}
           </div>
-          <div className="flex gap-2 text-[10px] text-zinc-500">
+          <div className="flex gap-2 text-[11px] text-zinc-500">
             {stats.brackets.map((_, i) => (
               <span key={i} className="flex-1 text-center">
                 {i + 1}

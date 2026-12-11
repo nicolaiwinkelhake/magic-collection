@@ -121,7 +121,7 @@ export function CardSearch({
               </button>
               <button
                 onClick={() => pick(m, true)}
-                className="shrink-0 rounded-full border border-white/10 px-2.5 h-8 text-xs text-zinc-300 hover:bg-white/10"
+                className="hit relative shrink-0 rounded-full border border-white/10 px-2.5 h-8 text-xs text-zinc-300 hover:bg-white/10"
                 aria-label={`${m.name} hinzufügen und Druck wählen`}
               >
                 Druck…
@@ -138,7 +138,7 @@ export function CardSearch({
         <div className="flex flex-wrap gap-2">
           <span className="text-xs text-zinc-500 self-center">Meintest du:</span>
           {suggestions.map((s) => (
-            <button key={s} onClick={() => onSuggestion(s)} className="rounded-full bg-white/10 hover:bg-white/15 px-3 py-1 text-xs">
+            <button key={s} onClick={() => onSuggestion(s)} className="hit relative rounded-full bg-white/10 hover:bg-white/15 px-3 py-1 text-xs">
               {s}
             </button>
           ))}

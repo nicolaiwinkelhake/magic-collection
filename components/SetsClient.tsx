@@ -273,7 +273,7 @@ function UpcomingSets({ sets }: { sets: UpcomingSet[] }) {
                 </span>
                 <span className="shrink-0 text-right">
                   <span className="block text-xs font-medium text-violet-200">{dateDe(s.released)}</span>
-                  <span className="block text-[11px] text-zinc-500">{s.daysLeft === 1 ? "morgen" : `in ${s.daysLeft} Tagen`}{s.url ? " ↗" : ""}</span>
+                  <span className="block text-xs text-zinc-500">{s.daysLeft === 1 ? "morgen" : `in ${s.daysLeft} Tagen`}{s.url ? " ↗" : ""}</span>
                 </span>
               </>
             );
@@ -349,7 +349,7 @@ function MissingCards({ code, ownedIds, expected }: { code: string; ownedIds: st
               {p.imageUrl ? (
                 <Image src={p.imageUrl} alt={p.name} width={244} height={340} className="w-full h-auto grayscale-[40%]" />
               ) : (
-                <span className="aspect-[244/340] grid place-items-center p-1 text-center text-[10px] text-zinc-500">{p.name}</span>
+                <span className="aspect-[244/340] grid place-items-center p-1 text-center text-xs text-zinc-500">{p.name}</span>
               )}
               {wished.has(p.id) && (
                 <span className="absolute top-1.5 right-1.5 rounded-md bg-emerald-600/90 px-1 py-0.5 text-[10px] font-semibold text-white ring-1 ring-white/20" title="Auf der Wunschliste">♥</span>

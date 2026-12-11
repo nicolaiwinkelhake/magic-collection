@@ -198,3 +198,19 @@ body {
     transition-duration: 1ms !important;
   }
 }
+
+/* Größere Tippfläche für kleine Knöpfe ohne sichtbare Änderung: auf
+   Touch-Geräten reicht die unsichtbare Fläche auf etwa 44 px Höhe. */
+@layer utilities {
+  @media (pointer: coarse) {
+    .hit::before {
+      content: "";
+      position: absolute;
+      left: -4px;
+      right: -4px;
+      top: 50%;
+      height: max(100%, 44px);
+      transform: translateY(-50%);
+    }
+  }
+}

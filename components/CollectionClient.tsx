@@ -314,7 +314,7 @@ function Stat({ label, value }: { label: string; value: string }) {
   return (
     <div className="rounded-xl bg-black/25 px-2 py-2">
       <dd className="text-base font-semibold tabular-nums">{value}</dd>
-      <dt className="text-[11px] text-zinc-400">{label}</dt>
+      <dt className="text-xs text-zinc-400">{label}</dt>
     </div>
   );
 }

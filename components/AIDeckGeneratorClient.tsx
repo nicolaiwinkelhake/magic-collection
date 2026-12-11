@@ -477,7 +477,7 @@ export function AIDeckGeneratorClient() {
               <button
                 onClick={handleCreateDeck}
                 disabled={creating}
-                className="bg-emerald-700 hover:bg-emerald-600 transition rounded-md px-4 py-2 font-medium disabled:opacity-50"
+                className="btn bg-emerald-600 hover:bg-emerald-500 text-white"
               >
                 {creating ? "Deck wird erstellt..." : "Deck erstellen"}
               </button>

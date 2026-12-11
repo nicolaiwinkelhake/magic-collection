@@ -155,11 +155,11 @@ export function SwapCompare({
           <h4 className="text-sm font-semibold">Zusammenspiel mit deinem Deck</h4>
           <PairList label={add.name} tone="in" p={pIn} />
           {out && <PairList label={out.name} tone="out" p={pOut} />}
-          <p className="text-[11px] text-zinc-500">
+          <p className="text-xs text-zinc-500">
             Laut EDHREC werden diese Karten deines Decks auffällig oft zusammen mit ihr gespielt (×-Wert = wie viel häufiger als zufällig).
           </p>
         </section>
-        <p className="text-[11px] text-zinc-500">
+        <p className="text-xs text-zinc-500">
           „Spielen es“ = Anteil der EDHREC-Decks mit {commander}, die die Karte enthalten. Synergie = wie viel häufiger sie dort ist als in anderen Decks derselben Farben.
         </p>
 
@@ -250,7 +250,7 @@ export function SynergyPanel({ syn, commander, strategy }: { syn: DeckSynergy; c
       </div>
       {syn.themes.some((t) => t.count > 0) && (
         <div className="space-y-1">
-          <p className="text-[11px] text-zinc-400">Karten je Thema</p>
+          <p className="text-xs text-zinc-400">Karten je Thema</p>
           {syn.themes.map((t) => (
             <div key={t.name} className="grid grid-cols-[6.5rem_1fr_2rem] items-center gap-2 text-xs">
               <span className="truncate text-zinc-300">{t.name}</span>
@@ -260,7 +260,7 @@ export function SynergyPanel({ syn, commander, strategy }: { syn: DeckSynergy; c
               <span className="text-right tabular-nums text-zinc-400">{t.count}</span>
             </div>
           ))}
-          <p className="text-[10px] text-zinc-500">gezählt über Kreaturentyp und Kartentext – abstrakte Themen (z. B. Aggro) erkennt das nicht</p>
+          <p className="text-xs text-zinc-500">gezählt über Kreaturentyp und Kartentext – abstrakte Themen (z. B. Aggro) erkennt das nicht</p>
         </div>
       )}
       {syn.outliers.length > 0 && (
@@ -310,7 +310,7 @@ export function CompareCard({
           <span className="flex h-full items-center justify-center p-2 text-center text-xs text-zinc-400">{name}</span>
         )}
       </button>
-      <p className="text-[11px] text-zinc-500 truncate">{typeLine}</p>
+      <p className="text-xs text-zinc-500 truncate">{typeLine}</p>
     </figure>
   );
 }

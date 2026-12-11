@@ -220,10 +220,10 @@ function Friends({ onTrade }: { onTrade: (c: FriendCopy) => void }) {
                 <Thumb src={it.friends[0]?.card.image_url} alt={it.name} />
                 <div className="min-w-0 flex-1">
                   <p className="text-sm font-medium truncate">{it.name}</p>
-                  <p className="text-[11px] text-zinc-400 truncate">{it.reason}</p>
+                  <p className="text-xs text-zinc-400 truncate">{it.reason}</p>
                   <div className="mt-1 flex flex-wrap gap-1">
                     {Array.from(new Map(it.friends.map((f) => [f.ownerId, f])).values()).map((f) => (
-                      <button key={f.ownerId} onClick={() => onTrade(f)} className="press rounded-full bg-indigo-500/20 text-indigo-200 px-2.5 py-0.5 text-[11px] font-medium ring-1 ring-inset ring-indigo-400/40">
+                      <button key={f.ownerId} onClick={() => onTrade(f)} className="hit relative press rounded-full bg-indigo-500/20 text-indigo-200 px-2.5 py-0.5 text-[11px] font-medium ring-1 ring-inset ring-indigo-400/40">
                         {f.ownerName} · Trade
                       </button>
                     ))}
@@ -278,7 +278,7 @@ function Synergies({ onTrade }: { onTrade: (c: FriendCopy) => void }) {
                 <Thumb src={u.image} alt={u.name} />
                 <div className="min-w-0 flex-1">
                   <p className="text-sm font-medium truncate">{u.name}</p>
-                  <p className="text-[11px] text-zinc-400 truncate">
+                  <p className="text-xs text-zinc-400 truncate">
                     passt in <Link href={`/decks/${u.deckId}`} className="text-indigo-300">{u.deck}</Link> · in {pct(u.inclusion)} der Decks
                     {u.synergy >= 0.1 && ` · Synergie +${Math.round(u.synergy * 100)} %`}
                   </p>
@@ -305,7 +305,7 @@ function Synergies({ onTrade }: { onTrade: (c: FriendCopy) => void }) {
             {data.complete.map((c, i) => (
               <li key={i} className="surface p-3">
                 <p className="text-sm font-medium">{c.cards.join(" + ")}</p>
-                <p className="text-[11px] text-zinc-400">
+                <p className="text-xs text-zinc-400">
                   {c.produces.join(" · ") || "Combo"}
                   {c.inDeck ? <span className="text-emerald-300"> · steckt in „{c.inDeck}“</span> : <span className="text-amber-300"> · in keinem Deck vereint</span>}
                 </p>
@@ -326,14 +326,14 @@ function Synergies({ onTrade }: { onTrade: (c: FriendCopy) => void }) {
                   <p className="text-sm">
                     {c.cards.filter((n) => n !== c.missing).join(" + ")} <span className="font-semibold text-indigo-200">+ {c.missing}</span>
                   </p>
-                  <p className="text-[11px] text-zinc-400">{c.produces.join(" · ")}</p>
+                  <p className="text-xs text-zinc-400">{c.produces.join(" · ")}</p>
                   <div className="mt-1 flex flex-wrap gap-1">
                     {Array.from(new Map(c.friends.map((f) => [f.ownerId, f])).values()).map((f) => (
-                      <button key={f.ownerId} onClick={() => onTrade(f)} className="press rounded-full bg-indigo-500/20 text-indigo-200 px-2.5 py-0.5 text-[11px] font-medium ring-1 ring-inset ring-indigo-400/40">
+                      <button key={f.ownerId} onClick={() => onTrade(f)} className="hit relative press rounded-full bg-indigo-500/20 text-indigo-200 px-2.5 py-0.5 text-[11px] font-medium ring-1 ring-inset ring-indigo-400/40">
                         {f.ownerName} hat sie · Trade
                       </button>
                     ))}
-                    <a href={cardmarket(c.missing)} target="_blank" rel="noopener noreferrer" className="rounded-full bg-white/[0.06] text-zinc-300 px-2 py-0.5 text-[11px]">
+                    <a href={cardmarket(c.missing)} target="_blank" rel="noopener noreferrer" className="hit relative rounded-full bg-white/[0.06] text-zinc-300 px-2 py-0.5 text-[11px]">
                       {c.missingEur != null ? `≈ ${formatEur(c.missingEur)}` : "kaufen"} ↗
                     </a>
                   </div>
@@ -343,7 +343,7 @@ function Synergies({ onTrade }: { onTrade: (c: FriendCopy) => void }) {
           </ul>
         </div>
       )}
-      <p className="text-[11px] text-zinc-500">Combos von Commander Spellbook; geprüft wurden {data.poolSize} Karten (Deckkarten zuerst, dann die wertvollsten).</p>
+      <p className="text-xs text-zinc-500">Combos von Commander Spellbook; geprüft wurden {data.poolSize} Karten (Deckkarten zuerst, dann die wertvollsten).</p>
     </section>
   );
 }
@@ -411,7 +411,7 @@ function NewDeck() {
                   <Link href={commanderHref(c.name)} className="font-semibold leading-tight hover:text-indigo-300">
                     {c.name}
                   </Link>
-                  {c.hasDeck && <span className="shrink-0 rounded-full bg-indigo-500/20 text-indigo-200 px-2 py-0.5 text-[10px]">Deck vorhanden</span>}
+                  {c.hasDeck && <span className="shrink-0 rounded-full bg-indigo-500/20 text-indigo-200 px-2 py-0.5 text-[11px]">Deck vorhanden</span>}
                 </div>
                 <div className="h-2 rounded-full bg-white/[0.06] overflow-hidden">
                   <div className="h-full rounded-full bg-gradient-to-r from-emerald-400 to-teal-300" style={{ width: `${Math.round(c.coverage * 100)}%` }} />
@@ -420,8 +420,8 @@ function NewDeck() {
                   {pct(c.coverage)} abgedeckt · {c.owned}/{c.total} typische Karten
                   {c.friends > 0 && <span className="text-indigo-300"> · {c.friends} bei Freunden</span>}
                 </p>
-                {c.themes.length > 0 && <p className="text-[11px] text-zinc-500 truncate">Themen: {c.themes.join(", ")}</p>}
-                {c.topMissing.length > 0 && <p className="text-[11px] text-zinc-500 truncate">Fehlt z. B.: {c.topMissing.slice(0, 3).join(", ")}</p>}
+                {c.themes.length > 0 && <p className="text-xs text-zinc-500 truncate">Themen: {c.themes.join(", ")}</p>}
+                {c.topMissing.length > 0 && <p className="text-xs text-zinc-500 truncate">Fehlt z. B.: {c.topMissing.slice(0, 3).join(", ")}</p>}
               </div>
             </li>
           ))}
