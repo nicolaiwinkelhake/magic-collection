@@ -153,12 +153,13 @@ export function DeckCoachPanel({
       {showForm && (
         <div className="space-y-2 rounded-md border border-zinc-800 p-3">
           <div className="flex flex-wrap items-center gap-3 text-sm">
-            <div className="flex rounded overflow-hidden border border-zinc-700" role="group" aria-label="Modus">
+            <div className="segmented" role="group" aria-label="Modus">
               {(Object.keys(MODE_LABEL) as Params["mode"][]).map((key) => (
                 <button
                   key={key}
                   onClick={() => setMode(key)}
-                  className={`px-2 py-1 ${mode === key ? "bg-indigo-600" : "bg-zinc-800 hover:bg-zinc-700"}`}
+                  aria-pressed={mode === key}
+                  className={`segment ${mode === key ? "segment-active" : ""}`}
                 >
                   {MODE_LABEL[key]}
                 </button>

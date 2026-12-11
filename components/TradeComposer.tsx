@@ -263,7 +263,7 @@ export function Row({ item, onQty }: { item: Basket[number]; onQty: (q: number) 
         </span>
       </span>
       <span className="flex items-center gap-1 rounded-full bg-black/30 p-1 shrink-0">
-        <button onClick={() => onQty(qty - 1)} aria-label={qty === 1 ? `${card.name} entfernen` : `${card.name} weniger`} className="grid place-items-center w-7 h-7 rounded-full bg-white/10 text-sm">
+        <button onClick={() => onQty(qty - 1)} aria-label={qty === 1 ? `${card.name} entfernen` : `${card.name} weniger`} className="hit relative grid place-items-center w-7 h-7 rounded-full bg-white/10 text-sm">
           {qty === 1 ? "✕" : "−"}
         </button>
         <span className="w-6 text-center text-sm tabular-nums" aria-label="Anzahl">
@@ -273,7 +273,7 @@ export function Row({ item, onQty }: { item: Basket[number]; onQty: (q: number) 
           onClick={() => onQty(qty + 1)}
           disabled={qty >= card.quantity}
           aria-label={`${card.name} mehr`}
-          className="grid place-items-center w-7 h-7 rounded-full bg-white/10 text-sm disabled:opacity-30"
+          className="hit relative grid place-items-center w-7 h-7 rounded-full bg-white/10 text-sm disabled:opacity-30"
         >
           +
         </button>

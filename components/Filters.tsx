@@ -195,7 +195,7 @@ export function Filters({
             type="button"
             onClick={() => set({ desc: !desc })}
             aria-label={desc ? "Absteigend – auf aufsteigend umstellen" : "Aufsteigend – auf absteigend umstellen"}
-            className="grid place-items-center w-7 h-7 rounded-full bg-white/5 border border-white/10 text-indigo-200 font-semibold"
+            className="hit relative grid place-items-center w-7 h-7 rounded-full bg-white/5 border border-white/10 text-indigo-200 font-semibold"
           >
             {desc ? "↓" : "↑"}
           </button>
@@ -264,7 +264,7 @@ function SearchField({
         onClick={() => set({ inText: !state.inText })}
         aria-pressed={!!state.inText}
         title="Auch in Typzeile und Regeltext (englisch) suchen, z. B. „flying“"
-        className={`absolute right-1.5 top-1/2 -translate-y-1/2 h-8 px-2.5 rounded-lg text-xs font-medium whitespace-nowrap border transition ${
+        className={`hit absolute right-1.5 top-1/2 -translate-y-1/2 h-8 px-2.5 rounded-lg text-xs font-medium whitespace-nowrap border transition ${
           state.inText
             ? "bg-indigo-500/25 border-indigo-400/60 text-indigo-100"
             : "bg-white/5 border-white/10 text-zinc-400 hover:text-zinc-200"

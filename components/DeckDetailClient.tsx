@@ -954,17 +954,17 @@ export function DeckDetailClient({
                     {(c.ownedQuantity > 0 || c.usedInDecks.length > 0 || c.friendsOwning.length > 0) && (
                       <div className="p-1.5 space-y-1 bg-zinc-950">
                         {c.ownedQuantity > 0 && (
-                          <p className="text-[10px] leading-tight text-emerald-400">
+                          <p className="text-xs leading-tight text-emerald-400">
                             In Sammlung ×{c.ownedQuantity}
                           </p>
                         )}
                         {c.usedInDecks.length > 0 && (
-                          <p className="text-[10px] leading-tight text-amber-400">
+                          <p className="text-xs leading-tight text-amber-400">
                             Auch in: {c.usedInDecks.join(", ")}
                           </p>
                         )}
                         {c.friendsOwning.map((f) => (
-                          <p key={f.friendEmail} className="text-[10px] leading-tight text-indigo-300">
+                          <p key={f.friendEmail} className="text-xs leading-tight text-indigo-300">
                             Bei {f.friendEmail} ×{f.quantity}
                           </p>
                         ))}
@@ -1244,7 +1244,7 @@ export function DeckDetailClient({
                               onClick={() => removeDeckCard(card.id, card.name)}
                               title={count > 1 ? "Eine Kopie aus dem Deck entfernen" : "Aus Deck entfernen"}
                               aria-label={`${card.name} aus dem Deck entfernen`}
-                              className="shrink-0 grid place-items-center w-8 h-8 rounded-full text-zinc-500 hover:text-white hover:bg-red-600/80 transition"
+                              className="hit relative shrink-0 grid place-items-center w-8 h-8 rounded-full text-zinc-500 hover:text-white hover:bg-red-600/80 transition"
                             >
                               ✕
                             </button>
@@ -1301,7 +1301,7 @@ export function DeckDetailClient({
                               onClick={() => removeDeckCard(card.id, card.name)}
                               title={count > 1 ? "Eine Kopie aus dem Deck entfernen" : "Aus Deck entfernen"}
                               aria-label={`${card.name} aus dem Deck entfernen`}
-                              className="absolute top-1.5 left-1.5 z-10 bg-black/60 hover:bg-red-600 transition rounded-full w-6 h-6 text-xs opacity-70 hover:opacity-100"
+                              className="hit absolute top-1.5 left-1.5 z-10 bg-black/60 hover:bg-red-600 transition rounded-full w-6 h-6 text-xs opacity-70 hover:opacity-100"
                             >
                               ✕
                             </button>

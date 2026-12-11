@@ -216,7 +216,7 @@ export function DeckSideboard({
             aria-label="Kartenliste für das Side Deck"
             className="w-full rounded-xl bg-white/5 border border-white/10 p-3 text-sm outline-none focus:border-indigo-400/70 placeholder:text-zinc-600"
           />
-          <p className="text-[11px] text-zinc-500">Eine Karte pro Zeile, wie beim Deck-Import. Kopierte Listen aus Moxfield, Archidekt & Co. gehen auch.</p>
+          <p className="text-xs text-zinc-500">Eine Karte pro Zeile, wie beim Deck-Import. Kopierte Listen aus Moxfield, Archidekt & Co. gehen auch.</p>
           <label className="flex items-start gap-2 text-sm cursor-pointer">
             <input type="checkbox" checked={toCollection} onChange={(e) => setToCollection(e.target.checked)} disabled={busy} className="rounded mt-0.5" />
             <span>
@@ -286,7 +286,7 @@ export function DeckSideboard({
                   onClick={() => void call("PATCH", { ids: [c.id], to: "main" }, `${c.name} ins Deck verschoben`)}
                   aria-label={`${c.name} ins Deck verschieben`}
                   title="Ins Deck verschieben"
-                  className="shrink-0 grid place-items-center w-8 h-8 rounded-full bg-white/5 text-zinc-300 hover:text-white hover:bg-indigo-500/40 transition disabled:opacity-40"
+                  className="hit relative shrink-0 grid place-items-center w-8 h-8 rounded-full bg-white/5 text-zinc-300 hover:text-white hover:bg-indigo-500/40 transition disabled:opacity-40"
                 >
                   ↑
                 </button>
@@ -296,7 +296,7 @@ export function DeckSideboard({
                   onClick={() => void call("DELETE", { ids: [c.id] }, `${c.name} aus dem Side Deck entfernt`)}
                   aria-label={`${c.name} aus dem Side Deck entfernen`}
                   title={group.length > 1 ? "Eine Kopie entfernen" : "Entfernen"}
-                  className="shrink-0 grid place-items-center w-8 h-8 rounded-full text-zinc-500 hover:text-white hover:bg-red-600/80 transition disabled:opacity-40"
+                  className="hit relative shrink-0 grid place-items-center w-8 h-8 rounded-full text-zinc-500 hover:text-white hover:bg-red-600/80 transition disabled:opacity-40"
                 >
                   ✕
                 </button>

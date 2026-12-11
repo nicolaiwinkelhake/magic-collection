@@ -85,7 +85,7 @@ export function CommanderRanking({ mine, top, rankedUpTo }: { mine: RankedComman
               onClick={() => toggle(c.key)}
               aria-pressed={colors.has(c.key)}
               aria-label={c.label}
-              className={`grid place-items-center w-8 h-8 rounded-full transition ${colors.has(c.key) ? "ring-2 ring-violet-300" : "opacity-50"}`}
+              className={`hit relative grid place-items-center w-8 h-8 rounded-full transition ${colors.has(c.key) ? "ring-2 ring-violet-300" : "opacity-50"}`}
             >
               <ManaPip symbol={c.key} size="lg" title={c.label} />
             </button>
