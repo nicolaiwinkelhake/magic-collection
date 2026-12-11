@@ -43,19 +43,19 @@ export function PlaytestClient({ cards }: { cards: PlaytestCard[] }) {
             <button
               onClick={doDraw}
               disabled={game.library.length === 0}
-              className="bg-zinc-700 hover:bg-zinc-600 transition rounded-md px-3 py-1.5 text-sm disabled:opacity-50"
+              className="btn-secondary"
             >
               Nachziehen
             </button>
             <button
               onClick={doMulligan}
-              className="bg-amber-700/70 hover:bg-amber-600 transition rounded-md px-3 py-1.5 text-sm"
+              className="btn-secondary border-amber-500/40 text-amber-200"
             >
               Mulligan
             </button>
             <button
               onClick={start}
-              className="bg-zinc-800 hover:bg-zinc-700 transition rounded-md px-3 py-1.5 text-sm"
+              className="btn-ghost"
             >
               Neu
             </button>
@@ -121,7 +121,7 @@ export function PlaytestClient({ cards }: { cards: PlaytestCard[] }) {
                     className="w-full h-auto"
                   />
                 ) : (
-                  <div className="aspect-[244/340] flex items-center justify-center text-[10px] text-zinc-500 p-1 text-center">
+                  <div className="aspect-[244/340] flex items-center justify-center text-xs text-zinc-500 p-1 text-center">
                     {c.name}
                   </div>
                 )}

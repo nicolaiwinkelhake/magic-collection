@@ -60,7 +60,7 @@ export function CardViewToggle({
           aria-pressed={mode === key}
           aria-label={VIEW_LABEL[key]}
           title={VIEW_LABEL[key]}
-          className={`grid place-items-center w-8 h-7 rounded-md transition ${
+          className={`hit relative grid place-items-center w-8 h-7 rounded-md transition ${
             mode === key ? "bg-white/15 text-white" : "text-zinc-500 hover:text-zinc-200"
           }`}
         >

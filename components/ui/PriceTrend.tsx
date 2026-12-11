@@ -76,7 +76,7 @@ export function PriceTrend({
       onClick={next}
       title={hint}
       aria-label={change ? `${formatPercent(change.percent)} ${period.label}. ${hint}` : hint}
-      className={`mt-2 inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold tabular-nums transition active:scale-95 ${tone}`}
+      className={`hit relative mt-2 inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold tabular-nums transition active:scale-95 ${tone}`}
     >
       {change ? (
         <>

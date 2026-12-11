@@ -452,9 +452,9 @@ function CardRow({
           </select>
           {c.quantity > 1 && (
             <span className="inline-flex items-center rounded-lg bg-white/[0.06] border border-white/10 h-8 text-xs" aria-label="Menge im Verkauf">
-              <button className="w-6 h-full" disabled={q <= 1} onClick={() => onQty(e, q - 1)} aria-label="Eine weniger">−</button>
+              <button className="hit relative w-6 h-full" disabled={q <= 1} onClick={() => onQty(e, q - 1)} aria-label="Eine weniger">−</button>
               <span className="tabular-nums px-0.5" title={`${q} von ${c.quantity} im Verkauf`}>{q}/{c.quantity}</span>
-              <button className="w-6 h-full" disabled={q >= c.quantity} onClick={() => onQty(e, q + 1 >= c.quantity ? null : q + 1)} aria-label="Eine mehr">+</button>
+              <button className="hit relative w-6 h-full" disabled={q >= c.quantity} onClick={() => onQty(e, q + 1 >= c.quantity ? null : q + 1)} aria-label="Eine mehr">+</button>
             </span>
           )}
           <span className="flex-1 min-w-0" />
@@ -489,7 +489,7 @@ function PriceInput({ value, suggestion, onSave, label }: { value: number | null
         />
         <span className="text-xs text-zinc-500">€</span>
       </span>
-      {value == null && suggestion != null && <span className="block mt-0.5 text-[10px] text-zinc-500">Vorschlag</span>}
+      {value == null && suggestion != null && <span className="block mt-0.5 text-xs text-zinc-500">Vorschlag</span>}
     </label>
   );
 }
@@ -578,17 +578,17 @@ function CardmarketTab({
             priceSlot={<PriceInput value={e.asking_price} suggestion={cardmarketSuggestion(e.card)} onSave={(p) => onPrice(e, p)} label={`Preis für ${e.card.name}`} />}
             actions={
               <>
-                <a href={cmLink(e.card)} target="_blank" rel="noreferrer" title="Auf Cardmarket öffnen" aria-label={`${e.card.name} auf Cardmarket öffnen`} className="h-8 inline-flex items-center rounded-lg px-2.5 text-xs bg-indigo-500/15 text-indigo-200 border border-indigo-400/30">
+                <a href={cmLink(e.card)} target="_blank" rel="noreferrer" title="Auf Cardmarket öffnen" aria-label={`${e.card.name} auf Cardmarket öffnen`} className="hit relative h-8 inline-flex items-center rounded-lg px-2.5 text-xs bg-indigo-500/15 text-indigo-200 border border-indigo-400/30">
                   CM ↗
                 </a>
                 <button
-                  className="h-8 rounded-lg px-2.5 text-xs bg-emerald-500/15 text-emerald-300 border border-emerald-400/30"
+                  className="hit relative h-8 rounded-lg px-2.5 text-xs bg-emerald-500/15 text-emerald-300 border border-emerald-400/30"
                   disabled={busy}
                   onClick={() => onSell([{ entry_id: e.id, quantity: qtyOf(e), price: priceOf(e) }], `${e.card.name} als verkauft gebucht`)}
                 >
                   Verkauft
                 </button>
-                <button className="h-8 w-8 rounded-lg text-zinc-500 hover:text-white" title="Aus dem Verkauf nehmen" aria-label={`${e.card.name} aus dem Verkauf nehmen`} onClick={() => onRemove(e)}>
+                <button className="hit relative h-8 w-8 rounded-lg text-zinc-500 hover:text-white" title="Aus dem Verkauf nehmen" aria-label={`${e.card.name} aus dem Verkauf nehmen`} onClick={() => onRemove(e)}>
                   ✕
                 </button>
               </>
@@ -676,7 +676,7 @@ function KleinanzeigenTab({
                         <option key={ad.id} value={ad.id}>{ad.name}</option>
                       ))}
                     </select>
-                    <button className="h-8 w-8 rounded-lg text-zinc-500 hover:text-white" aria-label={`${e.card.name} aus dem Verkauf nehmen`} onClick={() => onRemove(e)}>✕</button>
+                    <button className="hit relative h-8 w-8 rounded-lg text-zinc-500 hover:text-white" aria-label={`${e.card.name} aus dem Verkauf nehmen`} onClick={() => onRemove(e)}>✕</button>
                   </>
                 }
               />
@@ -862,10 +862,10 @@ function AdCard({
                     onOpen={(x) => onOpen(entries, x)}
                     actions={
                       <>
-                        <button className="h-8 rounded-lg px-2.5 text-xs bg-emerald-500/15 text-emerald-300 border border-emerald-400/30" disabled={busy} onClick={() => soldOne(e)}>
+                        <button className="hit relative h-8 rounded-lg px-2.5 text-xs bg-emerald-500/15 text-emerald-300 border border-emerald-400/30" disabled={busy} onClick={() => soldOne(e)}>
                           Verkauft
                         </button>
-                        <button className="h-8 w-8 rounded-lg text-zinc-500 hover:text-white" aria-label={`${e.card.name} aus der Anzeige nehmen`} onClick={() => onRemove(e)}>✕</button>
+                        <button className="hit relative h-8 w-8 rounded-lg text-zinc-500 hover:text-white" aria-label={`${e.card.name} aus der Anzeige nehmen`} onClick={() => onRemove(e)}>✕</button>
                       </>
                     }
                   />

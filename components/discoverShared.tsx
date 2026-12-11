@@ -55,7 +55,7 @@ export function Thumb({ src, alt, w = 40 }: { src: string | null | undefined; al
 export function SourceBadge({ add, onTrade }: { add: SwapIn; onTrade: (c: FriendCopy) => void }) {
   // Preis + Cardmarket immer zeigen – auch wenn man (oder ein Freund) die Karte hat
   const price = (
-    <a href={cardmarket(add.name)} target="_blank" rel="noopener noreferrer" className="rounded-full bg-white/[0.06] text-zinc-300 px-2 py-0.5 text-[11px] whitespace-nowrap">
+    <a href={cardmarket(add.name)} target="_blank" rel="noopener noreferrer" className="hit relative rounded-full bg-white/[0.06] text-zinc-300 px-2 py-0.5 text-[11px] whitespace-nowrap">
       {add.eur != null ? `≈ ${formatEur(add.eur)}` : "Cardmarket"} ↗
     </a>
   );
@@ -69,7 +69,7 @@ export function SourceBadge({ add, onTrade }: { add: SwapIn; onTrade: (c: Friend
   if (add.source === "friend" && add.friend)
     return (
       <span className="inline-flex flex-wrap items-center justify-end gap-1.5">
-        <button onClick={() => onTrade(add.friend!)} className="press rounded-full bg-indigo-500/20 text-indigo-200 px-2.5 py-0.5 text-[11px] font-medium ring-1 ring-inset ring-indigo-400/40 whitespace-nowrap">
+        <button onClick={() => onTrade(add.friend!)} className="hit relative press rounded-full bg-indigo-500/20 text-indigo-200 px-2.5 py-0.5 text-[11px] font-medium ring-1 ring-inset ring-indigo-400/40 whitespace-nowrap">
           {add.friend.ownerName} hat sie · Trade
         </button>
         {price}

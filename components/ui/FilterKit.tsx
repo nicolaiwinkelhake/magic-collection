@@ -116,7 +116,7 @@ export function FilterSection({ title, note, children }: { title: string; note?:
     <section className="py-3 border-b border-white/[0.06] last:border-0">
       <h3 className="text-xs text-zinc-400 mb-2">{title}</h3>
       {children}
-      {note && <p className="mt-1.5 text-[11px] text-zinc-500">{note}</p>}
+      {note && <p className="mt-1.5 text-xs text-zinc-500">{note}</p>}
     </section>
   );
 }

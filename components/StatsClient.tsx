@@ -56,7 +56,7 @@ function MoverList({ title, items, tone, empty, onOpen }: { title: string; items
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-sm font-medium">
                   {m.name}
-                  {m.foil && <span className="ml-1 text-[10px] text-amber-300">Foil</span>}
+                  {m.foil && <span className="ml-1 text-[11px] text-amber-300">Foil</span>}
                 </span>
                 <span className="block text-xs text-zinc-500 truncate">
                   {m.set_code ? `${m.set_code.toUpperCase()} · ` : ""}
@@ -185,7 +185,7 @@ export function StatsClient({
             <div className="rounded-xl bg-white/[0.04] border border-white/[0.06] p-2.5">
               <dt className="text-xs text-zinc-500">Gesamtwert {sinceLabel}</dt>
               <dd className="font-semibold tabular-nums">{signedEur(totalDelta)}</dd>
-              <dd className="text-[11px] text-zinc-500">
+              <dd className="text-xs text-zinc-500">
                 {(() => {
                   // Anteil, der nicht aus Preisänderungen kommt: neue/entfernte Karten oder erstmals bepreiste
                   const rest = change ? totalDelta - change.delta : null;
@@ -204,7 +204,7 @@ export function StatsClient({
               <dd className={`font-semibold tabular-nums whitespace-nowrap ${change.delta > 0 ? "text-emerald-400" : change.delta < 0 ? "text-rose-400" : "text-zinc-300"}`}>
                 {signedEur(change.delta)} ({formatPercent(change.percent)})
               </dd>
-              <dd className="text-[11px] text-zinc-500">nur durch Preise, ohne neue Karten</dd>
+              <dd className="text-xs text-zinc-500">nur durch Preise, ohne neue Karten</dd>
             </div>
           )}
         </dl>

@@ -193,7 +193,7 @@ export function TradeEditor({
                         })
                       }
                       aria-label={off ? `${i.name} behalten` : `${i.name} entfernen`}
-                      className="shrink-0 grid place-items-center w-8 h-8 rounded-full bg-white/10 text-sm"
+                      className="hit relative shrink-0 grid place-items-center w-8 h-8 rounded-full bg-white/10 text-sm"
                     >
                       {off ? "↶" : "✕"}
                     </button>
@@ -235,7 +235,7 @@ export function TradeEditor({
                       )
                     }
                     aria-label={back ? `${i.name} doch nicht wieder anbieten` : `${i.name} wieder in den Trade nehmen`}
-                    className="shrink-0 grid place-items-center w-8 h-8 rounded-full bg-white/10 text-sm"
+                    className="hit relative shrink-0 grid place-items-center w-8 h-8 rounded-full bg-white/10 text-sm"
                   >
                     {back ? "↶" : "+"}
                   </button>

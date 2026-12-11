@@ -388,7 +388,7 @@ export function CommanderClient({
                 key={t.name}
                 href={`#theme-${i}`}
                 title={t.description}
-                className="rounded-full bg-zinc-800 hover:bg-zinc-700 px-3 py-1 text-sm"
+                className="chip"
               >
                 {t.name}
               </a>
@@ -621,7 +621,7 @@ export function CommanderClient({
           <h2 className="font-medium text-lg">Ähnliche Commander</h2>
           <div className="flex flex-wrap gap-2">
             {data.edhrec.similar.map((n) => (
-              <Link key={n} href={`/commanders/${encodeURIComponent(n)}`} className="rounded-full bg-zinc-800 hover:bg-zinc-700 px-3 py-1 text-sm">
+              <Link key={n} href={`/commanders/${encodeURIComponent(n)}`} className="chip">
                 {n}
               </Link>
             ))}
@@ -787,8 +787,8 @@ function CardLine({
         <span className="min-w-0 flex-1">
           <span className="flex items-center gap-1.5 min-w-0">
             <span className="truncate text-sm font-medium">{card.name}</span>
-            {card.gameChanger && <span className="shrink-0 text-[10px] text-amber-400" title="Game Changer">GC</span>}
-            {card.salt !== undefined && card.salt >= SALT_SHOW && <span className="shrink-0 text-[10px] text-orange-300 tabular-nums" title="Salt: nervt Mitspieler (0–4)">🧂{saltText(card.salt)}</span>}
+            {card.gameChanger && <span className="shrink-0 text-[11px] text-amber-400" title="Game Changer">GC</span>}
+            {card.salt !== undefined && card.salt >= SALT_SHOW && <span className="shrink-0 text-[11px] text-orange-300 tabular-nums" title="Salt: nervt Mitspieler (0–4)">🧂{saltText(card.salt)}</span>}
           </span>
           <span className="block truncate text-xs text-zinc-400 tabular-nums">
             {pct !== null && <>in {pct} % der Decks</>}

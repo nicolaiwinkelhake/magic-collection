@@ -206,7 +206,7 @@ export function AppNav({ email }: { email: string | null }) {
                   <div className="absolute left-0 z-10 mt-2 w-64 rounded-2xl border border-white/10 bg-zinc-900 p-1.5 shadow-2xl shadow-black/60 animate-fade-up">
                     {MORE_GROUPS.map((g) => (
                       <div key={g.title} className="py-1 first:pt-0">
-                        <p className="px-3 pt-1 pb-1 text-[11px] font-semibold uppercase tracking-wide text-zinc-500">{g.title}</p>
+                        <p className="px-3 pt-1 pb-1 text-xs font-semibold uppercase tracking-wide text-zinc-500">{g.title}</p>
                         {g.links.map((l) => (
                           <Link key={l.href} href={l.href} className={desktopLink(l.href)}>
                             <Icon name={l.icon} className="w-4 h-4" />

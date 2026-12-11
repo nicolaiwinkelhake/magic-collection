@@ -61,11 +61,11 @@ function Help({ children }: { children: ReactNode }) {
         onClick={() => setOpen((o) => !o)}
         aria-expanded={open}
         aria-label="Erklärung"
-        className="inline-grid place-items-center w-5 h-5 rounded-full border border-white/20 text-[11px] text-zinc-400 align-middle"
+        className="hit relative inline-grid place-items-center w-5 h-5 rounded-full border border-white/20 text-[11px] text-zinc-400 align-middle"
       >
         ?
       </button>
-      {open && <span className="block mt-1 text-[11px] leading-snug font-normal text-zinc-400">{children}</span>}
+      {open && <span className="block mt-1 text-xs leading-snug font-normal text-zinc-400">{children}</span>}
     </>
   );
 }
@@ -269,7 +269,7 @@ export function DeckAnalysisClient({ id }: { id: string }) {
           <div className="min-w-0 flex-1">
             <h1 className="text-xl font-bold tracking-tight truncate">{data.deck.name}</h1>
             <p className="text-xs text-zinc-400 truncate">{data.deck.commander}</p>
-            <p className="mt-1 text-[11px] text-zinc-400">
+            <p className="mt-1 text-xs text-zinc-400">
               Gerüst {health.score}
               {data.synergy ? ` · Stimmigkeit ${data.synergy.score}` : ""}{" "}
               <Help>
@@ -279,7 +279,7 @@ export function DeckAnalysisClient({ id }: { id: string }) {
           </div>
           <div className="text-center">
             <ScoreRing score={data.overall} tone={label.tone} />
-            <p className="text-[10px] text-zinc-400 mt-0.5">{label.label}</p>
+            <p className="text-xs text-zinc-400 mt-0.5">{label.label}</p>
           </div>
         </div>
         {data.steps.length > 0 ? (
@@ -341,7 +341,7 @@ export function DeckAnalysisClient({ id }: { id: string }) {
               ))}
             </ul>
             <div className="w-28">
-              <p className="text-[11px] text-zinc-400 mb-1">Kurve · Ø {health.avgCmc.toFixed(1).replace(".", ",")}</p>
+              <p className="text-xs text-zinc-400 mb-1">Kurve · Ø {health.avgCmc.toFixed(1).replace(".", ",")}</p>
               <div className="flex items-end gap-1 h-16" aria-label="Manakurve">
                 {health.curve.map((n, i) => (
                   <div key={i} className="flex-1 flex flex-col items-center justify-end h-full">
@@ -351,7 +351,7 @@ export function DeckAnalysisClient({ id }: { id: string }) {
                 ))}
               </div>
             </div>
-            {health.unknownRoles > 5 && <p className="col-span-2 text-[11px] text-zinc-500">Rollen für {health.unknownRoles} Karten werden noch ermittelt – Werte können steigen.</p>}
+            {health.unknownRoles > 5 && <p className="col-span-2 text-xs text-zinc-500">Rollen für {health.unknownRoles} Karten werden noch ermittelt – Werte können steigen.</p>}
           </div>
 
           <div className="surface p-3 space-y-3">
@@ -409,7 +409,7 @@ export function DeckAnalysisClient({ id }: { id: string }) {
                   </li>
                 ))}
               </ul>
-              {mana.lands < 20 && <p className="text-[11px] text-zinc-500">Erst Länder ergänzen – danach ist der Farb-Check aussagekräftig.</p>}
+              {mana.lands < 20 && <p className="text-xs text-zinc-500">Erst Länder ergänzen – danach ist der Farb-Check aussagekräftig.</p>}
             </div>
           )}
         </section>
@@ -462,7 +462,7 @@ export function DeckAnalysisClient({ id }: { id: string }) {
                         <span className="text-sm font-medium truncate">+ {s.in.name}</span>
                         <RoleTag roles={s.in.roles} typeLine={s.in.typeLine} tone="in" />
                       </span>
-                      <span className="block text-[11px] text-zinc-400 truncate">{s.in.reason}</span>
+                      <span className="block text-xs text-zinc-400 truncate">{s.in.reason}</span>
                     </span>
                     <span className="text-zinc-500 text-lg" aria-hidden>
                       ›
@@ -471,7 +471,7 @@ export function DeckAnalysisClient({ id }: { id: string }) {
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <SourceBadge add={s.in} onTrade={requestTrade} />
                     <span className="flex gap-1.5">
-                      <button onClick={() => setKeep(s.out.id, s.out.name, true)} disabled={!!busy || !s.out.id} className="btn-ghost h-8 px-2.5 text-xs" title={`${s.out.name} nicht mehr zum Rausnehmen vorschlagen`}>
+                      <button onClick={() => setKeep(s.out.id, s.out.name, true)} disabled={!!busy || !s.out.id} className="hit relative btn-ghost h-8 px-2.5 text-xs" title={`${s.out.name} nicht mehr zum Rausnehmen vorschlagen`}>
                         Behalten
                       </button>
                       <ActionButton add={s.in} owned={owned(s.in)} wished={wished.has(s.in.name)} busy={busy} onUse={() => applySwap(s.out, s.in)} onWish={() => wish(s.in)} label="Tauschen" />
@@ -505,9 +505,9 @@ export function DeckAnalysisClient({ id }: { id: string }) {
                     <Thumb src={x.out.image} alt={x.out.name} w={28} />
                     <span className="min-w-0 flex-1">
                       <span className="block text-sm truncate">{x.out.name}</span>
-                      <span className="block text-[11px] text-zinc-500 truncate">{x.out.reason}</span>
+                      <span className="block text-xs text-zinc-500 truncate">{x.out.reason}</span>
                     </span>
-                    <button onClick={() => setKeep(x.out.id, x.out.name, true)} disabled={!!busy || !x.out.id} className="btn-ghost h-8 px-2.5 text-xs">
+                    <button onClick={() => setKeep(x.out.id, x.out.name, true)} disabled={!!busy || !x.out.id} className="hit relative btn-ghost h-8 px-2.5 text-xs">
                       Behalten
                     </button>
                   </li>
@@ -515,7 +515,7 @@ export function DeckAnalysisClient({ id }: { id: string }) {
               </ul>
             </details>
           )}
-          {data.sharing === 0 && <p className="text-[11px] text-zinc-500">Tipp: Teilen Freunde ihre Sammlung mit dir, siehst du auch, wer die Karten hat.</p>}
+          {data.sharing === 0 && <p className="text-xs text-zinc-500">Tipp: Teilen Freunde ihre Sammlung mit dir, siehst du auch, wer die Karten hat.</p>}
         </section>
       )}
 
@@ -563,7 +563,7 @@ export function DeckAnalysisClient({ id }: { id: string }) {
             </div>
           )}
           {data.edhrec && (
-            <p className="text-[11px] text-zinc-500">
+            <p className="text-xs text-zinc-500">
               Grundlage: {data.edhrec.numDecks.toLocaleString("de-DE")} Decks mit {data.deck.commander} auf EDHREC{data.strategy?.slug ? ` (Schwerpunkt ${data.strategy.name})` : ""}.
             </p>
           )}
@@ -655,12 +655,12 @@ export function DeckAnalysisClient({ id }: { id: string }) {
 function ActionButton({ add, owned, wished, busy, onUse, onWish, label }: { add: SwapIn; owned: boolean; wished: boolean; busy: string | null; onUse: () => void; onWish: () => void; label: string }) {
   if (owned)
     return (
-      <button onClick={onUse} disabled={!!busy} className="btn-primary h-8 px-3 text-xs">
+      <button onClick={onUse} disabled={!!busy} className="hit relative btn-primary h-8 px-3 text-xs">
         {busy === add.name ? "…" : label}
       </button>
     );
   return (
-    <button onClick={onWish} disabled={!!busy || wished} className="btn-secondary h-8 px-3 text-xs" title="Nicht in deiner Sammlung – vormerken">
+    <button onClick={onWish} disabled={!!busy || wished} className="hit relative btn-secondary h-8 px-3 text-xs" title="Nicht in deiner Sammlung – vormerken">
       {wished ? "Gemerkt ✓" : busy === add.name ? "…" : "★ Merken"}
     </button>
   );
@@ -695,7 +695,7 @@ function AddRow({
             <span className="text-sm truncate">{add.name}</span>
             <RoleTag roles={add.roles} typeLine={add.typeLine} tone="in" />
           </span>
-          <span className="block text-[11px] text-zinc-500 truncate">{add.reason}</span>
+          <span className="block text-xs text-zinc-500 truncate">{add.reason}</span>
         </span>
       </button>
       <SourceBadge add={add} onTrade={onTrade} />
@@ -725,7 +725,7 @@ function RoleTag({ roles, typeLine, tone }: { roles: CardRole[] | null | undefin
       ? "bg-red-500/15 text-red-200"
       : "bg-emerald-500/15 text-emerald-200";
   return (
-    <span className={`shrink-0 rounded px-1.5 py-px text-[10px] font-medium whitespace-nowrap ${color}`} title={isRole ? "Rolle im Deck" : "Kartentyp"}>
+    <span className={`shrink-0 rounded px-1.5 py-px text-[11px] font-medium whitespace-nowrap ${color}`} title={isRole ? "Rolle im Deck" : "Kartentyp"}>
       {labels.join(" · ")}
     </span>
   );

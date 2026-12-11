@@ -199,11 +199,11 @@ export function CardViewer({
               <div className="grid grid-cols-2 gap-2 text-center">
                 <div className={`rounded-xl px-2 py-2 border ${!c.foil ? "bg-white/10 border-white/20" : "bg-white/5 border-transparent"}`}>
                   <p className="text-sm font-semibold tabular-nums">{c.price_eur != null ? formatEur(c.price_eur) : "–"}</p>
-                  <p className="text-[11px] text-zinc-500">Normal</p>
+                  <p className="text-xs text-zinc-500">Normal</p>
                 </div>
                 <div className={`rounded-xl px-2 py-2 border ${c.foil ? "bg-white/10 border-white/20" : "bg-white/5 border-transparent"}`}>
                   <p className="text-sm font-semibold tabular-nums">{c.price_eur_foil != null ? formatEur(c.price_eur_foil) : "–"}</p>
-                  <p className="text-[11px] text-zinc-500">Foil</p>
+                  <p className="text-xs text-zinc-500">Foil</p>
                 </div>
               </div>
             )}

@@ -261,7 +261,7 @@ export function DeckImport({
             <button
               onClick={() => void loadFromUrl()}
               disabled={!url.trim() || loadingUrl || busy}
-              className="shrink-0 bg-zinc-800 border border-zinc-700 hover:border-zinc-500 rounded-md px-3 py-2 text-sm disabled:opacity-50"
+              className="btn-secondary shrink-0"
             >
               {loadingUrl ? "Lade …" : "Laden"}
             </button>
@@ -280,7 +280,7 @@ export function DeckImport({
             </button>
             <span className="text-zinc-600 text-sm">oder</span>
             <label
-              className={`bg-zinc-800 border border-zinc-700 hover:border-zinc-500 transition rounded-md px-4 py-2 text-sm ${
+              className={`btn-secondary ${
                 busy ? "opacity-50 pointer-events-none" : "cursor-pointer"
               }`}
             >

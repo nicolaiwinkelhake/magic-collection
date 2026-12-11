@@ -521,7 +521,7 @@ export function CardGrid({
               setSelectMode((v) => !v);
               setSelected(new Set());
             }}
-            className={`rounded-lg px-3 h-8 text-xs font-medium border transition ${
+            className={`hit relative rounded-lg px-3 h-8 text-xs font-medium border transition ${
               selectMode ? "bg-indigo-500/20 border-indigo-400/60 text-white" : "bg-white/5 border-white/10 text-zinc-300 hover:border-white/20"
             }`}
           >
@@ -654,12 +654,12 @@ export function CardGrid({
                   {!noStock && (
                     <div className="rounded-xl bg-emerald-500/10 border border-emerald-500/20 px-2 py-2">
                       <p className="text-sm font-semibold tabular-nums text-emerald-400">{formatEur(cardValue(editing))}</p>
-                      <p className="text-[11px] text-zinc-400">{readOnly ? "Bestandswert" : "Dein Bestand"}</p>
+                      <p className="text-xs text-zinc-400">{readOnly ? "Bestandswert" : "Dein Bestand"}</p>
                     </div>
                   )}
                 </div>
                 {!noStock && editing.condition !== "NM" && (
-                  <p className="text-[11px] text-amber-400 -mt-2">Bestandswert zustandsbereinigt ({editing.condition}).</p>
+                  <p className="text-xs text-amber-400 -mt-2">Bestandswert zustandsbereinigt ({editing.condition}).</p>
                 )}
 
                 {noStock ? null : readOnly ? (
@@ -687,7 +687,7 @@ export function CardGrid({
                         disabled={busy}
                         onClick={() => patch(editing, { quantity: editing.quantity - 1 })}
                         aria-label="Menge verringern"
-                        className="grid place-items-center w-8 h-8 rounded-full bg-white/10 hover:bg-white/15 text-lg disabled:opacity-50"
+                        className="hit relative grid place-items-center w-8 h-8 rounded-full bg-white/10 hover:bg-white/15 text-lg disabled:opacity-50"
                       >
                         −
                       </button>
@@ -698,7 +698,7 @@ export function CardGrid({
                         disabled={busy}
                         onClick={() => patch(editing, { quantity: editing.quantity + 1 })}
                         aria-label="Menge erhöhen"
-                        className="grid place-items-center w-8 h-8 rounded-full bg-indigo-500 hover:bg-indigo-400 text-lg disabled:opacity-50"
+                        className="hit relative grid place-items-center w-8 h-8 rounded-full bg-indigo-500 hover:bg-indigo-400 text-lg disabled:opacity-50"
                       >
                         +
                       </button>
@@ -712,7 +712,7 @@ export function CardGrid({
                       aria-checked={editing.foil}
                       disabled={busy}
                       onClick={() => patch(editing, { foil: !editing.foil })}
-                      className={`relative w-11 h-6 rounded-full transition ${editing.foil ? "bg-fuchsia-500" : "bg-zinc-700"}`}
+                      className={`hit relative w-11 h-6 rounded-full transition ${editing.foil ? "bg-fuchsia-500" : "bg-zinc-700"}`}
                     >
                       <span
                         className={`absolute top-0.5 w-5 h-5 rounded-full bg-white shadow transition-all ${editing.foil ? "left-[1.375rem]" : "left-0.5"}`}
@@ -773,7 +773,7 @@ export function CardGrid({
                   <div className="flex items-center justify-between gap-3 px-3 py-2.5">
                     <span className="min-w-0">
                       <span className="block text-sm text-zinc-300">Zum Tauschen freigegeben</span>
-                      <span className="block text-[11px] text-zinc-500">Freunde sehen ⇄ und können danach filtern</span>
+                      <span className="block text-xs text-zinc-500">Freunde sehen ⇄ und können danach filtern</span>
                     </span>
                     <button
                       type="button"
@@ -782,7 +782,7 @@ export function CardGrid({
                       aria-label="Zum Tauschen freigegeben"
                       disabled={busy}
                       onClick={() => patch(editing, { for_trade: !editing.for_trade })}
-                      className={`relative shrink-0 w-11 h-6 rounded-full transition disabled:opacity-50 ${editing.for_trade ? "bg-amber-500" : "bg-white/15"}`}
+                      className={`hit relative shrink-0 w-11 h-6 rounded-full transition disabled:opacity-50 ${editing.for_trade ? "bg-amber-500" : "bg-white/15"}`}
                     >
                       <span className={`absolute top-0.5 w-5 h-5 rounded-full bg-white shadow transition-all ${editing.for_trade ? "left-[1.375rem]" : "left-0.5"}`} />
                     </button>
@@ -804,7 +804,7 @@ export function CardGrid({
                         <a
                           key={`${u.deckId}${u.side ? "-s" : ""}`}
                           href={`/decks/${u.deckId}`}
-                          className={`rounded-full border px-2.5 py-1 text-xs hover:border-white/25 ${u.test ? "bg-amber-500/15 border-amber-400/30 text-amber-100" : "bg-white/[0.08] border-white/10"}`}
+                          className={`hit relative rounded-full border px-2.5 py-1 text-xs hover:border-white/25 ${u.test ? "bg-amber-500/15 border-amber-400/30 text-amber-100" : "bg-white/[0.08] border-white/10"}`}
                         >
                           {deckUseLabel(u)}
                           {u.count > 1 && <span className="text-zinc-400"> ×{u.count}</span>}
@@ -812,7 +812,7 @@ export function CardGrid({
                       ))}
                     </div>
                     {!readOnly && copiesInDecks(deckUses[editing.id]) > editing.quantity && (
-                      <p className="text-[11px] text-amber-300">
+                      <p className="text-xs text-amber-300">
                         {copiesInDecks(deckUses[editing.id])}× in Decks verbaut, aber nur {editing.quantity}× in diesem Eintrag – es fehlen Exemplare in der Sammlung.
                       </p>
                     )}
@@ -834,7 +834,7 @@ export function CardGrid({
                       ))}
                     </div>
                     {copiesInDecks(ownerDeckUses[editing.id]) >= editing.quantity && (
-                      <p className="text-[11px] text-zinc-400">Alle Exemplare sind verbaut – für einen Trade müsste es aus dem Deck.</p>
+                      <p className="text-xs text-zinc-400">Alle Exemplare sind verbaut – für einen Trade müsste es aus dem Deck.</p>
                     )}
                   </div>
                 ) : null}
@@ -872,7 +872,7 @@ export function CardGrid({
                 </div>
 
                 {editing.price_updated_at && (
-                  <p className="text-[11px] text-zinc-600">Preisstand: {formatDate(editing.price_updated_at)}</p>
+                  <p className="text-xs text-zinc-600">Preisstand: {formatDate(editing.price_updated_at)}</p>
                 )}
 
                 {!readOnly && (
@@ -985,7 +985,7 @@ function PriceTile({ label, value, active }: { label: string; value: number | nu
       <p className={`text-sm font-semibold tabular-nums ${active ? "text-white" : "text-zinc-400"}`}>
         {value != null ? formatEur(value) : "–"}
       </p>
-      <p className="text-[11px] text-zinc-500">{label}</p>
+      <p className="text-xs text-zinc-500">{label}</p>
     </div>
   );
 }

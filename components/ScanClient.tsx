@@ -1062,7 +1062,7 @@ export function ScanClient({
         setStackSelect((v) => !v);
         setStackSelected(new Set());
       }}
-      className={`rounded-lg px-3 h-8 text-xs font-medium border transition ${
+      className={`hit relative rounded-lg px-3 h-8 text-xs font-medium border transition ${
         stackSelect ? "bg-indigo-500/20 border-indigo-400/60 text-white" : "bg-white/5 border-white/10 text-zinc-300 hover:border-white/20"
       }`}
     >
@@ -1283,7 +1283,7 @@ export function ScanClient({
                 <p className="pointer-events-auto flex items-center gap-2 rounded-full bg-amber-300/95 text-zinc-900 text-xs font-medium px-3 py-1.5 shadow" role="status">
                   Wenig Licht – Karte wird doppelt geprüft
                   {torch != null && (
-                    <button onClick={toggleTorch} className="rounded-full bg-zinc-900 text-amber-200 px-2 py-0.5">
+                    <button onClick={toggleTorch} className="hit relative rounded-full bg-zinc-900 text-amber-200 px-2 py-0.5">
                       ϟ Lampe an
                     </button>
                   )}
@@ -1346,7 +1346,7 @@ export function ScanClient({
                         if (last.alt) learnFix("list_swap", last.key, last, last.alt);
                         setStack((st) => swapAlternative(st, last.key));
                       }}
-                      className="mt-0.5 rounded-full px-2 h-5 text-[10px] border border-sky-400/50 bg-sky-500/10 text-sky-200"
+                      className="hit relative mt-0.5 rounded-full px-2 h-5 text-[11px] border border-sky-400/50 bg-sky-500/10 text-sky-200"
                     >
                       {last.set === "plst" ? "Doch Original?" : "The List?"}
                     </button>
@@ -1458,7 +1458,7 @@ function Toggle({ on, onClick, label }: { on: boolean; onClick: () => void; labe
     <button
       onClick={onClick}
       aria-pressed={on}
-      className={`rounded-full px-3 h-8 text-xs font-medium backdrop-blur border ${
+      className={`hit relative rounded-full px-3 h-8 text-xs font-medium backdrop-blur border ${
         on ? "bg-white text-zinc-900 border-white" : "bg-black/50 text-white border-white/20"
       }`}
     >
@@ -1537,7 +1537,7 @@ function StackList({
               <button
                 onClick={() => onFoil(s.key, !s.foil)}
                 aria-pressed={s.foil}
-                className={`rounded-full px-2 h-6 text-[11px] border ${s.foil ? "bg-fuchsia-500/20 border-fuchsia-400/60 text-fuchsia-200" : "border-white/10 text-zinc-400"}`}
+                className={`hit relative rounded-full px-2 h-6 text-[11px] border ${s.foil ? "bg-fuchsia-500/20 border-fuchsia-400/60 text-fuchsia-200" : "border-white/10 text-zinc-400"}`}
               >
                 Foil
               </button>
@@ -1545,14 +1545,14 @@ function StackList({
                 onClick={() => onLanguage(s.key, s.language === "DE" ? "EN" : "DE")}
                 aria-pressed={s.language === "DE"}
                 aria-label={s.language === "DE" ? "Deutsch – auf Englisch umstellen" : "Englisch – auf Deutsch umstellen"}
-                className={`rounded-full px-2 h-6 text-[11px] border ${s.language === "DE" ? "bg-amber-500/20 border-amber-400/60 text-amber-100" : "border-white/10 text-zinc-400"}`}
+                className={`hit relative rounded-full px-2 h-6 text-[11px] border ${s.language === "DE" ? "bg-amber-500/20 border-amber-400/60 text-amber-100" : "border-white/10 text-zinc-400"}`}
               >
                 {s.language === "DE" ? "DE" : "EN"}
               </button>
               {s.alt && (
                 <button
                   onClick={() => onSwap(s.key)}
-                  className="rounded-full px-2 h-6 text-[11px] border border-sky-400/50 bg-sky-500/10 text-sky-200"
+                  className="hit relative rounded-full px-2 h-6 text-[11px] border border-sky-400/50 bg-sky-500/10 text-sky-200"
                   title={s.set === "plst" ? "Als Originaldruck zählen" : "Nachdruck aus „The List“ (kleines Planeswalker-Symbol unten links)"}
                 >
                   {s.set === "plst" ? "Doch Original?" : "The List?"}
@@ -1564,11 +1564,11 @@ function StackList({
             )}
           </div>
           <div className="flex items-center gap-1 rounded-full bg-black/30 p-1">
-            <button onClick={() => onQty(s.key, s.quantity - 1)} aria-label={`${s.name} weniger`} className="w-7 h-7 rounded-full bg-white/10">
+            <button onClick={() => onQty(s.key, s.quantity - 1)} aria-label={`${s.name} weniger`} className="hit relative w-7 h-7 rounded-full bg-white/10">
               −
             </button>
             <span className="w-6 text-center text-sm tabular-nums">{s.quantity}</span>
-            <button onClick={() => onQty(s.key, s.quantity + 1)} aria-label={`${s.name} mehr`} className="w-7 h-7 rounded-full bg-white/10">
+            <button onClick={() => onQty(s.key, s.quantity + 1)} aria-label={`${s.name} mehr`} className="hit relative w-7 h-7 rounded-full bg-white/10">
               +
             </button>
           </div>

@@ -296,7 +296,7 @@ function TradeCard({
           {i.quantity}× {i.name}
           {i.foil ? " Foil" : ""}
         </span>
-        <span className="block text-[11px] text-red-300">abgelehnt</span>
+        <span className="block text-xs text-red-300">abgelehnt</span>
       </span>
       <span className="shrink-0 tabular-nums text-zinc-600 line-through">{formatEur(i.price)}</span>
     </li>
@@ -309,7 +309,7 @@ function TradeCard({
           role="checkbox"
           aria-checked={isPicked(i)}
           aria-label={`${i.name} ${isPicked(i) ? "nicht annehmen" : "annehmen"}`}
-          className={`shrink-0 grid place-items-center w-6 h-6 rounded-md border text-sm ${isPicked(i) ? "bg-emerald-500 border-emerald-400 text-white" : "border-white/25"}`}
+          className={`hit relative shrink-0 grid place-items-center w-6 h-6 rounded-md border text-sm ${isPicked(i) ? "bg-emerald-500 border-emerald-400 text-white" : "border-white/25"}`}
         >
           {isPicked(i) ? "✓" : ""}
         </button>
@@ -317,7 +317,7 @@ function TradeCard({
       <button
         onClick={() => setViewing(idx)}
         aria-label={`${i.name} ansehen`}
-        className="min-w-0 flex-1 flex items-center gap-2.5 rounded-lg px-1 py-1 text-left hover:bg-white/5 active:bg-white/10"
+        className="hit relative min-w-0 flex-1 flex items-center gap-2.5 rounded-lg px-1 py-1 text-left hover:bg-white/5 active:bg-white/10"
       >
         <span className="relative shrink-0 w-8 h-11 rounded-[3px] overflow-hidden bg-zinc-800">
           {i.image_url && <Image src={i.image_url} alt="" width={32} height={44} className="w-full h-full object-cover" />}
@@ -464,7 +464,7 @@ function TradeCard({
             <button
               onClick={() => void complete()}
               disabled={completing}
-              className="bg-emerald-600 hover:bg-emerald-500 transition rounded-md px-3 py-1.5 text-sm font-medium disabled:opacity-40"
+              className="btn h-10 bg-emerald-600 hover:bg-emerald-500 text-white"
             >
               {completing ? "Buche um …" : "✓ Durchführen"}
             </button>
@@ -507,7 +507,7 @@ function TradeCard({
                 onRespond(trade.id, "accept", partial ? { itemIds: trade.items.filter(isPicked).map((i) => i.id!) } : {});
               }}
               disabled={canPick && pickedCount === 0}
-              className="bg-emerald-600 hover:bg-emerald-500 transition rounded-md px-3 py-1.5 text-sm font-medium disabled:opacity-40"
+              className="btn h-10 bg-emerald-600 hover:bg-emerald-500 text-white"
             >
               {canPick && pickedCount < trade.items.length ? `Annehmen (${pickedCount} von ${trade.items.length})` : "Annehmen"}
             </button>

@@ -127,7 +127,7 @@ export function FriendsClient({
                 <span>{f.other_user_email}</span>
                 <button
                   onClick={() => toggleShare(f, !isShared)}
-                  className={`text-xs rounded-full px-3 py-1 border transition ${
+                  className={`hit relative text-xs rounded-full px-3 py-1 border transition ${
                     isShared
                       ? "bg-emerald-900/40 text-emerald-300 border-emerald-800"
                       : "bg-zinc-800 text-zinc-400 border-zinc-700 hover:border-zinc-500"

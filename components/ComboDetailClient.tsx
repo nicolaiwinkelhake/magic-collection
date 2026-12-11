@@ -127,7 +127,7 @@ export function ComboDetailClient({ id }: { id: string }) {
         <div className="flex flex-wrap items-center gap-1.5">
           <ColorIdentity colors={data.combo.identity} size="xs" />
           {data.combo.produces.map((p) => (
-            <span key={p} className="rounded-full bg-white/[0.06] px-2 py-0.5 text-[11px] text-zinc-300">
+            <span key={p} className="rounded-full bg-white/[0.06] px-2 py-0.5 text-xs text-zinc-300">
               {p}
             </span>
           ))}
@@ -179,7 +179,7 @@ export function ComboDetailClient({ id }: { id: string }) {
               <Thumb src={d.image} alt={d.commander} w={36} />
               <span className="min-w-0 flex-1">
                 <span className="block text-sm font-semibold truncate">{d.deckName}</span>
-                <span className="block text-[11px] text-zinc-400 truncate">
+                <span className="block text-xs text-zinc-400 truncate">
                   {d.has.length} von {d.has.length + d.missing.length} Combo-Karten im Deck · {d.commander}
                 </span>
               </span>
@@ -194,17 +194,17 @@ export function ComboDetailClient({ id }: { id: string }) {
                   <li key={s.in} className="rounded-xl bg-white/[0.04] p-2.5 space-y-2">
                     <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2 text-xs">
                       <div className="min-w-0">
-                        <p className="text-[10px] uppercase tracking-wide text-rose-300/80">raus</p>
+                        <p className="text-[11px] uppercase tracking-wide text-rose-300/80">raus</p>
                         <p className="font-medium truncate">{s.out?.name ?? "–"}</p>
-                        {s.out && <p className="text-[10px] text-zinc-500 truncate">{s.out.reason}</p>}
+                        {s.out && <p className="text-xs text-zinc-500 truncate">{s.out.reason}</p>}
                       </div>
                       <span className="text-zinc-500" aria-hidden>
                         →
                       </span>
                       <div className="min-w-0">
-                        <p className="text-[10px] uppercase tracking-wide text-emerald-300/80">rein</p>
+                        <p className="text-[11px] uppercase tracking-wide text-emerald-300/80">rein</p>
                         <p className="font-medium truncate">{s.in}</p>
-                        {card && <p className="text-[10px] text-zinc-500 truncate">{statusText(card)}</p>}
+                        {card && <p className="text-xs text-zinc-500 truncate">{statusText(card)}</p>}
                       </div>
                     </div>
                     {usable ? (
@@ -226,19 +226,19 @@ export function ComboDetailClient({ id }: { id: string }) {
               })}
             </ul>
             {d.alternatives.length > 0 && (
-              <p className="text-[11px] text-zinc-400">
+              <p className="text-xs text-zinc-400">
                 Alternativ rausnehmen: {d.alternatives.map((a) => a.name).join(", ")}
               </p>
             )}
           </div>
         ))}
         {data.others.length > 0 && (
-          <p className="text-[11px] text-zinc-400">
+          <p className="text-xs text-zinc-400">
             Passt farblich auch in:{" "}
             {data.others.map((o, i) => (
               <span key={o.deckId}>
                 {i > 0 && ", "}
-                <Link href={`/decks/${o.deckId}`} className="text-indigo-300">
+                <Link href={`/decks/${o.deckId}`} className="hit relative text-indigo-300">
                   {o.deckName}
                 </Link>{" "}
                 (fehlt {o.missing.length})
@@ -261,7 +261,7 @@ export function ComboDetailClient({ id }: { id: string }) {
             <Steps combo={data.combo} />
           </div>
         )}
-        <a href={`https://commanderspellbook.com/combo/${encodeURIComponent(data.combo.id)}/`} target="_blank" rel="noopener noreferrer" className="inline-block text-[11px] text-indigo-300">
+        <a href={`https://commanderspellbook.com/combo/${encodeURIComponent(data.combo.id)}/`} target="_blank" rel="noopener noreferrer" className="hit relative inline-block text-xs text-indigo-300">
           Bei Commander Spellbook ansehen ↗
         </a>
       </section>
@@ -284,7 +284,7 @@ function statusText(c: ComboCard): string {
 
 function CardStatus({ card }: { card: ComboCard }) {
   const tone = card.free > 0 ? "text-emerald-300" : card.owned > 0 ? "text-sky-300" : card.friends.length ? "text-indigo-200" : "text-amber-300";
-  return <p className={`text-[11px] leading-snug ${tone}`}>{statusText(card)}</p>;
+  return <p className={`text-xs leading-snug ${tone}`}>{statusText(card)}</p>;
 }
 
 function GuideView({ g }: { g: ComboGuide }) {
@@ -306,7 +306,7 @@ function GuideView({ g }: { g: ComboGuide }) {
         <ol className="mt-1 space-y-1.5">
           {g.steps.map((s, i) => (
             <li key={i} className="flex gap-2.5">
-              <span className="grid place-items-center w-5 h-5 shrink-0 rounded-full bg-indigo-500/30 text-[11px] font-bold text-indigo-100">{i + 1}</span>
+              <span className="grid place-items-center w-5 h-5 shrink-0 rounded-full bg-indigo-500/30 text-xs font-bold text-indigo-100">{i + 1}</span>
               <span className="min-w-0 text-zinc-200">{s}</span>
             </li>
           ))}
@@ -336,7 +336,7 @@ function GuideView({ g }: { g: ComboGuide }) {
           </ul>
         </div>
       )}
-      <p className="text-[10px] text-zinc-500">Von Claude aus den Schritten von Commander Spellbook erklärt.</p>
+      <p className="text-xs text-zinc-500">Von Claude aus den Schritten von Commander Spellbook erklärt.</p>
     </div>
   );
 }

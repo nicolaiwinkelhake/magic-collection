@@ -36,7 +36,7 @@ export function LegalityBadge({ result, onClick }: { result: LegalityResult; onC
     <button
       type="button"
       onClick={onClick}
-      className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold ${
+      className={`hit relative inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold ${
         result.legal ? "bg-emerald-500/15 text-emerald-300" : "bg-rose-500/15 text-rose-300"
       }`}
       title="Commander-Legalität – Details im Reiter Analyse"
