@@ -27,6 +27,12 @@ export const RELEASES: Release[] = [
     title: "Decks schneller bearbeiten",
     items: [
       {
+        icon: "📊",
+        title: "Deck-Übersicht mit Werten",
+        text: "Jedes Deck zeigt Kartenzahl, Wert und fehlende Karten. Dazu Suche, Farbfilter und Sortierung nach Name, Wert oder Kartenzahl.",
+        href: "/decks",
+      },
+      {
         icon: "🃏",
         title: "Deck öffnet mit den Karten",
         text: "Oben gleich „Karte hinzufügen“, darunter Suche und Rollen-Filter für die Deckliste. Import und Export findest du im ⋯-Menü.",
