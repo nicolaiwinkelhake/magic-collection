@@ -27,6 +27,11 @@ export const RELEASES: Release[] = [
     title: "Decks schneller bearbeiten",
     items: [
       {
+        icon: "🧭",
+        title: "Aufgeräumtes „Mehr“-Menü",
+        text: "Die Bereiche sind jetzt gruppiert. Rote Zähler zeigen Trades, die auf deine Zustimmung warten, und neue Freundschaftsanfragen.",
+      },
+      {
         icon: "📊",
         title: "Deck-Übersicht mit Werten",
         text: "Jedes Deck zeigt Kartenzahl, Wert und fehlende Karten. Dazu Suche, Farbfilter und Sortierung nach Name, Wert oder Kartenzahl.",
