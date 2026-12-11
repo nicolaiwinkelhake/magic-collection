@@ -22,6 +22,19 @@ export type Release = {
 
 export const RELEASES: Release[] = [
   {
+    id: "2026-12-11b",
+    date: "2026-12-11",
+    title: "Combos zum Antippen",
+    items: [
+      {
+        icon: "♾️",
+        title: "Combo-Details mit Anleitung",
+        text: "Unter Entdecken → Synergien lässt sich jede Combo antippen: Karten mit Besitzstand, eine deutsche Schritt-für-Schritt-Anleitung samt Tipps und Schwachstellen – und in welches deiner Decks sie passt, mit Vorschlägen, welche Karten dafür rausfliegen.",
+        href: "/discover",
+      },
+    ],
+  },
+  {
     id: "2026-12-11",
     date: "2026-12-11",
     title: "Decks schneller bearbeiten",
