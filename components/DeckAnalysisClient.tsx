@@ -3,7 +3,6 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import type { CardRole } from "@/lib/cardRoles";
 import { roleTags } from "@/lib/roleTag";
-import Link from "next/link";
 import { TradeComposer } from "@/components/TradeComposer";
 import { addToBasket, type Basket } from "@/lib/tradeBasket";
 import type { DeckHealth, FriendCopy, Swap, SwapIn, SwapOut } from "@/lib/deckDoctor";
@@ -70,7 +69,8 @@ function Help({ children }: { children: ReactNode }) {
   );
 }
 
-export function DeckAnalysisClient({ id }: { id: string }) {
+/** Deck-Check – sitzt im Deck unter dem Reiter „Check“. `onChanged` meldet, dass Karten ins Deck kamen. */
+export function DeckAnalysisClient({ id, onChanged }: { id: string; onChanged?: () => void }) {
   const [data, setData] = useState<Analysis | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [tab, setTab] = useState<StepTab>("tausche");
@@ -187,6 +187,7 @@ export function DeckAnalysisClient({ id }: { id: string }) {
     setCompare(null);
     await load();
     setBusy(null);
+    onChanged?.();
   }
   async function addBasics() {
     if (!data || busy) return;
@@ -195,6 +196,7 @@ export function DeckAnalysisClient({ id }: { id: string }) {
     say(r.ok ? "Standardländer hinzugefügt" : r.error, !r.ok);
     await load();
     setBusy(null);
+    if (r.ok) onChanged?.();
   }
   async function setKeep(cardId: string | null, name: string, keep: boolean) {
     if (!cardId || busy) return;
@@ -232,25 +234,8 @@ export function DeckAnalysisClient({ id }: { id: string }) {
     [id],
   );
 
-  const back = (
-    <Link href="/discover" className="inline-flex items-center gap-1 text-sm text-indigo-300">
-      <span aria-hidden>‹</span> Entdecken
-    </Link>
-  );
-  if (error && !data)
-    return (
-      <main className="page max-w-3xl">
-        {back}
-        <p className="text-sm text-red-400">{error}</p>
-      </main>
-    );
-  if (!data)
-    return (
-      <main className="page max-w-3xl">
-        {back}
-        <Loading text="Analysiere dein Deck – vergleiche mit tausenden Decks dieses Commanders …" />
-      </main>
-    );
+  if (error && !data) return <p className="surface p-4 text-sm text-red-400">{error}</p>;
+  if (!data) return <Loading text="Analysiere dein Deck – vergleiche mit tausenden Decks dieses Commanders …" />;
 
   const { health, lands, mana } = data;
   const label = healthLabel(data.overall);
@@ -260,16 +245,13 @@ export function DeckAnalysisClient({ id }: { id: string }) {
   const full = data.size >= 99;
 
   return (
-    <main className="page max-w-3xl">
-      {back}
+    <section className="space-y-4" aria-label="Deck-Check">
       {/* Fazit */}
       <header className="surface-strong p-4 space-y-3">
         <div className="flex items-center gap-3">
-          <Thumb src={data.deck.image} alt={data.deck.commander} w={48} />
           <div className="min-w-0 flex-1">
-            <h1 className="text-xl font-bold tracking-tight truncate">{data.deck.name}</h1>
-            <p className="text-xs text-zinc-400 truncate">{data.deck.commander}</p>
-            <p className="mt-1 text-xs text-zinc-400">
+            <h2 className="text-lg font-semibold tracking-tight">Deck-Check</h2>
+            <p className="mt-0.5 text-xs text-zinc-400">
               Gerüst {health.score}
               {data.synergy ? ` · Stimmigkeit ${data.synergy.score}` : ""}{" "}
               <Help>
@@ -572,9 +554,6 @@ export function DeckAnalysisClient({ id }: { id: string }) {
 
       </div>
 
-      <Link href={`/decks/${data.deck.id}`} className="btn-secondary w-full h-10">
-        Deck öffnen
-      </Link>
 
       {compare != null && compare >= 0 && (
         <SwapCompare
@@ -647,7 +626,7 @@ export function DeckAnalysisClient({ id }: { id: string }) {
           onSent={() => setTrade((t) => (t ? { ...t, basket: [] } : t))}
         />
       )}
-    </main>
+    </section>
   );
 }
 

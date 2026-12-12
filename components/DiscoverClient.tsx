@@ -189,7 +189,7 @@ function DeckCheck() {
                 </span>
               </div>
             </div>
-            <Link href={`/discover/deck/${d.id}`} className="btn-secondary flex w-full items-center justify-center gap-1 text-sm">
+            <Link href={`/decks/${d.id}?tab=check`} className="btn-secondary flex w-full items-center justify-center gap-1 text-sm">
               Vollständigen Deck-Check öffnen ›
             </Link>
           </div>

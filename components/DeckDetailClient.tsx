@@ -26,7 +26,7 @@ import { DeckCharts } from "@/components/DeckCharts";
 import { RoleOverview } from "@/components/RoleOverview";
 import { ManaBasePanel } from "@/components/ManaBasePanel";
 import { DeckCombosPanel } from "@/components/DeckCombosPanel";
-import { DeckCoachPanel } from "@/components/DeckCoachPanel";
+import { DeckAnalysisClient } from "@/components/DeckAnalysisClient";
 import { deckToText } from "@/lib/deckExport";
 import { CardViewToggle, QuantityBadge, useCardView } from "@/components/ui/CardView";
 import type { CardRole } from "@/lib/cardRoles";
@@ -44,13 +44,59 @@ const artCrop = (url: string) => url.replace("/normal/", "/art_crop/").replace("
 
 const DECK_TABS = [
   { key: "cards", label: "Karten" },
-  { key: "analysis", label: "Analyse" },
-  { key: "improve", label: "Tuning" },
+  { key: "check", label: "Check" },
   { key: "side", label: "Side Deck", short: "Side" },
   { key: "test", label: "Testen" },
   { key: "history", label: "Verlauf" },
 ] as const;
 type DeckTab = (typeof DECK_TABS)[number]["key"];
+/** Reiter-Schlüssel aus Adresse/Speicher – alte Namen (Analyse, Tuning) führen zum Check. */
+function toTab(key: string | null | undefined): DeckTab | undefined {
+  if (key === "analysis" || key === "improve") return "check";
+  return DECK_TABS.find((t) => t.key === key)?.key;
+}
+
+/** Einklappbarer Abschnitt im Check-Reiter. */
+function CheckSection({
+  id,
+  title,
+  hint,
+  badge,
+  bad,
+  open,
+  onToggle,
+  children,
+}: {
+  id?: string;
+  title: string;
+  hint?: string;
+  badge?: string;
+  bad?: boolean;
+  open?: boolean;
+  onToggle?: (open: boolean) => void;
+  children: React.ReactNode;
+}) {
+  return (
+    <details
+      id={id}
+      open={open}
+      onToggle={onToggle ? (e) => onToggle((e.currentTarget as HTMLDetailsElement).open) : undefined}
+      className="group surface overflow-hidden scroll-mt-28 open:border-indigo-400/30"
+    >
+      <summary className="flex cursor-pointer list-none items-center gap-2 px-4 py-3 group-open:border-b group-open:border-white/10 group-open:bg-white/[0.04] [&::-webkit-details-marker]:hidden">
+        <span className="min-w-0 flex-1">
+          <span className="block font-medium">{title}</span>
+          {hint && <span className="block text-xs text-zinc-500">{hint}</span>}
+        </span>
+        {badge && (
+          <span className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold ${bad ? "bg-rose-500/15 text-rose-300" : "bg-white/[0.06] text-zinc-300"}`}>{badge}</span>
+        )}
+        <span aria-hidden className="shrink-0 text-zinc-500 transition-transform group-open:rotate-180">⌄</span>
+      </summary>
+      <div className="space-y-4 p-3">{children}</div>
+    </details>
+  );
+}
 
 type FriendOwnership = Record<string, { friendEmail: string; quantity: number }[]>;
 
@@ -75,7 +121,9 @@ export function DeckDetailClient({
   initialTab?: string;
 }) {
   const router = useRouter();
-  const [tab, setTabState] = useState<DeckTab>(() => DECK_TABS.find((t) => t.key === initialTab)?.key ?? "cards");
+  const [tab, setTabState] = useState<DeckTab>(() => toTab(initialTab) ?? "cards");
+  // „Regeln & Power-Level“ im Check – öffnet sich beim Tippen auf das Legalitäts-Abzeichen
+  const [rulesOpen, setRulesOpen] = useState(false);
   // Reiter je Deck merken: router.refresh (z. B. nach einem Import) baut die
   // Seite neu auf – ohne das spränge sie zurück auf „Karten“.
   const tabKey = `deck-tab:${deck.id}`;
@@ -89,7 +137,7 @@ export function DeckDetailClient({
     if (initialTab) return;
     try {
       const saved = sessionStorage.getItem(tabKey);
-      const t = DECK_TABS.find((x) => x.key === saved)?.key;
+      const t = toTab(saved);
       if (t) setTabState(t);
     } catch {}
   }, [tabKey, initialTab]);
@@ -627,8 +675,9 @@ export function DeckDetailClient({
               <LegalityBadge
                 result={legality.result}
                 onClick={() => {
-                  setTab("analysis");
-                  setTimeout(() => document.getElementById("legalitaet")?.scrollIntoView({ behavior: "smooth" }), 50);
+                  setTab("check");
+                  setRulesOpen(true);
+                  setTimeout(() => document.getElementById("regeln")?.scrollIntoView({ behavior: "smooth" }), 50);
                 }}
               />
             </div>
@@ -761,46 +810,19 @@ export function DeckDetailClient({
         </div>
       </nav>
 
-      {tab === "analysis" && (
+      {tab === "check" && (
         <>
+        <DeckAnalysisClient id={deck.id} onChanged={() => router.refresh()} />
+
+        <CheckSection
+          id="regeln"
+          title="Regeln & Power-Level"
+          badge={legality.result.legal ? "legal" : "nicht legal"}
+          bad={!legality.result.legal}
+          open={rulesOpen}
+          onToggle={setRulesOpen}
+        >
         <LegalityPanel result={legality.result} bannedLoaded={legality.bannedLoaded} />
-        {/* Analyse */}
-        <div className="surface p-4 space-y-4">
-          <h2 className="font-medium text-lg">📊 Deck-Analyse</h2>
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-center text-sm">
-            <Stat label="Karten" value={stats.totalCards} />
-            <Stat label="Länder" value={stats.lands} />
-            <Stat label="Ø Manawert" value={stats.avgCmc} />
-            <div className="bg-white/5 rounded-xl py-2">
-              <p className="text-lg font-semibold text-emerald-400">
-                {formattedValue}
-              </p>
-              <p className="text-zinc-500 text-xs">Deckwert</p>
-            </div>
-          </div>
-
-          <RoleOverview cards={initialCards} roles={roles} pending={rolesPending} />
-
-          <div className="space-y-2">
-            {suggestions.map((s, i) => (
-              <div
-                key={i}
-                className={`text-sm rounded-md px-3 py-2 ${
-                  s.severity === "warning"
-                    ? "bg-amber-900/40 text-amber-300 border border-amber-800"
-                    : "bg-zinc-800 text-zinc-300"
-                }`}
-              >
-                {s.severity === "warning" ? "⚠️ " : "ℹ️ "}
-                {s.message}
-              </div>
-            ))}
-          </div>
-        </div>
-
-        <div className="surface p-4">
-          <ManaBasePanel cards={initialCards} />
-        </div>
         <SaltPanel cards={initialCards} />
         {/* Commander-Bracket / Power-Level */}
         <div className="surface p-4">
@@ -862,23 +884,133 @@ export function DeckDetailClient({
           )}
         </div>
 
-        {/* Mana-Kurve & Farbverteilung */}
-        <DeckCharts cards={initialCards} />
+        </CheckSection>
 
-        </>
-      )}
-
-      {tab === "improve" && (
-        <>
-        <div className="surface p-4">
-          <DeckCoachPanel
-            deckId={deck.id}
-            deckCards={initialCards.map((c) => ({ id: c.id, name: c.name, is_commander: c.is_commander }))}
-          />
-        </div>
-        <div className="surface p-4">
+        <CheckSection title="Combos">
           <DeckCombosPanel deckId={deck.id} />
+        </CheckSection>
+
+        <CheckSection title="Baubarkeit aus deiner Sammlung" badge={missing.length ? `${missing.length} fehlen` : "komplett"}>
+        {/* Baubarkeit aus der Sammlung */}
+        {(() => {
+          const nonCommander = initialCards.filter((c) => !c.is_commander);
+          const total = nonCommander.length;
+          const owned = total - missing.length;
+          const missingValue = missing.reduce((s, c) => s + (c.price_eur ?? 0), 0);
+
+          function getCategory(typeLine: string): string {
+            if (typeLine?.includes("Land")) return "Land";
+            if (typeLine?.includes("Creature")) return "Kreatur";
+            if (typeLine?.includes("Instant")) return "Instant";
+            if (typeLine?.includes("Sorcery")) return "Hexerei";
+            if (typeLine?.includes("Enchantment")) return "Verzauberung";
+            if (typeLine?.includes("Artifact")) return "Artefakt";
+            if (typeLine?.includes("Planeswalker")) return "Planeswalker";
+            return "Sonstiges";
+          }
+
+          const grouped = missing.reduce<Record<string, typeof missing>>((acc, c) => {
+            const cat = getCategory(c.type_line ?? "");
+            if (!acc[cat]) acc[cat] = [];
+            acc[cat].push(c);
+            return acc;
+          }, {});
+
+          const categoryOrder = ["Land", "Kreatur", "Instant", "Hexerei", "Verzauberung", "Artefakt", "Planeswalker", "Sonstiges"];
+
+          return (
+            <div className="surface p-4 space-y-3">
+              <h2 className="font-medium">Baubarkeit aus deiner Sammlung</h2>
+              {total === 0 ? (
+                <p className="text-sm text-zinc-500">Noch keine Karten im Deck.</p>
+              ) : (
+                <>
+                  {/* Fortschrittsbalken */}
+                  <div>
+                    <div className="flex justify-between text-sm mb-1">
+                      <span className="text-zinc-400">{owned} / {total} Karten vorhanden</span>
+                      {missing.length > 0 && (
+                        <span className="text-zinc-400">Fehlen: <span className="text-emerald-400">{formatEur(missingValue)}</span></span>
+                      )}
+                    </div>
+                    <div className="w-full bg-zinc-700 rounded-full h-2">
+                      <div
+                        className="bg-emerald-500 h-2 rounded-full transition-all"
+                        style={{ width: `${total > 0 ? (owned / total) * 100 : 0}%` }}
+                      />
+                    </div>
+                  </div>
+
+                  {missing.length === 0 ? (
+                    <p className="text-sm text-emerald-400">✅ Du besitzt alle Karten dieses Decks.</p>
+                  ) : (
+                    <div className="space-y-3">
+                      {categoryOrder
+                        .filter((cat) => grouped[cat]?.length)
+                        .map((cat) => (
+                          <div key={cat}>
+                            <h3 className="text-xs font-semibold text-zinc-500 uppercase tracking-wide mb-1">
+                              {cat} ({grouped[cat].length})
+                            </h3>
+                            <ul className="text-sm text-zinc-300 space-y-0.5">
+                              {grouped[cat].map((c) => (
+                                <li key={c.id} className="flex justify-between">
+                                  <span>{c.name}</span>
+                                  <span className="text-zinc-500">{formatEur(c.price_eur)}</span>
+                                </li>
+                              ))}
+                            </ul>
+                          </div>
+                        ))}
+                    </div>
+                  )}
+                </>
+              )}
+            </div>
+          );
+        })()}
+
+        </CheckSection>
+
+        <CheckSection title="Weitere Kennzahlen" hint="Rollen, Manabasis, Kurve, Vorschläge von Scryfall">
+        {/* Analyse */}
+        <div className="surface p-4 space-y-4">
+          <h2 className="font-medium text-lg">📊 Deck-Analyse</h2>
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-center text-sm">
+            <Stat label="Karten" value={stats.totalCards} />
+            <Stat label="Länder" value={stats.lands} />
+            <Stat label="Ø Manawert" value={stats.avgCmc} />
+            <div className="bg-white/5 rounded-xl py-2">
+              <p className="text-lg font-semibold text-emerald-400">
+                {formattedValue}
+              </p>
+              <p className="text-zinc-500 text-xs">Deckwert</p>
+            </div>
+          </div>
+
+          <RoleOverview cards={initialCards} roles={roles} pending={rolesPending} />
+
+          <div className="space-y-2">
+            {suggestions.map((s, i) => (
+              <div
+                key={i}
+                className={`text-sm rounded-md px-3 py-2 ${
+                  s.severity === "warning"
+                    ? "bg-amber-900/40 text-amber-300 border border-amber-800"
+                    : "bg-zinc-800 text-zinc-300"
+                }`}
+              >
+                {s.severity === "warning" ? "⚠️ " : "ℹ️ "}
+                {s.message}
+              </div>
+            ))}
+          </div>
         </div>
+
+        <div className="surface p-4">
+          <ManaBasePanel cards={initialCards} />
+        </div>
+        <DeckCharts cards={initialCards} />
         {/* Scryfall-basierte Kartenvorschläge */}
         <div className="surface p-4">
           <div className="flex items-center justify-between">
@@ -978,85 +1110,7 @@ export function DeckDetailClient({
           ))}
         </div>
 
-        {/* Baubarkeit aus der Sammlung */}
-        {(() => {
-          const nonCommander = initialCards.filter((c) => !c.is_commander);
-          const total = nonCommander.length;
-          const owned = total - missing.length;
-          const missingValue = missing.reduce((s, c) => s + (c.price_eur ?? 0), 0);
-
-          function getCategory(typeLine: string): string {
-            if (typeLine?.includes("Land")) return "Land";
-            if (typeLine?.includes("Creature")) return "Kreatur";
-            if (typeLine?.includes("Instant")) return "Instant";
-            if (typeLine?.includes("Sorcery")) return "Hexerei";
-            if (typeLine?.includes("Enchantment")) return "Verzauberung";
-            if (typeLine?.includes("Artifact")) return "Artefakt";
-            if (typeLine?.includes("Planeswalker")) return "Planeswalker";
-            return "Sonstiges";
-          }
-
-          const grouped = missing.reduce<Record<string, typeof missing>>((acc, c) => {
-            const cat = getCategory(c.type_line ?? "");
-            if (!acc[cat]) acc[cat] = [];
-            acc[cat].push(c);
-            return acc;
-          }, {});
-
-          const categoryOrder = ["Land", "Kreatur", "Instant", "Hexerei", "Verzauberung", "Artefakt", "Planeswalker", "Sonstiges"];
-
-          return (
-            <div className="surface p-4 space-y-3">
-              <h2 className="font-medium">Baubarkeit aus deiner Sammlung</h2>
-              {total === 0 ? (
-                <p className="text-sm text-zinc-500">Noch keine Karten im Deck.</p>
-              ) : (
-                <>
-                  {/* Fortschrittsbalken */}
-                  <div>
-                    <div className="flex justify-between text-sm mb-1">
-                      <span className="text-zinc-400">{owned} / {total} Karten vorhanden</span>
-                      {missing.length > 0 && (
-                        <span className="text-zinc-400">Fehlen: <span className="text-emerald-400">{formatEur(missingValue)}</span></span>
-                      )}
-                    </div>
-                    <div className="w-full bg-zinc-700 rounded-full h-2">
-                      <div
-                        className="bg-emerald-500 h-2 rounded-full transition-all"
-                        style={{ width: `${total > 0 ? (owned / total) * 100 : 0}%` }}
-                      />
-                    </div>
-                  </div>
-
-                  {missing.length === 0 ? (
-                    <p className="text-sm text-emerald-400">✅ Du besitzt alle Karten dieses Decks.</p>
-                  ) : (
-                    <div className="space-y-3">
-                      {categoryOrder
-                        .filter((cat) => grouped[cat]?.length)
-                        .map((cat) => (
-                          <div key={cat}>
-                            <h3 className="text-xs font-semibold text-zinc-500 uppercase tracking-wide mb-1">
-                              {cat} ({grouped[cat].length})
-                            </h3>
-                            <ul className="text-sm text-zinc-300 space-y-0.5">
-                              {grouped[cat].map((c) => (
-                                <li key={c.id} className="flex justify-between">
-                                  <span>{c.name}</span>
-                                  <span className="text-zinc-500">{formatEur(c.price_eur)}</span>
-                                </li>
-                              ))}
-                            </ul>
-                          </div>
-                        ))}
-                    </div>
-                  )}
-                </>
-              )}
-            </div>
-          );
-        })()}
-
+        </CheckSection>
         </>
       )}
 
