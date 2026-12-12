@@ -14,7 +14,7 @@ export default async function StatsPage() {
 
   const { data: history } = await supabase
     .from("collection_value_history")
-    .select("captured_on, total_value_eur")
+    .select("captured_on, total_value_eur, card_count")
     .order("captured_on", { ascending: true });
 
   // Karten für Gewinner/Verlierer und die Einzelkarten-Auswahl

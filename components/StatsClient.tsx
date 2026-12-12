@@ -16,6 +16,7 @@ import { formatEur, formatDate } from "@/lib/format";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { CardGrid } from "@/components/CardGrid";
 import { loadBaseline } from "@/lib/priceBaseline";
+import { restLabel } from "@/lib/valueDelta";
 import type { Card } from "@/lib/types";
 import {
   STATS_RANGES,
@@ -28,7 +29,7 @@ import {
   type StatsRangeKey,
 } from "@/lib/priceChange";
 
-type TotalPoint = { captured_on: string; total_value_eur: number };
+type TotalPoint = { captured_on: string; total_value_eur: number; card_count?: number | null };
 type CardPoint = { captured_on: string; price_eur: number | null; price_eur_foil: number | null };
 
 const signedEur = (v: number) => `${v > 0 ? "+" : v < 0 ? "−" : "±"}${formatEur(Math.abs(v))}`;
@@ -186,15 +187,8 @@ export function StatsClient({
               <dt className="text-xs text-zinc-500">Gesamtwert {sinceLabel}</dt>
               <dd className="font-semibold tabular-nums">{signedEur(totalDelta)}</dd>
               <dd className="text-xs text-zinc-500">
-                {(() => {
-                  // Anteil, der nicht aus Preisänderungen kommt: neue/entfernte Karten oder erstmals bepreiste
-                  const rest = change ? totalDelta - change.delta : null;
-                  if (rest === null) return "inkl. neuer und entfernter Karten";
-                  if (Math.abs(rest) < 0.01) return "keine neuen Karten – nur Preisänderungen";
-                  return rest > 0
-                    ? `davon ${signedEur(rest)} durch neue Karten (oder erstmals mit Preis)`
-                    : `davon ${signedEur(rest)} durch entfernte Karten`;
-                })()}
+                {/* Anteil, der nicht aus Preisänderungen kommt; „neu/entfernt“ nur, wenn die Anzahl das zeigt */}
+                {restLabel(change ? totalDelta - change.delta : null, firstInRange?.card_count, totalHistory.at(-1)?.card_count)}
               </dd>
             </div>
           )}
