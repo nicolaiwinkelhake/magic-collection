@@ -7,7 +7,7 @@ import { formatEur } from "@/lib/format";
 import { ColorIdentity } from "@/components/ui/Mana";
 import type { FriendCopy } from "@/lib/deckDoctor";
 import type { ComboCut } from "@/lib/comboPlan";
-import type { ComboGuide } from "@/lib/comboGuide";
+import { comboStart } from "@/lib/comboSteps";
 import { cardmarket, getJson, Hint, Loading, Thumb } from "@/components/discoverShared";
 
 // Combo-Detail (aus „Entdecken → Synergien“): Karten mit Besitzstand, in
@@ -16,6 +16,8 @@ import { cardmarket, getJson, Hint, Loading, Thumb } from "@/components/discover
 
 type ComboCard = {
   name: string;
+  zones: string[];
+  mustBeCommander: boolean;
   typeLine: string;
   image: string | null;
   owned: number;
@@ -48,7 +50,6 @@ type ComboData = {
 export function ComboDetailClient({ id, deckId }: { id: string; deckId?: string | null }) {
   const [data, setData] = useState<ComboData | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [guide, setGuide] = useState<{ guide: ComboGuide | null; note?: string } | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [note, setNote] = useState<{ text: string; bad: boolean } | null>(null);
   const [wished, setWished] = useState<Set<string>>(new Set());
@@ -61,7 +62,6 @@ export function ComboDetailClient({ id, deckId }: { id: string; deckId?: string 
 
   useEffect(() => {
     load();
-    getJson<{ guide: ComboGuide | null; note?: string }>(`/api/discover/combo/${encodeURIComponent(id)}/guide`).then((r) => setGuide(r.data ?? { guide: null, note: r.error ?? undefined }));
   }, [id, load]);
 
   function say(text: string, bad = false) {
@@ -258,16 +258,7 @@ export function ComboDetailClient({ id, deckId }: { id: string; deckId?: string 
       {/* Spielweise */}
       <section className="space-y-2">
         <h2 className="text-sm font-semibold">So spielst du die Combo</h2>
-        {!guide ? (
-          <Loading text="Erstelle die Anleitung …" />
-        ) : guide.guide ? (
-          <GuideView g={guide.guide} />
-        ) : (
-          <div className="surface p-3 space-y-2">
-            {guide.note && <p className="text-xs text-zinc-400">{guide.note}</p>}
-            <Steps combo={data.combo} />
-          </div>
-        )}
+        <Guide combo={data.combo} cards={data.cards} />
         <a href={`https://commanderspellbook.com/combo/${encodeURIComponent(data.combo.id)}/`} target="_blank" rel="noopener noreferrer" className="hit relative inline-block text-xs text-indigo-300">
           Bei Commander Spellbook ansehen ↗
         </a>
@@ -294,76 +285,42 @@ function CardStatus({ card }: { card: ComboCard }) {
   return <p className={`text-xs leading-snug ${tone}`}>{statusText(card)}</p>;
 }
 
-function GuideView({ g }: { g: ComboGuide }) {
+function Guide({ combo, cards }: { combo: ComboData["combo"]; cards: ComboCard[] }) {
+  const start = comboStart(cards);
+  const pre = [combo.manaNeeded && `Benötigtes Mana: ${combo.manaNeeded}`, combo.easyPrerequisites, combo.notablePrerequisites].filter(Boolean) as string[];
   return (
     <div className="surface p-3 space-y-3 text-sm">
-      <p className="text-zinc-200">{g.summary}</p>
-      {g.setup.length > 0 && (
-        <div>
-          <h3 className="text-xs font-semibold text-zinc-300">Voraussetzungen</h3>
-          <ul className="mt-1 list-disc pl-5 space-y-0.5 text-zinc-300">
-            {g.setup.map((s, i) => (
-              <li key={i}>{s}</li>
-            ))}
-          </ul>
-        </div>
-      )}
       <div>
-        <h3 className="text-xs font-semibold text-zinc-300">Ablauf</h3>
-        <ol className="mt-1 space-y-1.5">
-          {g.steps.map((s, i) => (
-            <li key={i} className="flex gap-2.5">
-              <span className="grid place-items-center w-5 h-5 shrink-0 rounded-full bg-indigo-500/30 text-xs font-bold text-indigo-100">{i + 1}</span>
-              <span className="min-w-0 text-zinc-200">{s}</span>
-            </li>
+        <h3 className="text-xs font-semibold text-zinc-300">Ausgangslage</h3>
+        <ul className="mt-1 list-disc pl-5 space-y-0.5 text-zinc-300">
+          {start.map((s, i) => (
+            <li key={i}>{s}</li>
           ))}
-        </ol>
-      </div>
-      <div>
-        <h3 className="text-xs font-semibold text-zinc-300">So gewinnst du</h3>
-        <p className="mt-1 text-zinc-300">{g.finish}</p>
-      </div>
-      {g.tips.length > 0 && (
-        <div>
-          <h3 className="text-xs font-semibold text-zinc-300">Tipps</h3>
-          <ul className="mt-1 list-disc pl-5 space-y-0.5 text-zinc-300">
-            {g.tips.map((s, i) => (
-              <li key={i}>{s}</li>
-            ))}
-          </ul>
-        </div>
-      )}
-      {g.risks.length > 0 && (
-        <div>
-          <h3 className="text-xs font-semibold text-amber-300/90">Darauf achten</h3>
-          <ul className="mt-1 list-disc pl-5 space-y-0.5 text-zinc-300">
-            {g.risks.map((s, i) => (
-              <li key={i}>{s}</li>
-            ))}
-          </ul>
-        </div>
-      )}
-      <p className="text-xs text-zinc-500">Von Claude aus den Schritten von Commander Spellbook erklärt.</p>
-    </div>
-  );
-}
-
-function Steps({ combo }: { combo: ComboData["combo"] }) {
-  const pre = [combo.manaNeeded && `Mana: ${combo.manaNeeded}`, combo.easyPrerequisites, combo.notablePrerequisites].filter(Boolean);
-  return (
-    <div className="space-y-2 text-sm">
-      {pre.length > 0 && (
-        <ul className="list-disc pl-5 text-xs text-zinc-400">
           {pre.map((p, i) => (
-            <li key={i}>{p}</li>
+            <li key={`p${i}`}>{p}</li>
           ))}
         </ul>
+      </div>
+      {combo.steps.length > 0 && (
+        <div>
+          <h3 className="text-xs font-semibold text-zinc-300">Ablauf</h3>
+          <ol className="mt-1 space-y-1.5">
+            {combo.steps.map((s, i) => (
+              <li key={i} className="flex gap-2.5">
+                <span className="grid place-items-center w-5 h-5 shrink-0 rounded-full bg-indigo-500/30 text-xs font-bold text-indigo-100">{i + 1}</span>
+                <span className="min-w-0 break-words text-zinc-200">{s}</span>
+              </li>
+            ))}
+          </ol>
+        </div>
       )}
-      <ol className="list-decimal pl-5 space-y-1 text-zinc-200">
-        {combo.steps.map((s, i) => (
-          <li key={i}>{s}</li>
-        ))}
-      </ol>
+      {combo.produces.length > 0 && (
+        <div>
+          <h3 className="text-xs font-semibold text-zinc-300">Ergebnis</h3>
+          <p className="mt-1 text-zinc-300">{combo.produces.join(" · ")}</p>
+        </div>
+      )}
+      <p className="text-xs text-zinc-500">Schritte von Commander Spellbook (englisch).</p>
     </div>
   );
 }
