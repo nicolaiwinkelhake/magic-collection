@@ -16,6 +16,8 @@ export type Combo = {
   produces: string[];
   description: string;
   popularity: number;
+  /** Farbidentität der Combo (WUBRG); fehlt bei älteren gespeicherten Ergebnissen */
+  identity?: string[];
 };
 
 export type AlmostCombo = Combo & {
@@ -33,6 +35,7 @@ type SpellbookVariant = {
   produces?: { feature: { name: string } }[];
   description?: string;
   popularity?: number | null;
+  identity?: string;
 };
 
 function toCombo(variant: SpellbookVariant): Combo {
@@ -42,6 +45,7 @@ function toCombo(variant: SpellbookVariant): Combo {
     produces: (variant.produces ?? []).map((p) => p.feature.name),
     description: variant.description ?? "",
     popularity: variant.popularity ?? 0,
+    identity: (variant.identity ?? "").split("").filter((c) => "WUBRG".includes(c)),
   };
 }
 
