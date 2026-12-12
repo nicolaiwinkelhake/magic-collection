@@ -73,6 +73,7 @@ supabase/
   Farbidentität aus dem Katalog, per Trigger bei Insert/anderem Druck gefüllt (aktuell von keinem Filter genutzt, Modus „Farbidentität“ seit 058 ersetzt).
 - **folders** / **folder_entries**: Ordner als Tags (eine Karte in mehreren Ordnern).
 - **wishlist**: Wunschliste (eigene, RLS), Ordner wie Sammlung.
+- **saved_searches** (Migration 061): gespeicherte Suchen je Bereich (`scope` collection/wishlist/shared), `filters` jsonb = Filterzustand inkl. Sortierung und erweiterter Bedingungen; nur Besitzer (RLS).
 - **push_subscriptions**, **notification_prefs**, **wishlist_alerts**: Mitteilungen.
 - **catalog_cards** / **catalog_oracle**: Katalog (nächtlich, `catalog_browse()`).
 - **card_salt**: Salt je Kartenname (EDHREC, 0–4), wöchentlich; beim ersten Bedarf
@@ -272,8 +273,6 @@ pro Deck (nach Farbidentität und schwächsten Kategorien). Dazu Unit-Tests
   ✓ 2 Deck-Detail (Start „Karten“, Karte hinzufügen, Suche/Filter, ⋯-Menü) ·
   ✓ 3 Deck-Übersicht · ✓ 4 Navigation („Mehr“ gruppieren, Badges) · ✓ 5 Trades nach
   Status · ✓ 6 Feinschliff (Tippflächen, Schriftgrößen, Ladezustände).
-- **Gespeicherte Suchen** („☆ Speichern“, Chips „Meine Suchen“ über der Liste) –
-  nächster PR, eigene Tabelle `saved_searches`.
 - Erweiterte Suche: Feld „Ordner“ fehlt noch (Filterkarten kennen ihren Ordner nicht).
 
 ### Bewusst nicht geplant
@@ -285,6 +284,7 @@ pro Deck (nach Farbidentität und schwächsten Kategorien). Dazu Unit-Tests
 
 ## Änderungsprotokoll (neueste zuerst)
 
+- **2026-12-12** Gespeicherte Suchen: „☆ Speichern“ im Filter-Blatt (Name per Dialog, gleicher Name → überschreiben), Chips „Meine Suchen“ über der Filterzeile in Sammlung, Wunschliste und Geteilt. Antippen wendet an (★ = aktiv, • = seitdem geändert); aktive/geänderte Suche öffnet Menü: Änderungen speichern / Wieder anwenden / Filter aufheben / Umbenennen / Löschen (mit Rückgängig). Vergleich ohne Leer-/Standardwerte und ohne Gruppierung (`lib/savedSearches.ts`). Tabelle `saved_searches` (Migration 061, angewendet).
 - **2026-12-12** Filter neu: Farb-Operatoren wie in MS Dynamics (Enthält – jetzt Standard –, Ist gleich, Ist ungleich, Enthält nicht, Innerhalb von); Zahlen an den Chips (Typ, Manawert, Preis, Seltenheit = Treffer beim Dazunehmen, Prop `facetCount`); doppeltes Suchfeld im Blatt entfernt; Reiter „Erweitert“ mit Bedingungen (Feld · Operator · Wert, UND + ODER-Gruppe) für Sammlung, Wunschliste, Geteilt und Trade-Browser. Katalog: „Ohne diese“ wirkte serverseitig wie „Genau diese“ – jetzt nur noch Enthält / Ist gleich / Innerhalb von.
 - **2026-12-12** Entdecken → Deck-Check ebenfalls als `DeckDetails` (eingeklappt, Farbidentität + Note in der Zeile); aufgeklappt nächste Schritte, Gerüst-Chips (`health.checks`: grün erfüllt, gelb unter Ziel, rot unter Minimum), Kartenzahl/Ø-Manawert und Knopf zum vollständigen Check `/discover/deck/[id]`. Synergien: fehlende Combo-Karte und freie EDHREC-Karten öffnen den `CardViewer` (fehlende mit „Trade mit …“). Fix: Kartenbilder in Knöpfen hatten 0 px Tippfläche (Knopf jetzt `flex`).
 - **2026-12-12** Entdecken → Synergien je Deck (einklappbar wie „Bei Freunden“, gemeinsame `DeckDetails`): „Vorhanden“ = Combos komplett im Deck; „Zu erweitern“ = Combos, von denen das Deck ≥ 1 Karte hat und die zur Farbidentität passen (Rest aus der Sammlung oder genau eine fehlende Karte mit Freund/Cardmarket), plus bis zu 6 freie EDHREC-Karten je Deck. Übrige Combos unter „Ohne passendes Deck“. Logik in `lib/synergyGroups.ts` (getestet); `Combo.identity` aus Commander Spellbook (`identity`), ältere gespeicherte Stände ohne Identität landen unter „Ohne passendes Deck“. API `/api/discover/synergies` liefert `decks`/`others` statt `complete`/`almost`/`unused`; bis zu 40 statt 15 Combos.

@@ -266,7 +266,7 @@ export function SharedClient({ owners, notSharing = [] }: { owners: Owner[]; not
           ) : (
             <>
               <div className="sticky top-[calc(3.5rem+env(safe-area-inset-top))] z-30 -mx-4 px-4 py-3 bg-[#0b0b10]">
-                <Filters state={filters} onChange={setFilters} sets={sets} tradeFilter dupesFilter count={{ shown: filtered.length, total: cards.length }} facetCount={facetCount} advanced />
+                <Filters state={filters} onChange={setFilters} sets={sets} tradeFilter dupesFilter count={{ shown: filtered.length, total: cards.length }} facetCount={facetCount} advanced savedScope="shared" />
               </div>
               <div className="flex flex-wrap items-center gap-2 -mt-1">
                 <button
