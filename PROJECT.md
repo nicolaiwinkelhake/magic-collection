@@ -39,7 +39,7 @@ app/
   sell/              Extern verkaufen (Cardmarket/Kleinanzeigen)
   news/              „Neu in der App“ (lib/releaseNotes.ts)
   account/           Konto + Mitteilungs-Einstellungen
-  decks/             Deckliste + /decks/[id] Detail mit Analyse & Vorschlägen
+  decks/             Deckliste + /decks/[id] Detail (Reiter Karten · Check · Side · Testen · Verlauf)
   wishlist/          Wunschliste
   loans/             Leih-Tracking
   shared/            Von Freunden freigegebene Sammlungen
@@ -175,9 +175,8 @@ und eigene Gruppen-Statistiken. Auf EDHREC wird nur verlinkt (`lib/edhrecLinks.t
   Rollen-Bilanz, Mana-Basis (`lib/manaBase.ts`, `deck_cards.produced_mana`),
   Bracket mit Spellbook-Merkmalen, Combos + „eine Karte fehlt“, Gruppenvergleich
   (`group_deck_staples`).
-- **Phase 3 – Deck verbessern**: Deck-Coach (`lib/deckCoach.ts`,
-  `/api/decks/[id]/coach`) mit Modi Sammlung/Budget/Beste und geprüften Tauschen,
-  Import per Link, Export.
+- **Phase 3 – Deck verbessern**: Import per Link, Export. (Der KI-Deck-Coach
+  wurde am 12.12.2026 entfernt – der Deck-Check deckt Tausche ohne KI ab.)
 - **Phase 4 – Entdecken** (`/discover`, Migration 012): baubare Commander,
   Ranglisten (inkl. Gruppe), Typal, neue Sets.
 - **Phase 5**: Anteil (Inclusion) und Synergie je Karte, Salt (EDHREC-Salt-Liste,
@@ -283,6 +282,7 @@ pro Deck (nach Farbidentität und schwächsten Kategorien). Dazu Unit-Tests
 
 ## Änderungsprotokoll (neueste zuerst)
 
+- **2026-12-12** Deck-Seite: Reiter „Analyse“ und „Tuning“ zu **„Check“** zusammengelegt. Oben der Deck-Check (`DeckAnalysisClient`, bisher eigene Seite `/discover/deck/[id]` – leitet jetzt auf `/decks/[id]?tab=check` um; Kopf ohne Deckname/„Deck öffnen“, meldet Änderungen per `onChanged` → `router.refresh`). Darunter einklappbare Abschnitte (`CheckSection`): Regeln & Power-Level (Legalität, Salz, Bracket – öffnet sich beim Tippen auf das Legalitäts-Abzeichen), Combos, Baubarkeit aus der Sammlung, Weitere Kennzahlen (Rollen, Manabasis, Kurve, Scryfall-Vorschläge – Dopplungen räumt ein Folge-PR auf). Alte Reiter-Schlüssel `analysis`/`improve` führen zum Check. Entfernt: KI-Deck-Coach (`DeckCoachPanel`, `/api/decks/[id]/coach`, `lib/deckCoach.ts`, Test) und `/api/ai-results/[id]`; gespeicherte Coach-Ergebnisse in `ai_results` bleiben unangetastet.
 - **2026-12-12** Deck-Check, Vorschlagszeilen (`AddRow`, u. a. „Typische Länder“): Herkunft (Sammlung/Freund · Trade) und Preis stehen jetzt in einer eigenen Zeile unter Name und Grund statt daneben – vorher schob der Freundes-Chip über den Namen und lief bei 360 px über. `SourceBadge`: Freundes-Chip kürzt (`max-w-full truncate`) statt `whitespace-nowrap`.
 - **2026-12-12** Mobil-Prüfung der ganzen App (360/390 px) mit Testkonto und echten Kartendaten: alle 33 Seiten inkl. Deck-Reiter und Entdecken-Reiter sowie 30 Zustände (Mehr-Blatt, Filter-Blätter, Kartendetail, Auswahlmodus, Deck-Menü/Bearbeiten/Suche, Trade-Fenster, Verkaufs-Reiter …). Gemessen: Elemente über dem Bildschirmrand, seitlich wischbare Leisten, Text, der aus Knöpfen/Chips läuft. Behoben: untere Tab-Leiste bei 360 px („Sammlung“/„Entdecken“ 5 px zu breit → schmalere Innenabstände unter 380 px), Side-Deck-Knöpfe („Aus Sammlung wählen“ bricht um), Zusatzaktionen der Auswahlleiste („⇄ Nicht tauschen“ – Knöpfe nehmen ihre Textbreite, `flex-auto`), Vorschlagszeilen in der Deck-Analyse (Quelle/Preis rutscht bei Platzmangel in eine zweite Zeile).
 - **2026-12-12** Synergien nur noch Combos: die freien EDHREC-Einzelkarten unter „Zu erweitern“ entfallen (gehören in den Deck-Check); `/api/discover/synergies` lädt dafür keine EDHREC-Seiten mehr, `groupSynergies` ohne `unused`/`cards`.

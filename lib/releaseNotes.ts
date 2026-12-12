@@ -22,6 +22,23 @@ export type Release = {
 
 export const RELEASES: Release[] = [
   {
+    id: "2026-12-12e",
+    date: "2026-12-12",
+    title: "Deck-Check im Deck",
+    items: [
+      {
+        icon: "🩺",
+        title: "Analyse und Tuning heißen jetzt „Check“",
+        text: "Im Deck gibt es einen Reiter „Check“ statt „Analyse“ und „Tuning“. Oben steht der Deck-Check mit Gerüst, Kartentauschen und Stimmigkeit. Darunter kannst du Regeln & Power-Level, Combos, Baubarkeit und weitere Kennzahlen aufklappen. „Vollständigen Deck-Check öffnen“ in Entdecken führt direkt dorthin.",
+      },
+      {
+        icon: "🧹",
+        title: "Deck-Coach entfernt",
+        text: "Den KI-Coach gibt es nicht mehr. Tauschvorschläge findest du im Check unter „Karten“.",
+      },
+    ],
+  },
+  {
     id: "2026-12-12d",
     date: "2026-12-12",
     title: "Entdecken übersichtlicher",

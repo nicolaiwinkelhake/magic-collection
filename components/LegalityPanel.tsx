@@ -1,7 +1,7 @@
 "use client";
 
 // Commander-Legalität eines Decks: Abzeichen im Deck-Kopf + Übersicht im
-// Reiter Analyse. Die Bannliste kommt von Scryfall (über /api/legality/banned).
+// Reiter Check (Regeln & Power-Level). Die Bannliste kommt von Scryfall (über /api/legality/banned).
 import { useEffect, useMemo, useState } from "react";
 import { checkCommanderLegality, type LegalityCard, type LegalityResult } from "@/lib/commanderLegality";
 
@@ -39,7 +39,7 @@ export function LegalityBadge({ result, onClick }: { result: LegalityResult; onC
       className={`hit relative inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold ${
         result.legal ? "bg-emerald-500/15 text-emerald-300" : "bg-rose-500/15 text-rose-300"
       }`}
-      title="Commander-Legalität – Details im Reiter Analyse"
+      title="Commander-Legalität – Details im Reiter Check"
     >
       {result.legal ? "✓ Commander-legal" : `✗ Nicht legal${problems > 1 ? ` (${problems})` : ""}`}
     </button>
