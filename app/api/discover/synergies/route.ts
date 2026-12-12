@@ -1,17 +1,14 @@
 import { requireUser, unauthorized } from "@/lib/apiAuth";
 import { findCombos, type ComboSearchResult } from "@/lib/commanderSpellbook";
-import { getCommander } from "@/lib/edhrec";
 import { isLand } from "@/lib/cardRoles";
 import { groupSynergies } from "@/lib/synergyGroups";
 import { commandersOf, loadCardInfo, loadFriendCards, loadMyCards, loadMyDecks, ownership } from "@/lib/discoverData";
 
 export const maxDuration = 60;
 
-// Synergien in der eigenen Sammlung:
-// 1) Combos (Commander Spellbook), die ich komplett besitze – und solche,
-//    bei denen genau eine Karte fehlt (hat sie ein Freund? was kostet sie?)
-// 2) Ungenutzte Karten mit Potenzial: freie Karten, die laut EDHREC gut in
-//    eines meiner Decks passen.
+// Synergien in der eigenen Sammlung: Combos (Commander Spellbook), die ich
+// komplett besitze – und solche, bei denen genau eine Karte fehlt (hat sie
+// ein Freund? was kostet sie?) –, je Deck gegliedert (lib/synergyGroups.ts).
 export async function GET() {
   const { supabase, user } = await requireUser();
   if (!user) return unauthorized();
@@ -73,36 +70,17 @@ export async function GET() {
     };
   });
 
-  // Ungenutzte Karten: freie eigene Karten aus der EDHREC-Liste je Deck
-  type Unused = { name: string; deckId: string; inclusion: number; synergy: number; score: number; image: string | null; eur: number | null };
-  const unused: Unused[] = [];
-  const imageOf = new Map(myCards.map((c) => [c.name, c] as const));
-  for (const deck of decks) {
-    const edh = await getCommander(supabase, commandersOf(deck));
-    if (!edh) continue;
-    const inDeck = new Set(deck.cards.map((c) => c.name));
-    const list: Unused[] = [];
-    for (const e of edh.cards) {
-      if (inDeck.has(e.name) || !(own.get(e.name)?.free)) continue;
-      if (e.inclusion < 0.15 && e.synergy < 0.15) continue;
-      const mine = imageOf.get(e.name);
-      list.push({ name: e.name, deckId: deck.id, inclusion: e.inclusion, synergy: e.synergy, score: e.inclusion * 1.2 + Math.max(0, e.synergy) * 0.8, image: mine?.image_url ?? null, eur: mine?.price_eur ?? null });
-    }
-    unused.push(...list.sort((a, b) => b.score - a.score).slice(0, 6));
-  }
-
   const grouped = groupSynergies(
     decks.map((d) => ({ id: d.id, name: d.name, identity: d.color_identity, cards: d.cards.map((c) => c.name) })),
     complete,
     almost,
-    unused,
   );
   const deckGroups = decks
     .map((d, i) => ({
       deck: { id: d.id, name: d.name, commander: commandersOf(d).join(" + "), image: d.commander_image_url },
       ...grouped.decks[i],
     }))
-    .filter((g) => g.present.length || g.extend.length || g.cards.length);
+    .filter((g) => g.present.length || g.extend.length);
 
   return Response.json({
     poolSize: pool.length,

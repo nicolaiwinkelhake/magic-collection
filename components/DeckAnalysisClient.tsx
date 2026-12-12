@@ -687,8 +687,8 @@ function AddRow({
   onTrade: (c: FriendCopy) => void;
 }) {
   return (
-    <li className="flex items-center gap-2 rounded-xl bg-white/[0.04] px-2 py-1.5 min-w-0">
-      <button onClick={onOpen} className="min-w-0 flex-1 flex items-center gap-2 text-left">
+    <li className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-xl bg-white/[0.04] px-2 py-1.5 min-w-0">
+      <button onClick={onOpen} className="min-w-0 flex-1 basis-48 flex items-center gap-2 text-left">
         <Thumb src={add.image} alt={add.name} w={28} />
         <span className="min-w-0 flex-1">
           <span className="flex items-center gap-1.5 min-w-0">
@@ -698,7 +698,8 @@ function AddRow({
           <span className="block text-xs text-zinc-500 truncate">{add.reason}</span>
         </span>
       </button>
-      <SourceBadge add={add} onTrade={onTrade} />
+      <span className="ml-auto flex items-center gap-2">
+        <SourceBadge add={add} onTrade={onTrade} />
       {onAdd && owned && (
         <button onClick={onAdd} disabled={!!busy} className="icon-btn w-8 h-8 shrink-0" aria-label={`${add.name} ins Deck`} title="Ins Deck">
           {busy === add.name ? "…" : "+"}
@@ -709,6 +710,7 @@ function AddRow({
           {wished ? "✓" : busy === add.name ? "…" : "★"}
         </button>
       )}
+      </span>
     </li>
   );
 }

@@ -2,8 +2,8 @@
 // - "Vorhanden": Combos, deren Karten alle schon im Deck stecken.
 // - "Zu erweitern": Combos, von denen das Deck schon mindestens eine Karte hat
 //   und die zur Farbidentität passen – die übrigen Karten liegen in der
-//   Sammlung oder es fehlt genau eine (Freund/kaufen) – plus freie Karten,
-//   die laut EDHREC gut zum Deck passen.
+//   Sammlung oder es fehlt genau eine (Freund/kaufen).
+// Nur Combos – einzelne passende Karten gehören in den Deck-Check.
 // Combos ohne passendes Deck landen unter "others".
 
 export type SynergyDeckRef = {
@@ -30,22 +30,19 @@ export type ExtendCombo<T extends ComboInput> = T & {
   fromCollection: string[];
 };
 
-export type DeckSynergies<T extends ComboInput, U> = {
+export type DeckSynergies<T extends ComboInput> = {
   deckId: string;
   present: T[];
   extend: ExtendCombo<T>[];
-  cards: U[];
 };
 
-export function groupSynergies<T extends ComboInput, U extends { deckId: string }>(
+export function groupSynergies<T extends ComboInput>(
   decks: SynergyDeckRef[],
   complete: T[],
   almost: T[],
-  unused: U[],
-  opts: { maxExtend?: number; maxCards?: number } = {},
-): { decks: DeckSynergies<T, U>[]; others: { complete: T[]; almost: T[] } } {
+  opts: { maxExtend?: number } = {},
+): { decks: DeckSynergies<T>[]; others: { complete: T[]; almost: T[] } } {
   const maxExtend = opts.maxExtend ?? 6;
-  const maxCards = opts.maxCards ?? 6;
   const used = new Set<T>();
   const out = decks.map((d) => {
     const names = new Set(d.cards);
@@ -65,7 +62,7 @@ export function groupSynergies<T extends ComboInput, U extends { deckId: string 
       inDeck: c.cards.filter((n) => names.has(n)),
       fromCollection: c.cards.filter((n) => !names.has(n) && n !== c.missing),
     }));
-    return { deckId: d.id, present, extend, cards: unused.filter((u) => u.deckId === d.id).slice(0, maxCards) };
+    return { deckId: d.id, present, extend };
   });
   return {
     decks: out,
