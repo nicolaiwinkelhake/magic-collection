@@ -27,9 +27,15 @@ export const RELEASES: Release[] = [
     title: "Entdecken je Deck",
     items: [
       {
+        icon: "🩺",
+        title: "Deck-Check zum Aufklappen",
+        text: "Jedes Deck im Deck-Check ist jetzt eine einklappbare Zeile mit Note. Aufgeklappt siehst du die nächsten Schritte und das Gerüst (Länder, Ramp, Karten, Removal, Wipes) – der vollständige Check ist einen Tipp entfernt.",
+        href: "/discover",
+      },
+      {
         icon: "♾️",
         title: "Synergien je Deck",
-        text: "Unter Entdecken → Synergien ist jetzt alles nach Decks sortiert: „Vorhanden“ zeigt Combos, die schon komplett im Deck stecken, „Zu erweitern“ Combos, für die Karten aus deiner Sammlung fehlen oder nur noch eine Karte – plus freie Karten, die gut passen.",
+        text: "Unter Entdecken → Synergien ist jetzt alles nach Decks sortiert: „Vorhanden“ zeigt Combos, die schon komplett im Deck stecken, „Zu erweitern“ Combos, für die Karten aus deiner Sammlung fehlen oder nur noch eine Karte – plus freie Karten, die gut passen. Fehlende und passende Karten lassen sich antippen.",
         href: "/discover",
       },
       {
