@@ -24,8 +24,14 @@ export const RELEASES: Release[] = [
   {
     id: "2026-12-12",
     date: "2026-12-12",
-    title: "Bei Freunden: Decks aufklappen",
+    title: "Entdecken je Deck",
     items: [
+      {
+        icon: "♾️",
+        title: "Synergien je Deck",
+        text: "Unter Entdecken → Synergien ist jetzt alles nach Decks sortiert: „Vorhanden“ zeigt Combos, die schon komplett im Deck stecken, „Zu erweitern“ Combos, für die Karten aus deiner Sammlung fehlen oder nur noch eine Karte – plus freie Karten, die gut passen.",
+        href: "/discover",
+      },
       {
         icon: "🗂️",
         title: "Übersichtlicher je Deck",

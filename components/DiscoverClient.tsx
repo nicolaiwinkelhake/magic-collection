@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { formatEur } from "@/lib/format";
@@ -210,21 +210,8 @@ function Friends({ onTrade }: { onTrade: (c: FriendCopy) => void }) {
     <section className="space-y-2">
       <p className="pb-1 text-sm text-zinc-400">Karten deiner Freunde, die andere Spieler mit deinen Commandern besonders oft spielen – ohne Karten, die du selbst frei hast.</p>
       {data.decks.map((g, gi) => (
-        <details key={g.deck.id} className="group">
-          <summary className="surface press flex cursor-pointer list-none items-center gap-2 p-2.5 min-w-0 [&::-webkit-details-marker]:hidden">
-            <Thumb src={g.deck.image} alt={g.deck.commander} w={24} />
-            <span className="min-w-0 flex-1">
-              <span className="block truncate text-sm font-semibold">{g.deck.name}</span>
-              <span className="block truncate text-xs text-zinc-500">{g.deck.commander}</span>
-            </span>
-            <span className="shrink-0 rounded-full bg-indigo-500/20 px-2 py-0.5 text-[11px] font-medium text-indigo-200">
-              {g.items.length} {g.items.length === 1 ? "Karte" : "Karten"}
-            </span>
-            <svg aria-hidden viewBox="0 0 20 20" className="h-4 w-4 shrink-0 text-zinc-400 transition-transform group-open:rotate-180">
-              <path fill="currentColor" d="M5.23 7.21a.75.75 0 0 1 1.06.02L10 11.17l3.71-3.94a.75.75 0 1 1 1.08 1.04l-4.25 4.5a.75.75 0 0 1-1.08 0l-4.25-4.5a.75.75 0 0 1 .02-1.06z" />
-            </svg>
-          </summary>
-          <ul className="mt-2 grid gap-2 sm:grid-cols-2">
+        <DeckDetails key={g.deck.id} deck={g.deck} badges={<Badge tone="indigo">{g.items.length} {g.items.length === 1 ? "Karte" : "Karten"}</Badge>}>
+          <ul className="grid gap-2 sm:grid-cols-2">
             {g.items.map((it, i) => (
               <li key={it.name} className="surface flex items-center gap-3 p-2.5 min-w-0">
                 <button onClick={() => setViewer({ deck: gi, index: i })} aria-label={`${it.name} ansehen`} className="press shrink-0">
@@ -246,7 +233,7 @@ function Friends({ onTrade }: { onTrade: (c: FriendCopy) => void }) {
               </li>
             ))}
           </ul>
-        </details>
+        </DeckDetails>
       ))}
       {viewer && data.decks[viewer.deck] && (() => {
         const items = data.decks[viewer.deck].items;
@@ -301,14 +288,99 @@ function Friends({ onTrade }: { onTrade: (c: FriendCopy) => void }) {
 // 3) Synergien
 // ---------------------------------------------------------------------------
 
+type SynCombo = {
+  id?: string | null;
+  cards: string[];
+  produces: string[];
+  missing: string | null;
+  missingEur?: number | null;
+  missingImage?: string | null;
+  friends?: FriendCopy[];
+};
+type SynExtend = SynCombo & { inDeck: string[]; fromCollection: string[] };
 type SynergyData = {
   poolSize: number;
   combosAvailable: boolean;
   combosFrom?: string | null;
-  complete: Array<{ id?: string | null; cards: string[]; produces: string[]; inDeck: string | null }>;
-  almost: Array<{ id?: string | null; cards: string[]; produces: string[]; missing: string; missingEur: number | null; missingImage: string | null; friends: FriendCopy[] }>;
-  unused: Array<{ name: string; deck: string; deckId: string; inclusion: number; synergy: number; image: string | null; eur: number | null }>;
+  decks: Array<{
+    deck: { id: string; name: string; commander: string; image: string | null };
+    present: SynCombo[];
+    extend: SynExtend[];
+    cards: Array<{ name: string; inclusion: number; synergy: number; image: string | null; eur: number | null }>;
+  }>;
+  others: { complete: SynCombo[]; almost: SynCombo[] };
 };
+
+function DeckDetails({
+  deck,
+  badges,
+  children,
+}: {
+  deck: { name: string; commander: string; image: string | null };
+  badges: ReactNode;
+  children: ReactNode;
+}) {
+  return (
+    <details className="group">
+      <summary className="surface press flex cursor-pointer list-none items-center gap-2 p-2.5 min-w-0 [&::-webkit-details-marker]:hidden">
+        <Thumb src={deck.image} alt={deck.commander} w={24} />
+        <span className="min-w-0 flex-1">
+          <span className="block truncate text-sm font-semibold">{deck.name}</span>
+          <span className="block truncate text-xs text-zinc-500">{deck.commander}</span>
+        </span>
+        <span className="flex shrink-0 flex-col items-end gap-0.5">{badges}</span>
+        <svg aria-hidden viewBox="0 0 20 20" className="h-4 w-4 shrink-0 text-zinc-400 transition-transform group-open:rotate-180">
+          <path fill="currentColor" d="M5.23 7.21a.75.75 0 0 1 1.06.02L10 11.17l3.71-3.94a.75.75 0 1 1 1.08 1.04l-4.25 4.5a.75.75 0 0 1-1.08 0l-4.25-4.5a.75.75 0 0 1 .02-1.06z" />
+        </svg>
+      </summary>
+      <div className="mt-2 space-y-4">{children}</div>
+    </details>
+  );
+}
+
+function Badge({ tone, children }: { tone: "indigo" | "emerald"; children: ReactNode }) {
+  const cls = tone === "emerald" ? "bg-emerald-500/15 text-emerald-200" : "bg-indigo-500/20 text-indigo-200";
+  return <span className={`rounded-full px-2 py-0.5 text-[11px] font-medium whitespace-nowrap ${cls}`}>{children}</span>;
+}
+
+/** Combo-Zeile; mit ID führt sie zur Detailseite (Anleitung, Deck, Streichkandidaten). */
+function ComboLink({ id, children }: { id?: string | null; children: ReactNode }) {
+  return id ? (
+    <Link href={`/discover/combo/${encodeURIComponent(id)}`} className="press flex items-start gap-2">
+      <span className="min-w-0 flex-1">{children}</span>
+      <span className="text-zinc-500 text-lg leading-none" aria-hidden>
+        ›
+      </span>
+    </Link>
+  ) : (
+    <div>{children}</div>
+  );
+}
+
+function MissingChips({ c, onTrade }: { c: SynCombo; onTrade: (c: FriendCopy) => void }) {
+  if (!c.missing) return null;
+  return (
+    <div className="mt-1 flex flex-wrap gap-1">
+      {Array.from(new Map((c.friends ?? []).map((f) => [f.ownerId, f])).values()).map((f) => (
+        <button key={f.ownerId} onClick={() => onTrade(f)} className="hit relative press rounded-full bg-indigo-500/20 text-indigo-200 px-2.5 py-0.5 text-[11px] font-medium ring-1 ring-inset ring-indigo-400/40">
+          {f.ownerName} hat sie · Trade
+        </button>
+      ))}
+      <a href={cardmarket(c.missing)} target="_blank" rel="noopener noreferrer" className="hit relative rounded-full bg-white/[0.06] text-zinc-300 px-2 py-0.5 text-[11px]">
+        {c.missingEur != null ? `≈ ${formatEur(c.missingEur)}` : "kaufen"} ↗
+      </a>
+    </div>
+  );
+}
+
+function SubHead({ children, hint }: { children: ReactNode; hint?: string }) {
+  return (
+    <div>
+      <h4 className="text-xs font-semibold uppercase tracking-wide text-zinc-400">{children}</h4>
+      {hint && <p className="text-xs text-zinc-500">{hint}</p>}
+    </div>
+  );
+}
 
 function Synergies({ onTrade }: { onTrade: (c: FriendCopy) => void }) {
   const [data, setData] = useState<SynergyData | null>(null);
@@ -323,123 +395,114 @@ function Synergies({ onTrade }: { onTrade: (c: FriendCopy) => void }) {
   if (error) return <p className="text-sm text-red-400">{error}</p>;
   if (!data) return <Loading text="Suche Combos und Synergien in deiner Sammlung …" />;
 
+  const others = [...data.others.complete, ...data.others.almost];
   return (
-    <section className="space-y-6">
-      <div className="space-y-2">
-        <h3 className="text-sm font-semibold">Ungenutzte Karten mit Potenzial</h3>
-        <p className="text-xs text-zinc-400">Karten, die in keinem Deck stecken, aber laut EDHREC gut zu einem deiner Decks passen.</p>
-        {data.unused.length === 0 ? (
-          <Hint>Keine – deine freien Karten passen nicht auffällig zu deinen Decks (oder du hast noch keine Decks).</Hint>
-        ) : (
-          <ul className="grid gap-2 sm:grid-cols-2">
-            {data.unused.map((u) => (
-              <li key={u.name} className="surface flex items-center gap-3 p-2.5 min-w-0">
-                <Thumb src={u.image} alt={u.name} />
-                <div className="min-w-0 flex-1">
-                  <p className="text-sm font-medium truncate">{u.name}</p>
-                  <p className="text-xs text-zinc-400 truncate">
-                    passt in <Link href={`/decks/${u.deckId}`} className="text-indigo-300">{u.deck}</Link> · in {pct(u.inclusion)} der Decks
-                    {u.synergy >= 0.1 && ` · Synergie +${Math.round(u.synergy * 100)} %`}
-                  </p>
-                </div>
-              </li>
-            ))}
-          </ul>
-        )}
-      </div>
-
-      <div className="space-y-2">
-        <h3 className="text-sm font-semibold">Combos, die du komplett besitzt</h3>
-        <p className="text-xs text-zinc-400">Tippe eine Combo an: Anleitung, passendes Deck und was du dafür rausnehmen kannst.</p>
-        {data.combosFrom && (
-          <p className="text-xs text-zinc-500">
-            Commander Spellbook antwortet gerade nicht – Stand vom {new Date(data.combosFrom).toLocaleDateString("de-DE")}.
-          </p>
-        )}
-        {!data.combosAvailable ? (
-          <Hint>Commander Spellbook ist gerade nicht erreichbar – bitte später erneut versuchen.</Hint>
-        ) : data.complete.length === 0 ? (
-          <Hint>Keine vollständige Combo in deiner Sammlung gefunden.</Hint>
-        ) : (
-          <ul className="space-y-2">
-            {data.complete.map((c, i) => {
-              const body = (
-                <>
-                  <span className="min-w-0 flex-1">
-                    <span className="block text-sm font-medium">{c.cards.join(" + ")}</span>
-                    <span className="block text-xs text-zinc-400">
-                      {c.produces.join(" · ") || "Combo"}
-                      {c.inDeck ? <span className="text-emerald-300"> · steckt in „{c.inDeck}“</span> : <span className="text-amber-300"> · in keinem Deck vereint</span>}
-                    </span>
-                  </span>
-                  {c.id && (
-                    <span className="text-zinc-500 text-lg" aria-hidden>
-                      ›
-                    </span>
-                  )}
-                </>
-              );
-              return (
-                <li key={c.id ?? i}>
-                  {c.id ? (
-                    <Link href={`/discover/combo/${encodeURIComponent(c.id)}`} className="surface press flex items-center gap-3 p-3">
-                      {body}
-                    </Link>
-                  ) : (
-                    <div className="surface flex items-center gap-3 p-3">{body}</div>
-                  )}
-                </li>
-              );
-            })}
-          </ul>
-        )}
-      </div>
-
-      {data.almost.length > 0 && (
-        <div className="space-y-2">
-          <h3 className="text-sm font-semibold">Eine Karte fehlt zur Combo</h3>
-          <ul className="space-y-2">
-            {data.almost.map((c, i) => (
-              <li key={i} className="surface flex items-center gap-3 p-3">
-                <Thumb src={c.missingImage} alt={c.missing} />
-                <div className="min-w-0 flex-1">
-                  {c.id ? (
-                    <Link href={`/discover/combo/${encodeURIComponent(c.id)}`} className="press block">
-                      <span className="flex items-start gap-2">
-                        <span className="min-w-0 flex-1 text-sm">
-                          {c.cards.filter((n) => n !== c.missing).join(" + ")} <span className="font-semibold text-indigo-200">+ {c.missing}</span>
-                        </span>
-                        <span className="text-zinc-500 text-lg leading-none" aria-hidden>
-                          ›
-                        </span>
-                      </span>
-                      <span className="block text-xs text-zinc-400">{c.produces.join(" · ")}</span>
-                    </Link>
-                  ) : (
-                    <>
-                      <p className="text-sm">
-                        {c.cards.filter((n) => n !== c.missing).join(" + ")} <span className="font-semibold text-indigo-200">+ {c.missing}</span>
-                      </p>
-                      <p className="text-xs text-zinc-400">{c.produces.join(" · ")}</p>
-                    </>
-                  )}
-                  <div className="mt-1 flex flex-wrap gap-1">
-                    {Array.from(new Map(c.friends.map((f) => [f.ownerId, f])).values()).map((f) => (
-                      <button key={f.ownerId} onClick={() => onTrade(f)} className="hit relative press rounded-full bg-indigo-500/20 text-indigo-200 px-2.5 py-0.5 text-[11px] font-medium ring-1 ring-inset ring-indigo-400/40">
-                        {f.ownerName} hat sie · Trade
-                      </button>
-                    ))}
-                    <a href={cardmarket(c.missing)} target="_blank" rel="noopener noreferrer" className="hit relative rounded-full bg-white/[0.06] text-zinc-300 px-2 py-0.5 text-[11px]">
-                      {c.missingEur != null ? `≈ ${formatEur(c.missingEur)}` : "kaufen"} ↗
-                    </a>
-                  </div>
-                </div>
-              </li>
-            ))}
-          </ul>
-        </div>
+    <section className="space-y-2">
+      <p className="pb-1 text-sm text-zinc-400">Je Deck: Combos, die schon drinstecken, und was du aus deiner Sammlung ergänzen kannst. Tippe eine Combo an für Anleitung und Streichkandidaten.</p>
+      {data.combosFrom && (
+        <p className="text-xs text-zinc-500">Commander Spellbook antwortet gerade nicht – Stand vom {new Date(data.combosFrom).toLocaleDateString("de-DE")}.</p>
       )}
-      <p className="text-xs text-zinc-500">Combos von Commander Spellbook; geprüft wurden {data.poolSize} Karten (Deckkarten zuerst, dann die wertvollsten).</p>
+      {!data.combosAvailable && <Hint>Commander Spellbook ist gerade nicht erreichbar – Combos fehlen, passende Karten siehst du trotzdem.</Hint>}
+      {data.decks.length === 0 && <Hint>Noch nichts gefunden – lege ein Deck an, dann ordnen wir Combos und passende Karten zu.</Hint>}
+
+      {data.decks.map((g) => (
+        <DeckDetails
+          key={g.deck.id}
+          deck={g.deck}
+          badges={
+            <>
+              {g.present.length > 0 && <Badge tone="emerald">{g.present.length} vorhanden</Badge>}
+              {g.extend.length + g.cards.length > 0 && <Badge tone="indigo">{g.extend.length + g.cards.length} zu erweitern</Badge>}
+            </>
+          }
+        >
+          <div className="space-y-2">
+            <SubHead>Vorhanden</SubHead>
+            {g.present.length === 0 ? (
+              <p className="text-xs text-zinc-500">Noch keine komplette Combo in diesem Deck.</p>
+            ) : (
+              <ul className="space-y-2">
+                {g.present.map((c, i) => (
+                  <li key={c.id ?? i} className="surface p-3">
+                    <ComboLink id={c.id}>
+                      <span className="block text-sm font-medium">{c.cards.join(" + ")}</span>
+                      <span className="block text-xs text-emerald-300">{c.produces.join(" · ") || "Combo"}</span>
+                    </ComboLink>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+
+          <div className="space-y-2">
+            <SubHead hint="Combos, von denen schon Karten im Deck stecken, und freie Karten, die laut EDHREC gut passen.">Zu erweitern</SubHead>
+            {g.extend.length === 0 && g.cards.length === 0 && <p className="text-xs text-zinc-500">Gerade nichts Passendes.</p>}
+            {g.extend.length > 0 && (
+              <ul className="space-y-2">
+                {g.extend.map((c, i) => (
+                  <li key={c.id ?? i} className="surface flex items-center gap-3 p-3 min-w-0">
+                    {c.missing && <Thumb src={c.missingImage} alt={c.missing} />}
+                    <div className="min-w-0 flex-1">
+                      <ComboLink id={c.id}>
+                        <span className="block text-sm">
+                          {c.inDeck.join(" + ")}
+                          {c.fromCollection.length > 0 && <span className="font-semibold text-emerald-300"> + {c.fromCollection.join(" + ")}</span>}
+                          {c.missing && <span className="font-semibold text-indigo-200"> + {c.missing}</span>}
+                        </span>
+                        <span className="block text-xs text-zinc-400">
+                          {c.produces.join(" · ") || "Combo"}
+                          {c.fromCollection.length > 0 && <span className="text-emerald-300"> · {c.fromCollection.length === 1 ? "liegt" : "liegen"} in deiner Sammlung</span>}
+                          {c.missing && <span className="text-indigo-200"> · {c.missing} fehlt dir</span>}
+                        </span>
+                      </ComboLink>
+                      <MissingChips c={c} onTrade={onTrade} />
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            )}
+            {g.cards.length > 0 && (
+              <ul className="grid gap-2 sm:grid-cols-2">
+                {g.cards.map((u) => (
+                  <li key={u.name} className="surface flex items-center gap-3 p-2.5 min-w-0">
+                    <Thumb src={u.image} alt={u.name} />
+                    <div className="min-w-0 flex-1">
+                      <p className="text-sm font-medium truncate">{u.name}</p>
+                      <p className="text-xs text-zinc-400 truncate">
+                        frei · in {pct(u.inclusion)} der Decks
+                        {u.synergy >= 0.1 && ` · Synergie +${Math.round(u.synergy * 100)} %`}
+                      </p>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        </DeckDetails>
+      ))}
+
+      {others.length > 0 && (
+        <DeckDetails deck={{ name: "Ohne passendes Deck", commander: "Combos aus deiner Sammlung für ein neues Deck", image: null }} badges={<Badge tone="indigo">{others.length} {others.length === 1 ? "Combo" : "Combos"}</Badge>}>
+          <ul className="space-y-2">
+            {others.map((c, i) => (
+              <li key={c.id ?? i} className="surface flex items-center gap-3 p-3 min-w-0">
+                {c.missing && <Thumb src={c.missingImage} alt={c.missing} />}
+                <div className="min-w-0 flex-1">
+                  <ComboLink id={c.id}>
+                    <span className="block text-sm">
+                      {c.cards.filter((n) => n !== c.missing).join(" + ")}
+                      {c.missing && <span className="font-semibold text-indigo-200"> + {c.missing}</span>}
+                    </span>
+                    <span className="block text-xs text-zinc-400">{c.produces.join(" · ") || "Combo"}</span>
+                  </ComboLink>
+                  <MissingChips c={c} onTrade={onTrade} />
+                </div>
+              </li>
+            ))}
+          </ul>
+        </DeckDetails>
+      )}
+      <p className="pt-2 text-xs text-zinc-500">Combos von Commander Spellbook; geprüft wurden {data.poolSize} Karten (Deckkarten zuerst, dann die wertvollsten).</p>
     </section>
   );
 }
