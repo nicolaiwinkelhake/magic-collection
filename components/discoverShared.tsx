@@ -61,15 +61,15 @@ export function SourceBadge({ add, onTrade }: { add: SwapIn; onTrade: (c: Friend
   );
   if (add.source === "collection")
     return (
-      <span className="inline-flex flex-wrap items-center justify-end gap-1.5">
+      <span className="inline-flex flex-wrap items-center gap-1.5 min-w-0 max-w-full">
         <span className="rounded-full bg-emerald-500/15 text-emerald-300 px-2 py-0.5 text-[11px] font-medium whitespace-nowrap">In deiner Sammlung</span>
         {price}
       </span>
     );
   if (add.source === "friend" && add.friend)
     return (
-      <span className="inline-flex flex-wrap items-center justify-end gap-1.5">
-        <button onClick={() => onTrade(add.friend!)} className="hit relative press rounded-full bg-indigo-500/20 text-indigo-200 px-2.5 py-0.5 text-[11px] font-medium ring-1 ring-inset ring-indigo-400/40 whitespace-nowrap">
+      <span className="inline-flex flex-wrap items-center gap-1.5 min-w-0 max-w-full">
+        <button onClick={() => onTrade(add.friend!)} className="hit relative press max-w-full truncate rounded-full bg-indigo-500/20 text-indigo-200 px-2.5 py-0.5 text-[11px] font-medium ring-1 ring-inset ring-indigo-400/40">
           {add.friend.ownerName} hat sie · Trade
         </button>
         {price}
