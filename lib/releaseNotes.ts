@@ -22,6 +22,19 @@ export type Release = {
 
 export const RELEASES: Release[] = [
   {
+    id: "2026-12-12c",
+    date: "2026-12-12",
+    title: "Erweiterte Suche nach Ordner",
+    items: [
+      {
+        icon: "🗂️",
+        title: "Feld „Ordner“",
+        text: "Im Filter unter „Erweitert“ gibt es jetzt das Feld Ordner – z. B. Ordner ist ungleich „Binder“ oder „Enthält keine Daten“ für Karten, die in keinem Ordner stehen.",
+        href: "/collection",
+      },
+    ],
+  },
+  {
     id: "2026-12-12b",
     date: "2026-12-12",
     title: "Filter wie in Dynamics",

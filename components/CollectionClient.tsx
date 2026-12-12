@@ -306,6 +306,7 @@ export function CollectionClient({
           facetCount={facetCount}
           advanced
           savedScope="collection"
+          folders={folders}
         />
       </div>
 

@@ -58,15 +58,18 @@ export function AdvancedSearch({
   sets,
   setLabels,
   decks,
+  folders,
 }: {
   value: AdvancedFilter | undefined;
   onChange: (next: AdvancedFilter) => void;
   sets: string[];
   setLabels?: Record<string, string>;
   decks?: Array<{ id: string; name: string }>;
+  /** eigene Ordner → Feld „Ordner“ */
+  folders?: Array<{ id: string; name: string }>;
 }) {
   const adv = value ?? EMPTY_ADVANCED;
-  const fields = FIELDS.filter((f) => f.key !== "deck" || decks);
+  const fields = FIELDS.filter((f) => (f.key !== "deck" || decks) && (f.key !== "folder" || folders?.length));
   const groups = [...new Set(fields.map((f) => f.group))];
 
   const update = (part: "all" | "any", rules: AdvRule[]) => onChange({ ...adv, [part]: rules });
@@ -166,6 +169,17 @@ export function AdvancedSearch({
             {(decks ?? []).map((d) => (
               <option key={d.id} value={d.id}>
                 {d.name}
+              </option>
+            ))}
+          </Select>
+        );
+      case "folder":
+        return (
+          <Select label="Ordner" value={String(r.value ?? "")} onChange={set}>
+            <option value="">Ordner wählen …</option>
+            {(folders ?? []).map((f) => (
+              <option key={f.id} value={f.id}>
+                {f.name}
               </option>
             ))}
           </Select>
