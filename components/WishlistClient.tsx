@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { BulkRemove } from "@/components/BulkRemove";
 import { statusFor, wishlistTradeStatus, type DeclinedItem, type TradeRow, type WishTradeStatus } from "@/lib/wishlistTradeStatus";
 import { useRouter } from "next/navigation";
@@ -145,6 +145,7 @@ export function WishlistClient({
   }, [filters, filtersLoaded]);
   const sets = useMemo(() => setCodes(inThisFolder), [inThisFolder]);
   const filtered = useMemo(() => filterAndSortCards(friendItems, filters), [friendItems, filters]);
+  const facetCount = useCallback((s: FilterState) => filterAndSortCards(friendItems, s).length, [friendItems]);
   // Reihenfolge wie angezeigt (inkl. Gruppen) – zum Blättern im Kartendetail
   const groups = useMemo(() => groupCards(filtered, filters.group), [filtered, filters.group]);
   const items = useMemo(() => groups.flatMap((g) => g.cards), [groups]);
@@ -514,6 +515,10 @@ export function WishlistClient({
             onChange={setFilters}
             sets={sets}
             count={{ shown: items.length, total: inThisFolder.length }}
+            facetCount={facetCount}
+            advanced
+            savedScope="wishlist"
+            folders={folders}
             extraChips={
               friends.any > 0 || friendFilter ? (
                 <button

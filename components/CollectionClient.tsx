@@ -175,6 +175,7 @@ export function CollectionClient({
     [deckUses],
   );
   const filteredCards = useMemo(() => filterAndSortCards(folderCards, filters, { deckIdsOf }), [folderCards, filters, deckIdsOf]);
+  const facetCount = useCallback((s: FilterState) => filterAndSortCards(folderCards, s, { deckIdsOf }).length, [folderCards, deckIdsOf]);
 
   const totalValue = useMemo(
     () => computeTotalValue(filteredCards),
@@ -302,6 +303,10 @@ export function CollectionClient({
           dupesFilter
           decks={decks}
           count={{ shown: filteredCards.length, total: folderCards.length }}
+          facetCount={facetCount}
+          advanced
+          savedScope="collection"
+          folders={folders}
         />
       </div>
 

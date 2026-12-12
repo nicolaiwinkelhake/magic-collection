@@ -3,7 +3,7 @@
 // Sammlung (eigene oder geteilte des Partners) aus dem Trade-Fenster heraus
 // durchstöbern: Suche + Filter wie in der Sammlung, Antippen legt die Karte
 // direkt in den Trade, aus dem man kommt.
-import { useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import Image from "next/image";
 import { Filters, type FilterState } from "@/components/Filters";
 import { DEFAULT_FILTERS, filterAndSortCards, setCodes } from "@/lib/cardFilters";
@@ -51,6 +51,7 @@ export function TradeCollectionBrowser({
   const [filters, setFilters] = useState<FilterState>({ ...DEFAULT_FILTERS, sort: "name" });
   const [limit, setLimit] = useState(PAGE);
   const visible = useMemo(() => (cards ? filterAndSortCards(cards, filters) : []), [cards, filters]);
+  const facetCount = useCallback((s: FilterState) => (cards ? filterAndSortCards(cards, s).length : 0), [cards]);
   const sets = useMemo(() => (cards ? setCodes(cards) : []), [cards]);
   const inTrade = (id: string) => basket.find((b) => b.card.id === id)?.qty ?? 0;
   const total = basket.reduce((n, b) => n + b.qty, 0);
@@ -79,6 +80,8 @@ export function TradeCollectionBrowser({
           tradeFilter
           dupesFilter
           groupable={false}
+          facetCount={facetCount}
+          advanced
           count={cards ? { shown: visible.length, total: cards.length } : undefined}
         />
         {!cards && !failed && <p className="text-sm text-zinc-400">Lade Sammlung …</p>}

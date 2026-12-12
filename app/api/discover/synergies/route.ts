@@ -1,16 +1,14 @@
 import { requireUser, unauthorized } from "@/lib/apiAuth";
 import { findCombos, type ComboSearchResult } from "@/lib/commanderSpellbook";
-import { getCommander } from "@/lib/edhrec";
 import { isLand } from "@/lib/cardRoles";
+import { groupSynergies } from "@/lib/synergyGroups";
 import { commandersOf, loadCardInfo, loadFriendCards, loadMyCards, loadMyDecks, ownership } from "@/lib/discoverData";
 
 export const maxDuration = 60;
 
-// Synergien in der eigenen Sammlung:
-// 1) Combos (Commander Spellbook), die ich komplett besitze – und solche,
-//    bei denen genau eine Karte fehlt (hat sie ein Freund? was kostet sie?)
-// 2) Ungenutzte Karten mit Potenzial: freie Karten, die laut EDHREC gut in
-//    eines meiner Decks passen.
+// Synergien in der eigenen Sammlung: Combos (Commander Spellbook), die ich
+// komplett besitze – und solche, bei denen genau eine Karte fehlt (hat sie
+// ein Freund? was kostet sie?) –, je Deck gegliedert (lib/synergyGroups.ts).
 export async function GET() {
   const { supabase, user } = await requireUser();
   if (!user) return unauthorized();
@@ -36,8 +34,8 @@ export async function GET() {
   let combosFrom: string | null = null;
   if (combos) {
     const slim: ComboSearchResult = {
-      included: combos.included.slice(0, 15),
-      almostIncluded: combos.almostIncluded.filter((c) => c.missing.length === 1).slice(0, 15),
+      included: combos.included.slice(0, 40),
+      almostIncluded: combos.almostIncluded.filter((c) => c.missing.length === 1).slice(0, 40),
     };
     await supabase.rpc("save_scryfall_cache", { p_key: cacheKey, p_data: slim });
   } else if (pool.length) {
@@ -48,15 +46,14 @@ export async function GET() {
     }
   }
 
-  const deckWith = (cards: string[]) => decks.find((d) => cards.every((n) => d.cards.some((c) => c.name === n)))?.name ?? null;
-  const complete = (combos?.included ?? []).slice(0, 15).map((c) => ({
+  const complete = (combos?.included ?? []).slice(0, 40).map((c) => ({
     id: c.id ?? null,
     cards: c.cards,
     produces: c.produces.slice(0, 3),
-    description: c.description,
-    inDeck: deckWith(c.cards),
+    identity: c.identity ?? null,
+    missing: null as string | null,
   }));
-  const almostRaw = (combos?.almostIncluded ?? []).filter((c) => c.missing.length === 1).slice(0, 15);
+  const almostRaw = (combos?.almostIncluded ?? []).filter((c) => c.missing.length === 1).slice(0, 40);
   const info = await loadCardInfo(supabase, almostRaw.map((c) => c.missing[0]));
   const almost = almostRaw.map((c) => {
     const missing = c.missing[0];
@@ -65,7 +62,7 @@ export async function GET() {
       id: c.id ?? null,
       cards: c.cards,
       produces: c.produces.slice(0, 3),
-      description: c.description,
+      identity: c.identity ?? null,
       missing,
       missingEur: info.get(missing)?.eur ?? null,
       missingImage: info.get(missing)?.image ?? null,
@@ -73,35 +70,24 @@ export async function GET() {
     };
   });
 
-  // Ungenutzte Karten: freie eigene Karten aus den EDHREC-Listen meiner Decks
-  const best = new Map<string, { name: string; deck: string; deckId: string; inclusion: number; synergy: number; score: number; image: string | null; eur: number | null }>();
-  const imageOf = new Map(myCards.map((c) => [c.name, c] as const));
-  for (const deck of decks) {
-    const edh = await getCommander(supabase, commandersOf(deck));
-    if (!edh) continue;
-    const inDeck = new Set(deck.cards.map((c) => c.name));
-    for (const e of edh.cards) {
-      if (inDeck.has(e.name) || !(own.get(e.name)?.free)) continue;
-      if (e.inclusion < 0.15 && e.synergy < 0.15) continue;
-      const score = e.inclusion * 1.2 + Math.max(0, e.synergy) * 0.8;
-      const prev = best.get(e.name);
-      if (!prev || prev.score < score) {
-        const mine = imageOf.get(e.name);
-        best.set(e.name, { name: e.name, deck: deck.name, deckId: deck.id, inclusion: e.inclusion, synergy: e.synergy, score, image: mine?.image_url ?? null, eur: mine?.price_eur ?? null });
-      }
-    }
-  }
-  const unused = Array.from(best.values())
-    .sort((a, b) => b.score - a.score)
-    .slice(0, 20);
+  const grouped = groupSynergies(
+    decks.map((d) => ({ id: d.id, name: d.name, identity: d.color_identity, cards: d.cards.map((c) => c.name) })),
+    complete,
+    almost,
+  );
+  const deckGroups = decks
+    .map((d, i) => ({
+      deck: { id: d.id, name: d.name, commander: commandersOf(d).join(" + "), image: d.commander_image_url },
+      ...grouped.decks[i],
+    }))
+    .filter((g) => g.present.length || g.extend.length);
 
   return Response.json({
     poolSize: pool.length,
     combosAvailable: combos != null,
     /** gesetzt, wenn Spellbook nicht antwortete und ein gespeicherter Stand gezeigt wird */
     combosFrom,
-    complete,
-    almost,
-    unused,
+    decks: deckGroups,
+    others: grouped.others,
   });
 }

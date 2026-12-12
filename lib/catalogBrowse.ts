@@ -1,7 +1,7 @@
 // Seite „Katalog“: alle Karten durchsuchen – mit denselben Filtern wie die
 // Sammlung, gefiltert in der Datenbank (catalog_browse, Migration 034), weil
 // über 30.000 Karten samt Regeltext nicht aufs Handy passen.
-import { isDesc, type FilterState } from "@/lib/cardFilters";
+import { colorModeOf, isDesc, type ColorMode, type FilterState } from "@/lib/cardFilters";
 import type { Card } from "@/lib/types";
 import type { ScanMatch } from "@/lib/scanStack";
 import { createClient } from "@/lib/supabase/client";
@@ -35,7 +35,7 @@ export function browseParams(f: FilterState, offset: number, limit = PAGE_SIZE) 
     p_search: f.search.trim(),
     p_in_text: !!f.inText,
     p_colors: f.colors,
-    p_color_mode: f.colorMode === "contains" || f.colorMode === "without" ? f.colorMode : "exact",
+    p_color_mode: catalogColorMode(f),
     p_types: f.types ?? [],
     p_cmc: f.cmc ?? [],
     p_rarities: f.rarities ?? [],
@@ -105,4 +105,11 @@ export async function fetchCatalogPage(f: FilterState, offset: number, attempts 
   if (error) return null;
   const rows = (data ?? []) as CatalogRow[];
   return { cards: rows.map(rowToCard), total: rows.length ? Number(rows[0].total) : 0 };
+}
+
+/** Der Katalog filtert in der Datenbank und kennt nur Ist gleich, Enthält und Innerhalb von. */
+export const CATALOG_COLOR_MODES: ColorMode[] = ["contains", "exact", "identity"];
+export function catalogColorMode(f: Pick<FilterState, "colorMode">): ColorMode {
+  const m = colorModeOf(f);
+  return CATALOG_COLOR_MODES.includes(m) ? m : "exact";
 }

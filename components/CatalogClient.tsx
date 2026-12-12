@@ -8,7 +8,7 @@ import { WishlistCleanup } from "@/components/WishlistCleanup";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { PrintPicker } from "@/components/ui/PrintPicker";
 import { DEFAULT_FILTERS } from "@/lib/cardFilters";
-import { fetchCatalogPage, PAGE_SIZE, withPrint } from "@/lib/catalogBrowse";
+import { CATALOG_COLOR_MODES, fetchCatalogPage, PAGE_SIZE, withPrint } from "@/lib/catalogBrowse";
 import { ownedFor, ownedText } from "@/lib/ownedMatch";
 import { useMyCollection } from "@/lib/useMyCollection";
 import { haptic } from "@/lib/haptics";
@@ -140,6 +140,7 @@ export function CatalogClient({ sets }: { sets: Array<{ code: string; name: stri
           sets={setCodes}
           setLabels={setLabels}
           popularSort
+          colorModes={CATALOG_COLOR_MODES}
           count={total == null ? undefined : { shown: total }}
           newestHint="zuletzt erschienene zuerst"
           countLine={false}

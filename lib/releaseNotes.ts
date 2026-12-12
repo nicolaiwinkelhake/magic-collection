@@ -22,6 +22,87 @@ export type Release = {
 
 export const RELEASES: Release[] = [
   {
+    id: "2026-12-12d",
+    date: "2026-12-12",
+    title: "Entdecken übersichtlicher",
+    items: [
+      {
+        icon: "🧭",
+        title: "Klare Deck-Abschnitte",
+        text: "Ein aufgeklapptes Deck ist jetzt als eigener Kasten umrahmt – man sieht sofort, wo das nächste Deck beginnt. Öffnest du eine Combo aus einem Deck heraus, zeigt die Combo-Seite nur noch dieses Deck. Die Anleitung kommt jetzt sofort – Ausgangslage, Ablauf und Ergebnis direkt von Commander Spellbook.",
+        href: "/discover",
+      },
+    ],
+  },
+  {
+    id: "2026-12-12c",
+    date: "2026-12-12",
+    title: "Erweiterte Suche nach Ordner",
+    items: [
+      {
+        icon: "🗂️",
+        title: "Feld „Ordner“",
+        text: "Im Filter unter „Erweitert“ gibt es jetzt das Feld Ordner – z. B. Ordner ist ungleich „Binder“ oder „Enthält keine Daten“ für Karten, die in keinem Ordner stehen.",
+        href: "/collection",
+      },
+    ],
+  },
+  {
+    id: "2026-12-12b",
+    date: "2026-12-12",
+    title: "Filter wie in Dynamics",
+    items: [
+      {
+        icon: "🎨",
+        title: "Klarere Farb-Filter",
+        text: "Enthält, Ist gleich, Ist ungleich, Enthält nicht und Innerhalb von (passt in ein Deck dieser Farben). Neu ist „Enthält“ der Standard: Rot antippen zeigt alle Karten mit Rot.",
+        href: "/collection",
+      },
+      {
+        icon: "🔢",
+        title: "Zahlen an den Filtern",
+        text: "Typ, Manawert, Preis und Seltenheit zeigen, wie viele Karten du mit dem Filter siehst.",
+      },
+      {
+        icon: "🧩",
+        title: "Erweiterte Suche",
+        text: "Im Filter unter „Erweitert“ eigene Bedingungen bauen, z. B. Farbe innerhalb von Schwarz/Rot UND Preis größer als 5 € – mit ODER-Gruppe.",
+        href: "/collection",
+      },
+      {
+        icon: "⭐",
+        title: "Suchen speichern",
+        text: "Im Filter „☆ Speichern“ tippen und einen Namen vergeben – die Suche erscheint als Chip „Meine Suchen“ über der Liste und ist mit einem Tipp wieder da, samt Sortierung.",
+        href: "/collection",
+      },
+    ],
+  },
+  {
+    id: "2026-12-12",
+    date: "2026-12-12",
+    title: "Entdecken je Deck",
+    items: [
+      {
+        icon: "🩺",
+        title: "Deck-Check zum Aufklappen",
+        text: "Jedes Deck im Deck-Check ist jetzt eine einklappbare Zeile mit Note. Aufgeklappt siehst du die nächsten Schritte und das Gerüst (Länder, Ramp, Karten, Removal, Wipes) – der vollständige Check ist einen Tipp entfernt.",
+        href: "/discover",
+      },
+      {
+        icon: "♾️",
+        title: "Synergien je Deck",
+        text: "Unter Entdecken → Synergien ist jetzt alles nach Decks sortiert: „Vorhanden“ zeigt Combos, die schon komplett im Deck stecken, „Zu erweitern“ Combos, für die Karten aus deiner Sammlung fehlen oder nur noch eine Karte – plus freie Karten, die gut passen. Fehlende und passende Karten lassen sich antippen.",
+        href: "/discover",
+      },
+      {
+        icon: "🗂️",
+        title: "Übersichtlicher je Deck",
+        text: "Unter Entdecken → Bei Freunden ist jedes Deck jetzt eine eingeklappte Zeile mit der Anzahl passender Karten. Antippen klappt die Karten deiner Freunde auf – und jede Karte lässt sich antippen: Bild, Kartentext, Preis und direkt „Trade mit …“.",
+        href: "/discover",
+      },
+    ],
+  },
+  {
     id: "2026-12-11b",
     date: "2026-12-11",
     title: "Combos zum Antippen",
