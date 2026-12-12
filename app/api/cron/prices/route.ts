@@ -172,15 +172,17 @@ export async function GET(request: Request) {
 
     // 4) Sammlungswert-Snapshot je Nutzer (zustandsbereinigt, zentrale Logik)
     const byUser = new Map<string, number>();
+    const countOf = new Map<string, number>();
     for (const c of cards) {
       // Neuer Preis, sonst (Scryfall-Ausfall) der zuletzt gespeicherte.
       const p = prices.get(c.scryfall_id);
       const value = cardValue(p ? { ...c, price_eur: p.eur, price_eur_foil: p.eurFoil } : c);
       byUser.set(c.user_id, (byUser.get(c.user_id) ?? 0) + value);
+      countOf.set(c.user_id, (countOf.get(c.user_id) ?? 0) + (c.quantity ?? 1));
     }
     if (byUser.size) {
       const { error } = await supabase.from("collection_value_history").upsert(
-        Array.from(byUser, ([user_id, total]) => ({ user_id, total_value_eur: total })),
+        Array.from(byUser, ([user_id, total]) => ({ user_id, total_value_eur: Math.round(total * 100) / 100, card_count: countOf.get(user_id) ?? 0 })),
         { onConflict: "user_id,captured_on" }
       );
       if (error) throw new Error(`Sammlungs-Snapshot fehlgeschlagen: ${error.message}`);
