@@ -531,7 +531,7 @@ export function WishlistClient({
             }
           />
           {activeFriend && (friends.friends.length > 1 || (tradeFriend && tradeNames.length > 0)) && (
-            <div className="flex items-center gap-2 overflow-x-auto no-scrollbar" aria-label="Freund wählen">
+            <div className="flex flex-wrap items-center gap-2" aria-label="Freund wählen">
               {friends.friends.length > 1 &&
                 friends.friends.map((f) => (
                   <button
