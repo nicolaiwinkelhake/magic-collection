@@ -194,14 +194,14 @@ export function DeckSideboard({
       </p>
 
       <div className="grid grid-cols-2 gap-2">
-        <button type="button" onClick={() => void openCollection()} disabled={busy} className="btn-secondary h-10 text-sm disabled:opacity-40">
+        <button type="button" onClick={() => void openCollection()} disabled={busy} className="btn-secondary h-10 px-2 text-sm whitespace-normal leading-tight text-center disabled:opacity-40">
           Aus Sammlung wählen
         </button>
         <button
           type="button"
           onClick={() => setPanel((v) => (v === "import" ? "none" : "import"))}
           aria-expanded={panel === "import"}
-          className={`btn-secondary h-10 text-sm ${panel === "import" ? "ring-1 ring-indigo-400/60" : ""}`}
+          className={`btn-secondary h-10 px-2 text-sm whitespace-normal leading-tight text-center ${panel === "import" ? "ring-1 ring-indigo-400/60" : ""}`}
         >
           Liste importieren
         </button>
