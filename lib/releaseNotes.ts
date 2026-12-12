@@ -29,7 +29,7 @@ export const RELEASES: Release[] = [
       {
         icon: "🗂️",
         title: "Übersichtlicher je Deck",
-        text: "Unter Entdecken → Bei Freunden ist jedes Deck jetzt eine eingeklappte Zeile mit der Anzahl passender Karten. Antippen klappt die Karten deiner Freunde auf.",
+        text: "Unter Entdecken → Bei Freunden ist jedes Deck jetzt eine eingeklappte Zeile mit der Anzahl passender Karten. Antippen klappt die Karten deiner Freunde auf – und jede Karte lässt sich antippen: Bild, Kartentext, Preis und direkt „Trade mit …“.",
         href: "/discover",
       },
     ],

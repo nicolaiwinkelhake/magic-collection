@@ -12,6 +12,7 @@ import type { DeckHealth, FriendCopy, Swap, SwapIn, SwapOut } from "@/lib/deckDo
 import { ROLE_LABEL, type CardRole } from "@/lib/cardRoles";
 import { edhrecSlug } from "@/lib/edhrec";
 import { SwipeSheet } from "@/components/ui/SwipeSheet";
+import { CardViewer, viewerButton } from "@/components/ui/CardViewer";
 import { EDHREC_LIST, explainIn, explainOut } from "@/lib/swapExplain";
 import { cardmarket, getJson, Hint, Loading, ScoreRing, SourceBadge, Thumb } from "@/components/discoverShared";
 
@@ -187,6 +188,7 @@ type FriendsData = {
 function Friends({ onTrade }: { onTrade: (c: FriendCopy) => void }) {
   const [data, setData] = useState<FriendsData | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [viewer, setViewer] = useState<{ deck: number; index: number } | null>(null);
   useEffect(() => {
     getJson<FriendsData>("/api/discover/friends").then((r) => {
       setError(r.error);
@@ -207,7 +209,7 @@ function Friends({ onTrade }: { onTrade: (c: FriendCopy) => void }) {
   return (
     <section className="space-y-2">
       <p className="pb-1 text-sm text-zinc-400">Karten deiner Freunde, die andere Spieler mit deinen Commandern besonders oft spielen – ohne Karten, die du selbst frei hast.</p>
-      {data.decks.map((g) => (
+      {data.decks.map((g, gi) => (
         <details key={g.deck.id} className="group">
           <summary className="surface press flex cursor-pointer list-none items-center gap-2 p-2.5 min-w-0 [&::-webkit-details-marker]:hidden">
             <Thumb src={g.deck.image} alt={g.deck.commander} w={24} />
@@ -223,12 +225,16 @@ function Friends({ onTrade }: { onTrade: (c: FriendCopy) => void }) {
             </svg>
           </summary>
           <ul className="mt-2 grid gap-2 sm:grid-cols-2">
-            {g.items.map((it) => (
+            {g.items.map((it, i) => (
               <li key={it.name} className="surface flex items-center gap-3 p-2.5 min-w-0">
-                <Thumb src={it.friends[0]?.card.image_url} alt={it.name} />
+                <button onClick={() => setViewer({ deck: gi, index: i })} aria-label={`${it.name} ansehen`} className="press shrink-0">
+                  <Thumb src={it.friends[0]?.card.image_url} alt={it.name} />
+                </button>
                 <div className="min-w-0 flex-1">
-                  <p className="text-sm font-medium truncate">{it.name}</p>
-                  <p className="text-xs text-zinc-400 truncate">{it.reason}</p>
+                  <button onClick={() => setViewer({ deck: gi, index: i })} className="block w-full min-w-0 text-left">
+                    <span className="block text-sm font-medium truncate">{it.name}</span>
+                    <span className="block text-xs text-zinc-400 truncate">{it.reason}</span>
+                  </button>
                   <div className="mt-1 flex flex-wrap gap-1">
                     {Array.from(new Map(it.friends.map((f) => [f.ownerId, f])).values()).map((f) => (
                       <button key={f.ownerId} onClick={() => onTrade(f)} className="hit relative press rounded-full bg-indigo-500/20 text-indigo-200 px-2.5 py-0.5 text-[11px] font-medium ring-1 ring-inset ring-indigo-400/40">
@@ -242,6 +248,51 @@ function Friends({ onTrade }: { onTrade: (c: FriendCopy) => void }) {
           </ul>
         </details>
       ))}
+      {viewer && data.decks[viewer.deck] && (() => {
+        const items = data.decks[viewer.deck].items;
+        return (
+          <CardViewer
+            cards={items.map((it) => {
+              const c = it.friends[0]?.card;
+              return {
+                key: it.name,
+                name: it.name,
+                image_url: c?.image_url ?? null,
+                set_code: c?.set_code ?? null,
+                price_eur: c?.price_eur ?? null,
+                price_eur_foil: c?.price_eur_foil ?? null,
+              };
+            })}
+            index={viewer.index}
+            onIndexChange={(index) => setViewer({ deck: viewer.deck, index })}
+            onClose={() => setViewer(null)}
+            info={(card) => {
+              const it = items.find((x) => x.name === card.key);
+              return it ? <p className="text-sm text-zinc-400">{it.reason}</p> : null;
+            }}
+            actions={(card) => {
+              const it = items.find((x) => x.name === card.key);
+              if (!it) return null;
+              return (
+                <>
+                  {Array.from(new Map(it.friends.map((f) => [f.ownerId, f])).values()).map((f) => (
+                    <button
+                      key={f.ownerId}
+                      onClick={() => {
+                        setViewer(null);
+                        onTrade(f);
+                      }}
+                      className={viewerButton.primary}
+                    >
+                      Trade mit {f.ownerName}
+                    </button>
+                  ))}
+                </>
+              );
+            }}
+          />
+        );
+      })()}
     </section>
   );
 }
