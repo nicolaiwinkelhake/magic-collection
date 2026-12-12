@@ -2,10 +2,25 @@
 // die eigene und die geteilte Sammlung sowie den Trade-Browser. Der Katalog
 // filtert dieselben Kriterien in der Datenbank (catalog_browse, Migration 057).
 import type { GroupKey } from "@/lib/collectionGroups";
+import { advancedRuleCount, colorTest, matchesAdvanced, type AdvancedFilter, type AdvOp } from "@/lib/advancedFilter";
 
 export type SortKey = "newest" | "name" | "color" | "cmc" | "price" | "set" | "popular";
-/** genau diese Farben · enthält diese Farben · Farbidentität passt in diese Farben (Commander) */
-export type ColorMode = "exact" | "contains" | "without";
+/**
+ * Farb-Operatoren wie in MS Dynamics: Ist gleich · Ist ungleich · Enthält ·
+ * Enthält nicht · Innerhalb von (Farbidentität passt in diese Farben – Commander).
+ */
+export type ColorMode = "exact" | "notequal" | "contains" | "without" | "identity";
+export const COLOR_MODE_LABEL: Record<ColorMode, string> = {
+  exact: "Ist gleich",
+  notequal: "Ist ungleich",
+  contains: "Enthält",
+  without: "Enthält nicht",
+  identity: "Innerhalb von",
+};
+/** Standard ist „Enthält“ (Rot antippen = alle Karten mit Rot). */
+export const DEFAULT_COLOR_MODE: ColorMode = "contains";
+export const colorModeOf = (f: Pick<FilterState, "colorMode">): ColorMode =>
+  f.colorMode && f.colorMode in COLOR_MODE_LABEL ? f.colorMode : DEFAULT_COLOR_MODE;
 export type PriceBand = "lt1" | "1to5" | "5to20" | "gt20";
 export type TypeKey = "creature" | "instant" | "sorcery" | "artifact" | "enchantment" | "planeswalker" | "land" | "legendary";
 
@@ -32,6 +47,8 @@ export type FilterState = {
   /** Reihenfolge; ohne Angabe die übliche der Sortierung (defaultDesc) */
   desc?: boolean;
   group: GroupKey;
+  /** Erweiterte Suche (Bedingungen wie in Dynamics) – zusätzlich zu den einfachen Filtern */
+  advanced?: AdvancedFilter;
 };
 
 export const DEFAULT_FILTERS: FilterState = {
@@ -85,7 +102,8 @@ export function activeFilterCount(f: FilterState): number {
     (f.deck ? 1 : 0) +
     (f.dupes ? 1 : 0) +
     (f.forTrade ? 1 : 0) +
-    (f.set ? 1 : 0)
+    (f.set ? 1 : 0) +
+    advancedRuleCount(f.advanced)
   );
 }
 
@@ -135,17 +153,12 @@ function inBand(p: number, b: PriceBand): boolean {
   return p >= 20;
 }
 
+const MODE_OP: Record<ColorMode, AdvOp> = { exact: "eq", notequal: "ne", contains: "contains", without: "notContains", identity: "within" };
+
 function colorsMatch(card: FilterableCard, wanted: string[], mode: ColorMode): boolean {
-  if (!wanted.length) return true;
-  const own = card.colors ?? [];
-  // Farblos: keine Farbe (Artefakte, Eldrazi, Länder …); „ohne“ farblos = nur farbige Karten
-  if (wanted.includes("C")) return mode === "without" ? own.length > 0 : own.length === 0;
-  const set = new Set(own);
-  if (mode === "contains") return wanted.every((c) => set.has(c));
-  // Ohne diese: keine der gewählten Farben
-  if (mode === "without") return !wanted.some((c) => set.has(c));
-  // alles andere (auch ein altes gespeichertes „identity“) = genau diese
-  return set.size === wanted.length && wanted.every((c) => set.has(c));
+  // „Innerhalb von“ nutzt die Farbidentität, wo bekannt (sonst die Kartenfarben)
+  const own = mode === "identity" ? card.color_identity ?? card.colors ?? [] : card.colors ?? [];
+  return colorTest(own, wanted, MODE_OP[mode]);
 }
 
 const nameKey = (n: string) => n.split(" // ")[0].trim().toLowerCase();
@@ -158,14 +171,19 @@ export function filterAndSortCards<T extends FilterableCard>(cards: T[], filters
   const cmcs = filters.cmc ?? [];
   const rarities = filters.rarities ?? [];
   const prices = filters.prices ?? [];
-  const mode = filters.colorMode ?? "exact";
+  const mode = colorModeOf(filters);
   // Doppelt: Anzahl je Kartenname über alle Drucke und Foil/Nicht-Foil
   let copies: Map<string, number> | null = null;
-  if (filters.dupes) {
+  if (filters.dupes || filters.advanced?.all.concat(filters.advanced.any).some((r) => r.field === "quantity")) {
     copies = new Map();
     for (const c of cards) copies.set(nameKey(c.name), (copies.get(nameKey(c.name)) ?? 0) + (c.quantity ?? 1));
   }
 
+  const advCtx = {
+    price: (c: FilterableCard) => priceOf(c),
+    copies: (c: FilterableCard) => copies?.get(nameKey(c.name)) ?? c.quantity ?? 1,
+    deckIdsOf: ctx.deckIdsOf,
+  };
   const result = cards.filter((card) => {
     if (search && !card.name.toLowerCase().includes(search) && !card.name_de?.toLowerCase().includes(search)) {
       // Suche im Kartentext: alle Wörter müssen in Typzeile oder Regeltext vorkommen
@@ -190,6 +208,7 @@ export function filterAndSortCards<T extends FilterableCard>(cards: T[], filters
       if (filters.deck === "none" ? decks.length > 0 : !decks.includes(filters.deck)) return false;
     }
     if (copies && (copies.get(nameKey(card.name)) ?? 0) < 2) return false;
+    if (filters.advanced && !matchesAdvanced(card, filters.advanced, advCtx)) return false;
     return true;
   });
 

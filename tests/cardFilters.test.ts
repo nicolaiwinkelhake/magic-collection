@@ -33,10 +33,12 @@ describe("filterAndSortCards", () => {
 
   it("sucht deutsch und englisch, filtert Farbe, Seltenheit, Typ, Set", () => {
     expect(filterAndSortCards(cards, { ...DEFAULT_FILTERS, search: "blitz" }).map((x) => x.name)).toEqual(["Lightning Bolt"]);
-    // Farben: genau die gewählten – Blau zeigt keine mehrfarbigen Karten mit Blau
-    expect(filterAndSortCards(cards, { ...DEFAULT_FILTERS, colors: ["U"] }).map((x) => x.name)).toEqual(["Counterspell"]);
-    expect(filterAndSortCards(cards, { ...DEFAULT_FILTERS, colors: ["G", "B", "U", "W"] }).map((x) => x.name)).toEqual(["Atraxa"]);
-    expect(filterAndSortCards(cards, { ...DEFAULT_FILTERS, colors: ["U", "W"] })).toHaveLength(0);
+    // Standard „Enthält“: Blau zeigt auch mehrfarbige Karten mit Blau
+    expect(filterAndSortCards(cards, { ...DEFAULT_FILTERS, colors: ["U"] }).map((x) => x.name)).toEqual(["Counterspell", "Atraxa"]);
+    // „Ist gleich“: genau die gewählten Farben
+    expect(filterAndSortCards(cards, { ...DEFAULT_FILTERS, colors: ["U"], colorMode: "exact" }).map((x) => x.name)).toEqual(["Counterspell"]);
+    expect(filterAndSortCards(cards, { ...DEFAULT_FILTERS, colors: ["G", "B", "U", "W"], colorMode: "exact" }).map((x) => x.name)).toEqual(["Atraxa"]);
+    expect(filterAndSortCards(cards, { ...DEFAULT_FILTERS, colors: ["U", "W"], colorMode: "exact" })).toHaveLength(0);
     expect(filterAndSortCards(cards, { ...DEFAULT_FILTERS, rarities: ["mythic"] })).toHaveLength(1);
     expect(filterAndSortCards(cards, { ...DEFAULT_FILTERS, types: ["creature"] })[0].name).toBe("Atraxa");
     expect(filterAndSortCards(cards, { ...DEFAULT_FILTERS, set: "c21" })[0].name).toBe("Sol Ring");
@@ -88,8 +90,11 @@ describe("Filter-Blatt", () => {
     expect(names({ colors: ["R", "G"], colorMode: "without" })).toEqual(["Golos", "Sol Ring"]);
     // ohne Farblos: nur farbige Karten
     expect(names({ colors: ["C"], colorMode: "without" })).toEqual(["Atraxa", "Birds of Paradise", "Birds of Paradise", "Lightning Bolt"]);
-    // altes gespeichertes „identity“ verhält sich wie „genau diese“
-    expect(names({ colors: ["R"], colorMode: "identity" as never })).toEqual(["Lightning Bolt"]);
+    // Innerhalb von: passt in ein Deck mit diesen Farben (Farbidentität, farblose immer)
+    expect(names({ colors: ["R"], colorMode: "identity" })).toEqual(["Lightning Bolt", "Sol Ring"]);
+    expect(names({ colors: ["G", "R"], colorMode: "identity" })).toEqual(["Birds of Paradise", "Birds of Paradise", "Lightning Bolt", "Sol Ring"]);
+    // Ist ungleich: alles außer genau Grün
+    expect(names({ colors: ["G"], colorMode: "notequal" })).toEqual(["Atraxa", "Golos", "Lightning Bolt", "Sol Ring"]);
   });
 
   it("Typen: ODER, Legendär zusätzlich", () => {

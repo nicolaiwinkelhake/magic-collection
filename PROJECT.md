@@ -129,6 +129,13 @@ supabase/
 8. **Tippflächen**: kleine Knöpfe behalten ihre Optik, bekommen aber `hit`
    (unsichtbare Fläche ≥ 44 px auf Touch-Geräten). Lesbarer Text mindestens
    12 px; 10–11 px nur für Abzeichen auf Kartenbildern und die Tab-Leiste.
+9. **Filter mit Dynamics-Operatoren**: Farben „Enthält“ (Standard) · „Ist gleich“ ·
+   „Ist ungleich“ · „Enthält nicht“ · „Innerhalb von“ (Farbidentität). Der Katalog
+   bietet nur, was die RPC `catalog_browse` kann (`CATALOG_COLOR_MODES`).
+   Reiter „Erweitert“ (`lib/advancedFilter.ts`, `components/AdvancedSearch.tsx`):
+   Bedingungen Feld · Operator · Wert, alle per UND plus eine ODER-Gruppe; gilt
+   zusätzlich zu „Einfach“, rein clientseitig (nicht im Katalog). Die Sortierung
+   bleibt im Filter-Blatt; die Suche steht nur noch oben über der Liste.
 
 ## Setup / Resume
 
@@ -265,6 +272,9 @@ pro Deck (nach Farbidentität und schwächsten Kategorien). Dazu Unit-Tests
   ✓ 2 Deck-Detail (Start „Karten“, Karte hinzufügen, Suche/Filter, ⋯-Menü) ·
   ✓ 3 Deck-Übersicht · ✓ 4 Navigation („Mehr“ gruppieren, Badges) · ✓ 5 Trades nach
   Status · ✓ 6 Feinschliff (Tippflächen, Schriftgrößen, Ladezustände).
+- **Gespeicherte Suchen** („☆ Speichern“, Chips „Meine Suchen“ über der Liste) –
+  nächster PR, eigene Tabelle `saved_searches`.
+- Erweiterte Suche: Feld „Ordner“ fehlt noch (Filterkarten kennen ihren Ordner nicht).
 
 ### Bewusst nicht geplant
 - Native iOS-/Android-App (Apple-Entwicklerkonto 99 €/Jahr) – PWA mit Web-Push reicht.
@@ -275,6 +285,7 @@ pro Deck (nach Farbidentität und schwächsten Kategorien). Dazu Unit-Tests
 
 ## Änderungsprotokoll (neueste zuerst)
 
+- **2026-12-12** Filter neu: Farb-Operatoren wie in MS Dynamics (Enthält – jetzt Standard –, Ist gleich, Ist ungleich, Enthält nicht, Innerhalb von); Zahlen an den Chips (Typ, Manawert, Preis, Seltenheit = Treffer beim Dazunehmen, Prop `facetCount`); doppeltes Suchfeld im Blatt entfernt; Reiter „Erweitert“ mit Bedingungen (Feld · Operator · Wert, UND + ODER-Gruppe) für Sammlung, Wunschliste, Geteilt und Trade-Browser. Katalog: „Ohne diese“ wirkte serverseitig wie „Genau diese“ – jetzt nur noch Enthält / Ist gleich / Innerhalb von.
 - **2026-12-12** Entdecken → Deck-Check ebenfalls als `DeckDetails` (eingeklappt, Farbidentität + Note in der Zeile); aufgeklappt nächste Schritte, Gerüst-Chips (`health.checks`: grün erfüllt, gelb unter Ziel, rot unter Minimum), Kartenzahl/Ø-Manawert und Knopf zum vollständigen Check `/discover/deck/[id]`. Synergien: fehlende Combo-Karte und freie EDHREC-Karten öffnen den `CardViewer` (fehlende mit „Trade mit …“). Fix: Kartenbilder in Knöpfen hatten 0 px Tippfläche (Knopf jetzt `flex`).
 - **2026-12-12** Entdecken → Synergien je Deck (einklappbar wie „Bei Freunden“, gemeinsame `DeckDetails`): „Vorhanden“ = Combos komplett im Deck; „Zu erweitern“ = Combos, von denen das Deck ≥ 1 Karte hat und die zur Farbidentität passen (Rest aus der Sammlung oder genau eine fehlende Karte mit Freund/Cardmarket), plus bis zu 6 freie EDHREC-Karten je Deck. Übrige Combos unter „Ohne passendes Deck“. Logik in `lib/synergyGroups.ts` (getestet); `Combo.identity` aus Commander Spellbook (`identity`), ältere gespeicherte Stände ohne Identität landen unter „Ohne passendes Deck“. API `/api/discover/synergies` liefert `decks`/`others` statt `complete`/`almost`/`unused`; bis zu 40 statt 15 Combos.
 - **2026-12-12** Entdecken → Bei Freunden: jedes Deck als einklappbare Zeile (`<details>`, Standard eingeklappt) mit Commander, Anzahl passender Karten und Pfeil; aufgeklappt die bisherige Kartenliste mit Trade-Knöpfen. Bild bzw. Name einer Karte öffnen den `CardViewer` (Blättern innerhalb des Decks, Grund als Info, je Freund „Trade mit …“).

@@ -22,6 +22,30 @@ export type Release = {
 
 export const RELEASES: Release[] = [
   {
+    id: "2026-12-12b",
+    date: "2026-12-12",
+    title: "Filter wie in Dynamics",
+    items: [
+      {
+        icon: "🎨",
+        title: "Klarere Farb-Filter",
+        text: "Enthält, Ist gleich, Ist ungleich, Enthält nicht und Innerhalb von (passt in ein Deck dieser Farben). Neu ist „Enthält“ der Standard: Rot antippen zeigt alle Karten mit Rot.",
+        href: "/collection",
+      },
+      {
+        icon: "🔢",
+        title: "Zahlen an den Filtern",
+        text: "Typ, Manawert, Preis und Seltenheit zeigen, wie viele Karten du mit dem Filter siehst.",
+      },
+      {
+        icon: "🧩",
+        title: "Erweiterte Suche",
+        text: "Im Filter unter „Erweitert“ eigene Bedingungen bauen, z. B. Farbe innerhalb von Schwarz/Rot UND Preis größer als 5 € – mit ODER-Gruppe.",
+        href: "/collection",
+      },
+    ],
+  },
+  {
     id: "2026-12-12",
     date: "2026-12-12",
     title: "Entdecken je Deck",
