@@ -454,7 +454,7 @@ export function CommanderClient({
           <FilterButton active={activeFilters} onClick={() => setFiltersOpen(true)} className="h-9 rounded-xl" />
         </div>
         {activeFilters > 0 && (
-          <div className="flex items-center gap-2 overflow-x-auto no-scrollbar">
+          <div className="flex flex-wrap items-center gap-2">
             <ActiveChips
               chips={[
                 ...(filters.ownership !== "all"

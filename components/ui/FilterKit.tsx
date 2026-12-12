@@ -7,7 +7,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 
 export const chipCls = (active: boolean) =>
-  `shrink-0 inline-flex items-center gap-1.5 rounded-full border px-3 h-8 text-xs font-medium transition ${
+  `shrink-0 max-w-full inline-flex items-center gap-1.5 rounded-full border px-3 h-8 text-xs font-medium transition ${
     active ? "bg-indigo-500/20 border-indigo-400/60 text-white" : "bg-white/5 border-white/10 text-zinc-300 hover:border-white/20"
   }`;
 
@@ -37,7 +37,7 @@ export function ActiveChips({ chips }: { chips: Array<{ key: string; label: stri
     <>
       {chips.map((c) => (
         <button key={c.key} type="button" onClick={c.clear} aria-label={`${c.label} entfernen`} className={chipCls(true)}>
-          {c.label} <span className="text-indigo-300" aria-hidden>✕</span>
+          <span className="min-w-0 truncate">{c.label}</span> <span className="shrink-0 text-indigo-300" aria-hidden>✕</span>
         </button>
       ))}
     </>
@@ -144,7 +144,7 @@ export function Segmented<K extends string>({
           role="radio"
           aria-checked={value === o.key}
           onClick={() => onPick(o.key)}
-          className={`flex-1 min-w-0 truncate rounded-[10px] py-1.5 text-xs transition ${value === o.key ? "bg-indigo-500 text-white font-semibold" : "text-zinc-400"}`}
+          className={`flex-1 min-w-0 rounded-[10px] px-1 py-1.5 leading-tight text-balance text-xs transition ${value === o.key ? "bg-indigo-500 text-white font-semibold" : "text-zinc-400"}`}
         >
           {o.label}
         </button>
