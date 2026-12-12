@@ -59,6 +59,7 @@ export function AdvancedSearch({
   setLabels,
   decks,
   folders,
+  exclude = [],
 }: {
   value: AdvancedFilter | undefined;
   onChange: (next: AdvancedFilter) => void;
@@ -67,9 +68,11 @@ export function AdvancedSearch({
   decks?: Array<{ id: string; name: string }>;
   /** eigene Ordner → Feld „Ordner“ */
   folders?: Array<{ id: string; name: string }>;
+  /** Felder, die es hier nicht gibt (z. B. im Deck: Seltenheit, Anzahl) */
+  exclude?: AdvField[];
 }) {
   const adv = value ?? EMPTY_ADVANCED;
-  const fields = FIELDS.filter((f) => (f.key !== "deck" || decks) && (f.key !== "folder" || folders?.length));
+  const fields = FIELDS.filter((f) => !exclude.includes(f.key) && (f.key !== "deck" || decks) && (f.key !== "folder" || folders?.length));
   const groups = [...new Set(fields.map((f) => f.group))];
 
   const update = (part: "all" | "any", rules: AdvRule[]) => onChange({ ...adv, [part]: rules });
