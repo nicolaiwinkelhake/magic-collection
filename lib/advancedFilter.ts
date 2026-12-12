@@ -14,6 +14,7 @@ export type AdvField =
   | "rarity"
   | "set"
   | "deck"
+  | "folder"
   | "quantity"
   | "foil"
   | "forTrade";
@@ -53,7 +54,7 @@ export const OP_LABEL: Record<AdvOp, string> = {
   noData: "Enthält keine Daten",
 };
 
-type Kind = "text" | "color" | "type" | "number" | "rarity" | "set" | "deck" | "bool";
+type Kind = "text" | "color" | "type" | "number" | "rarity" | "set" | "deck" | "folder" | "bool";
 export const FIELDS: Array<{ key: AdvField; label: string; group: string; kind: Kind; unit?: string }> = [
   { key: "name", label: "Name", group: "Karte", kind: "text" },
   { key: "text", label: "Kartentext", group: "Karte", kind: "text" },
@@ -64,6 +65,7 @@ export const FIELDS: Array<{ key: AdvField; label: string; group: string; kind: 
   { key: "rarity", label: "Seltenheit", group: "Wert & Druck", kind: "rarity" },
   { key: "set", label: "Set", group: "Wert & Druck", kind: "set" },
   { key: "foil", label: "Foil", group: "Wert & Druck", kind: "bool" },
+  { key: "folder", label: "Ordner", group: "Bestand", kind: "folder" },
   { key: "deck", label: "Deck", group: "Bestand", kind: "deck" },
   { key: "quantity", label: "Anzahl (alle Drucke)", group: "Bestand", kind: "number" },
   { key: "forTrade", label: "Zum Tauschen", group: "Bestand", kind: "bool" },
@@ -77,6 +79,7 @@ const OPS: Record<Kind, AdvOp[]> = {
   rarity: ["eq", "ne"],
   set: ["eq", "ne"],
   deck: ["eq", "ne", "hasData", "noData"],
+  folder: ["eq", "ne", "hasData", "noData"],
   bool: ["eq"],
 };
 
@@ -123,6 +126,8 @@ export type AdvCard = {
   set_code: string | null;
   foil: boolean;
   for_trade?: boolean;
+  /** Ordner, in denen der Eintrag steht (Sammlung, Wunschliste) */
+  folder_ids?: string[] | null;
 };
 export type AdvContext<T extends AdvCard = AdvCard> = {
   price: (c: T) => number | null;
@@ -233,6 +238,13 @@ export function testRule<T extends AdvCard>(card: T, r: AdvRule, ctx: AdvContext
       const hit = decks.includes(String(v));
       return r.op === "ne" ? !hit : hit;
     }
+    case "folder": {
+      const ids = card.folder_ids ?? [];
+      if (r.op === "hasData") return ids.length > 0;
+      if (r.op === "noData") return ids.length === 0;
+      const hit = ids.includes(String(v));
+      return r.op === "ne" ? !hit : hit;
+    }
     case "foil":
       return card.foil === (v !== false);
     case "forTrade":
@@ -251,17 +263,22 @@ export function matchesAdvanced<T extends AdvCard>(card: T, a: AdvancedFilter | 
 const COLOR_NAME: Record<string, string> = { W: "Weiß", U: "Blau", B: "Schwarz", R: "Rot", G: "Grün", C: "farblos" };
 
 /** Lesbare Beschreibung, z. B. „Farbe innerhalb von Schwarz, Rot“ */
-export function describeRule(r: AdvRule, labels: { type?: (k: string) => string; deck?: (id: string) => string } = {}): string {
+export function describeRule(
+  r: AdvRule,
+  labels: { type?: (k: string) => string; deck?: (id: string) => string; folder?: (id: string) => string } = {},
+): string {
   const f = fieldInfo(r.field);
   const op = OP_LABEL[r.op].toLowerCase();
-  if (r.op === "hasData") return `${f.label}: in einem Deck`;
-  if (r.op === "noData") return `${f.label}: in keinem Deck`;
+  const where = f.kind === "folder" ? "Ordner" : "Deck";
+  if (r.op === "hasData") return `${f.label}: in einem ${where}`;
+  if (r.op === "noData") return `${f.label}: in keinem ${where}`;
   let val: string;
   if (f.kind === "color") val = ((r.value as string[]) ?? []).map((c) => COLOR_NAME[c] ?? c).join(", ");
   else if (f.kind === "type") val = ((r.value as string[]) ?? []).map((t) => labels.type?.(t) ?? t).join(" oder ");
   else if (f.kind === "rarity") val = ((r.value as string[]) ?? []).join(" oder ");
   else if (f.kind === "bool") val = r.value === false ? "Nein" : "Ja";
   else if (f.kind === "deck") val = labels.deck?.(String(r.value)) ?? String(r.value);
+  else if (f.kind === "folder") val = labels.folder?.(String(r.value)) ?? String(r.value);
   else if (f.key === "price") val = `${String(r.value).replace(".", ",")} €`;
   else if (f.kind === "set") val = String(r.value).toUpperCase();
   else val = f.kind === "text" ? `„${r.value}“` : String(r.value);

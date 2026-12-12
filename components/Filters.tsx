@@ -76,6 +76,7 @@ export function Filters({
   facetCount,
   advanced = false,
   savedScope,
+  folders,
 }: {
   state: FilterState;
   onChange: (next: FilterState) => void;
@@ -108,6 +109,8 @@ export function Filters({
   advanced?: boolean;
   /** gespeicherte Suchen für diesen Bereich anbieten */
   savedScope?: SearchScope;
+  /** eigene Ordner → Feld „Ordner“ in der erweiterten Suche */
+  folders?: Array<{ id: string; name: string }>;
 }) {
   const [open, setOpen] = useState(false);
   const saved = useSavedSearches(savedScope);
@@ -245,6 +248,7 @@ export function Filters({
           colorModes={colorModes}
           facetCount={facetCount}
           advanced={advanced}
+          folders={folders}
           onSave={savedScope ? () => void saved.save(state).then((id) => id && setLastSavedId(id)) : undefined}
         />
       )}
@@ -323,6 +327,7 @@ function FilterSheet({
   facetCount,
   advanced,
   onSave,
+  folders,
 }: {
   state: FilterState;
   onChange: (next: FilterState) => void;
@@ -341,6 +346,7 @@ function FilterSheet({
   facetCount?: (s: FilterState) => number;
   advanced: boolean;
   onSave?: () => void;
+  folders?: Array<{ id: string; name: string }>;
 }) {
   const set = (patch: Partial<FilterState>) => onChange({ ...state, ...patch });
   const desc = isDesc(state);
@@ -404,7 +410,7 @@ function FilterSheet({
             </div>
           )}
           {tab === "advanced" && advanced ? (
-            <AdvancedSearch value={state.advanced} onChange={(a) => set({ advanced: a })} sets={sets} setLabels={setLabels} decks={decks} />
+            <AdvancedSearch value={state.advanced} onChange={(a) => set({ advanced: a })} sets={sets} setLabels={setLabels} decks={decks} folders={folders} />
           ) : (
           <>
           {section(

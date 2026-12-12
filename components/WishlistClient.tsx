@@ -518,6 +518,7 @@ export function WishlistClient({
             facetCount={facetCount}
             advanced
             savedScope="wishlist"
+            folders={folders}
             extraChips={
               friends.any > 0 || friendFilter ? (
                 <button
