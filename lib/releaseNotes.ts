@@ -22,6 +22,19 @@ export type Release = {
 
 export const RELEASES: Release[] = [
   {
+    id: "2026-12-12",
+    date: "2026-12-12",
+    title: "Bei Freunden: Decks aufklappen",
+    items: [
+      {
+        icon: "🗂️",
+        title: "Übersichtlicher je Deck",
+        text: "Unter Entdecken → Bei Freunden ist jedes Deck jetzt eine eingeklappte Zeile mit der Anzahl passender Karten. Antippen klappt die Karten deiner Freunde auf.",
+        href: "/discover",
+      },
+    ],
+  },
+  {
     id: "2026-12-11b",
     date: "2026-12-11",
     title: "Combos zum Antippen",

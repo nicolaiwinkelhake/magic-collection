@@ -205,16 +205,24 @@ function Friends({ onTrade }: { onTrade: (c: FriendCopy) => void }) {
   if (!data.decks.length) return <Hint>Gerade hat keiner deiner Freunde Karten, die typisch für deine Decks sind.</Hint>;
 
   return (
-    <section className="space-y-5">
-      <p className="text-sm text-zinc-400">Karten deiner Freunde, die andere Spieler mit deinen Commandern besonders oft spielen – ohne Karten, die du selbst frei hast.</p>
+    <section className="space-y-2">
+      <p className="pb-1 text-sm text-zinc-400">Karten deiner Freunde, die andere Spieler mit deinen Commandern besonders oft spielen – ohne Karten, die du selbst frei hast.</p>
       {data.decks.map((g) => (
-        <div key={g.deck.id} className="space-y-2">
-          <h3 className="flex items-center gap-2 text-sm font-semibold">
+        <details key={g.deck.id} className="group">
+          <summary className="surface press flex cursor-pointer list-none items-center gap-2 p-2.5 min-w-0 [&::-webkit-details-marker]:hidden">
             <Thumb src={g.deck.image} alt={g.deck.commander} w={24} />
-            <span className="truncate">{g.deck.name}</span>
-            <span className="text-xs font-normal text-zinc-500 truncate">· {g.deck.commander}</span>
-          </h3>
-          <ul className="grid gap-2 sm:grid-cols-2">
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-sm font-semibold">{g.deck.name}</span>
+              <span className="block truncate text-xs text-zinc-500">{g.deck.commander}</span>
+            </span>
+            <span className="shrink-0 rounded-full bg-indigo-500/20 px-2 py-0.5 text-[11px] font-medium text-indigo-200">
+              {g.items.length} {g.items.length === 1 ? "Karte" : "Karten"}
+            </span>
+            <svg aria-hidden viewBox="0 0 20 20" className="h-4 w-4 shrink-0 text-zinc-400 transition-transform group-open:rotate-180">
+              <path fill="currentColor" d="M5.23 7.21a.75.75 0 0 1 1.06.02L10 11.17l3.71-3.94a.75.75 0 1 1 1.08 1.04l-4.25 4.5a.75.75 0 0 1-1.08 0l-4.25-4.5a.75.75 0 0 1 .02-1.06z" />
+            </svg>
+          </summary>
+          <ul className="mt-2 grid gap-2 sm:grid-cols-2">
             {g.items.map((it) => (
               <li key={it.name} className="surface flex items-center gap-3 p-2.5 min-w-0">
                 <Thumb src={it.friends[0]?.card.image_url} alt={it.name} />
@@ -232,7 +240,7 @@ function Friends({ onTrade }: { onTrade: (c: FriendCopy) => void }) {
               </li>
             ))}
           </ul>
-        </div>
+        </details>
       ))}
     </section>
   );
