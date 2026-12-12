@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { comboCuts, comboFits } from "@/lib/comboPlan";
 import { toComboDetail } from "@/lib/commanderSpellbook";
-import { buildGuidePrompt } from "@/lib/comboGuide";
+import { comboStart } from "@/lib/comboSteps";
 import type { DoctorDeckCard } from "@/lib/deckDoctor";
 
 const card = (name: string, extra: Partial<DoctorDeckCard> = {}): DoctorDeckCard =>
@@ -47,7 +47,7 @@ describe("comboCuts", () => {
   });
 });
 
-describe("toComboDetail / buildGuidePrompt", () => {
+describe("toComboDetail / comboStart", () => {
   const detail = toComboDetail({
     id: "690-3966",
     uses: [
@@ -64,11 +64,8 @@ describe("toComboDetail / buildGuidePrompt", () => {
     expect(detail.identity).toEqual(["B"]);
     expect(detail.cards[1].image).toBeNull();
   });
-  it("Prompt enthält Kartentext, Zonen und Schritte", () => {
-    const p = buildGuidePrompt(detail, new Map([["Sanguine Bond", "Whenever you gain life, target opponent loses that much life."]]));
-    expect(p).toContain("Sanguine Bond (Enchantment; zu Beginn: Spielfeld)");
-    expect(p).toContain("target opponent loses");
-    expect(p).toContain("2. Sanguine Bond triggers.");
-    expect(p).toContain("Besondere Voraussetzungen: You have a way to gain life.");
+  it("beschreibt die Ausgangslage auf Deutsch", () => {
+    expect(comboStart(detail.cards)).toEqual(["Sanguine Bond: auf dem Spielfeld", "Exquisite Blood: auf dem Spielfeld"]);
+    expect(comboStart([{ name: "X", zones: ["H", "G"], mustBeCommander: true }, { name: "Y", zones: [] }])).toEqual(["X: auf der Hand oder im Friedhof – muss dein Commander sein", "Y"]);
   });
 });

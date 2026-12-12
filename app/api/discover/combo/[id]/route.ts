@@ -13,7 +13,8 @@ const EXTRA_CUTS = 2;
 
 // Combo-Detail: Karten (Besitz, Decks, Freunde, Preis), passende Decks und je
 // Deck, welche Karten für die fehlenden Combo-Teile rausfliegen könnten.
-export async function GET(_req: Request, { params }: { params: { id: string } }) {
+// ?deck=<id> (aus einem Deck unter „Synergien“): nur dieses Deck planen und zeigen.
+export async function GET(req: Request, { params }: { params: { id: string } }) {
   const { supabase, user } = await requireUser();
   if (!user) return unauthorized();
   const combo = await loadCombo(supabase, params.id);
@@ -37,8 +38,9 @@ export async function GET(_req: Request, { params }: { params: { id: string } })
     };
   });
 
+  const only = new URL(req.url).searchParams.get("deck");
   const { complete, candidates } = comboFits(
-    decks.map((d) => ({ id: d.id, name: d.name, identity: d.color_identity, cards: d.cards })),
+    decks.filter((d) => !only || d.id === only).map((d) => ({ id: d.id, name: d.name, identity: d.color_identity, cards: d.cards })),
     names,
     combo.identity,
   );
