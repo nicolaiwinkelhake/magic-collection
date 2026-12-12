@@ -190,7 +190,9 @@ export function ComboDetailClient({ id, deckId }: { id: string; deckId?: string 
             <ul className="space-y-2">
               {d.swaps.map((s) => {
                 const card = byName.get(s.in);
-                const usable = (card?.free ?? 0) > 0;
+                // besessen genügt – steckt sie schon in einem anderen Deck, wird sie hier zusätzlich eingetragen
+                const usable = (card?.owned ?? 0) > 0;
+                const elsewhere = usable && !(card?.free ?? 0) ? (card?.inDecks ?? []).filter((x) => x.id !== d.deckId).map((x) => x.name) : [];
                 const key = `${d.deckId}:${s.in}`;
                 return (
                   <li key={s.in} className="rounded-xl bg-white/[0.04] p-2.5 space-y-2">
@@ -210,9 +212,12 @@ export function ComboDetailClient({ id, deckId }: { id: string; deckId?: string 
                       </div>
                     </div>
                     {usable ? (
-                      <button onClick={() => swap(d, s.in, s.out)} disabled={!!busy} className="btn-primary h-9 w-full text-sm">
-                        {busy === key ? "Wird getauscht …" : s.out ? "Tausch übernehmen" : `${s.in} ins Deck`}
-                      </button>
+                      <>
+                        {elsewhere.length > 0 && <p className="text-xs text-zinc-400">Steckt auch in „{elsewhere.join("“, „")}“ – bleibt dort und kommt zusätzlich in dieses Deck.</p>}
+                        <button onClick={() => swap(d, s.in, s.out)} disabled={!!busy} className="btn-primary h-9 w-full text-sm">
+                          {busy === key ? "Wird getauscht …" : s.out ? "Tausch übernehmen" : `${s.in} ins Deck`}
+                        </button>
+                      </>
                     ) : (
                       <div className="flex flex-wrap gap-1.5">
                         <button onClick={() => wish(s.in)} disabled={!!busy || wished.has(s.in)} className="btn-secondary h-8 px-3 text-xs">
