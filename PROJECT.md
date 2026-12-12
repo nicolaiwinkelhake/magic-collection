@@ -101,7 +101,8 @@ supabase/
   Status wieder `pending`). accept/decline richten sich nach `awaiting_id`. `from_user_id`
   je Position bestimmt die Richtung. Preis zum Trade-Zeitpunkt wird festgehalten.
 - **card_price_history**: globaler Preisverlauf je `(scryfall_id, captured_on)`.
-- **collection_value_history**: Tages-Snapshot des Gesamtwerts je Nutzer.
+- **collection_value_history**: Tages-Snapshot des Gesamtwerts je Nutzer; `card_count` (Migration 062) = Exemplare zum Zeitpunkt des Snapshots. `snapshot_collection_value()` rechnet wie `lib/valuation.ts` (Zustand, Foil-Ersatzpreis, Cent-Rundung) mit dem Tagespreis aus `card_price_history`.
+- **card_price_history**: ein Preis je Druck und Tag. Verbindlich ist der nächtliche Lauf (`apply_card_prices` überschreibt); `record_card_price` (Deck-/Karten-Hinzufügen, Preis-Aktualisierung) schreibt nur, wenn für den Tag noch nichts da ist.
 
 ## Wichtige Designentscheidungen
 
@@ -283,6 +284,7 @@ pro Deck (nach Farbidentität und schwächsten Kategorien). Dazu Unit-Tests
 
 ## Änderungsprotokoll (neueste zuerst)
 
+- **2026-12-12** Wertverlauf korrigiert: „davon −0,27 € durch entfernte Karten“ trotz unveränderter Sammlung. Ursache: `record_card_price` überschrieb tagsüber den Tagespreis (z. B. bei Deck-Importen anderer Nutzer), der Vergleich „seit gestern“ passte dann nicht mehr zum Snapshot. Jetzt: Tagespreis wird nur einmal geschrieben (nächtlicher Lauf bleibt verbindlich), `snapshot_collection_value` rechnet wie der nächtliche Lauf, neue Spalte `card_count`; „neue“/„entfernte Karten“ nur noch, wenn sich die Anzahl wirklich geändert hat, sonst „Rest: Preis- und Bestandsänderungen“ (`lib/valueDelta.ts`). Migration 062 angewendet.
 - **2026-12-12** Erweiterte Suche: Feld „Ordner“ (Ist gleich / Ist ungleich / Enthält Daten = in einem Ordner / Enthält keine Daten = in keinem Ordner) für Sammlung und Wunschliste; nutzt `folder_ids` der Einträge, Unterordner mit „Eltern › Kind“-Namen. Nur sichtbar, wenn Ordner existieren (Prop `folders` an `Filters`).
 - **2026-12-12** Gespeicherte Suchen: „☆ Speichern“ im Filter-Blatt (Name per Dialog, gleicher Name → überschreiben), Chips „Meine Suchen“ über der Filterzeile in Sammlung, Wunschliste und Geteilt. Antippen wendet an (★ = aktiv, • = seitdem geändert); aktive/geänderte Suche öffnet Menü: Änderungen speichern / Wieder anwenden / Filter aufheben / Umbenennen / Löschen (mit Rückgängig). Vergleich ohne Leer-/Standardwerte und ohne Gruppierung (`lib/savedSearches.ts`). Tabelle `saved_searches` (Migration 061, angewendet).
 - **2026-12-12** Filter neu: Farb-Operatoren wie in MS Dynamics (Enthält – jetzt Standard –, Ist gleich, Ist ungleich, Enthält nicht, Innerhalb von); Zahlen an den Chips (Typ, Manawert, Preis, Seltenheit = Treffer beim Dazunehmen, Prop `facetCount`); doppeltes Suchfeld im Blatt entfernt; Reiter „Erweitert“ mit Bedingungen (Feld · Operator · Wert, UND + ODER-Gruppe) für Sammlung, Wunschliste, Geteilt und Trade-Browser. Katalog: „Ohne diese“ wirkte serverseitig wie „Genau diese“ – jetzt nur noch Enthält / Ist gleich / Innerhalb von.
