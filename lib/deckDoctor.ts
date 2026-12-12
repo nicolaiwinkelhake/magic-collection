@@ -188,7 +188,7 @@ export function weakness(card: DoctorDeckCard, edh: EdhrecCard | undefined, role
 /** Mindestgewinn, damit ein Tausch vorgeschlagen wird */
 const MIN_GAIN = 0.12;
 
-function outReason(edh: EdhrecCard | undefined, roles: CardRole[] | undefined, cmc: number): string {
+export function outReason(edh: EdhrecCard | undefined, roles: CardRole[] | undefined, cmc: number): string {
   const parts: string[] = [];
   parts.push(edh ? `in ${pct(edh.inclusion)} der Decks` : "selten mit diesem Commander");
   if (roles && !roles.length) parts.push("keine Grundrolle");

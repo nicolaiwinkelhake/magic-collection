@@ -1147,7 +1147,7 @@ export function DeckDetailClient({
           </div>
           <CardViewToggle mode={cardView} onChange={setCardView} allowList />
           </div>
-          <div className="-mx-4 px-4 flex gap-2 overflow-x-auto no-scrollbar" role="group" aria-label="Nach Rolle filtern">
+          <div className="flex flex-wrap gap-2" role="group" aria-label="Nach Rolle filtern">
             <button type="button" onClick={() => setRoleFilter(null)} aria-pressed={!roleFilter} className={`chip ${!roleFilter ? "chip-active" : ""}`}>
               Alle <span className="tabular-nums text-zinc-500">{stats.totalCards}</span>
             </button>

@@ -175,7 +175,7 @@ export function Filters({
         <FilterButton active={active} onClick={() => setOpen(true)} />
       </div>
 
-      <div className="flex items-center gap-2 overflow-x-auto no-scrollbar">
+      <div className="flex flex-wrap items-center gap-2">
         {pips()}
         {extraChips}
         <ActiveChips chips={activeChips} />

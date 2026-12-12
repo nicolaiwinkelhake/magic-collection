@@ -180,7 +180,7 @@ export function TradesClient({
           <p className="text-zinc-500 text-sm">Noch keine Trades.</p>
         ) : (
           <>
-            <div className="-mx-4 px-4 flex gap-2 overflow-x-auto no-scrollbar" role="tablist" aria-label="Trades nach Status">
+            <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap" role="tablist" aria-label="Trades nach Status">
               {TRADE_BUCKETS.map((b) => {
                 const n = groups[b.key].length;
                 const on = bucket === b.key;
@@ -191,7 +191,7 @@ export function TradesClient({
                     role="tab"
                     aria-selected={on}
                     onClick={() => setBucket(b.key)}
-                    className={`chip ${on ? "chip-active" : ""}`}
+                    className={`chip justify-center ${on ? "chip-active" : ""}`}
                   >
                     {b.label}
                     <span

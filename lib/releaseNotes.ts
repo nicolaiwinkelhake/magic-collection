@@ -22,7 +22,7 @@ export type Release = {
 
 export const RELEASES: Release[] = [
   {
-    id: "2026-12-12",
+    id: "2026-12-12b",
     date: "2026-12-12",
     title: "Filter wie in Dynamics",
     items: [
@@ -42,6 +42,44 @@ export const RELEASES: Release[] = [
         title: "Erweiterte Suche",
         text: "Im Filter unter „Erweitert“ eigene Bedingungen bauen, z. B. Farbe innerhalb von Schwarz/Rot UND Preis größer als 5 € – mit ODER-Gruppe.",
         href: "/collection",
+      },
+    ],
+  },
+  {
+    id: "2026-12-12",
+    date: "2026-12-12",
+    title: "Entdecken je Deck",
+    items: [
+      {
+        icon: "🩺",
+        title: "Deck-Check zum Aufklappen",
+        text: "Jedes Deck im Deck-Check ist jetzt eine einklappbare Zeile mit Note. Aufgeklappt siehst du die nächsten Schritte und das Gerüst (Länder, Ramp, Karten, Removal, Wipes) – der vollständige Check ist einen Tipp entfernt.",
+        href: "/discover",
+      },
+      {
+        icon: "♾️",
+        title: "Synergien je Deck",
+        text: "Unter Entdecken → Synergien ist jetzt alles nach Decks sortiert: „Vorhanden“ zeigt Combos, die schon komplett im Deck stecken, „Zu erweitern“ Combos, für die Karten aus deiner Sammlung fehlen oder nur noch eine Karte – plus freie Karten, die gut passen. Fehlende und passende Karten lassen sich antippen.",
+        href: "/discover",
+      },
+      {
+        icon: "🗂️",
+        title: "Übersichtlicher je Deck",
+        text: "Unter Entdecken → Bei Freunden ist jedes Deck jetzt eine eingeklappte Zeile mit der Anzahl passender Karten. Antippen klappt die Karten deiner Freunde auf – und jede Karte lässt sich antippen: Bild, Kartentext, Preis und direkt „Trade mit …“.",
+        href: "/discover",
+      },
+    ],
+  },
+  {
+    id: "2026-12-11b",
+    date: "2026-12-11",
+    title: "Combos zum Antippen",
+    items: [
+      {
+        icon: "♾️",
+        title: "Combo-Details mit Anleitung",
+        text: "Unter Entdecken → Synergien lässt sich jede Combo antippen: Karten mit Besitzstand, eine deutsche Schritt-für-Schritt-Anleitung samt Tipps und Schwachstellen – und in welches deiner Decks sie passt, mit Vorschlägen, welche Karten dafür rausfliegen.",
+        href: "/discover",
       },
     ],
   },

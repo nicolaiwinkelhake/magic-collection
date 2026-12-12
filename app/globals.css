@@ -127,18 +127,19 @@ body {
 
   /* Chips / Filter */
   .chip {
-    @apply press inline-flex items-center gap-1.5 shrink-0 rounded-full border border-white/10 bg-white/[0.05] px-3.5 h-9 text-sm text-zinc-300 hover:border-white/20;
+    @apply press inline-flex items-center gap-1.5 shrink-0 max-w-full rounded-full border border-white/10 bg-white/[0.05] px-3.5 h-9 text-sm text-zinc-300 hover:border-white/20;
   }
   .chip-active {
     @apply border-indigo-400/60 bg-indigo-500/20 text-white;
   }
 
-  /* Reiter als Segment-Steuerung – passen immer in die Breite */
+  /* Reiter als Segment-Steuerung – passen immer in die Breite; lange
+     Beschriftungen brechen zweizeilig um statt abgeschnitten zu werden */
   .segmented {
     @apply flex gap-1 rounded-2xl border border-white/[0.08] bg-white/[0.04] p-1;
   }
   .segment {
-    @apply flex-1 min-w-0 truncate rounded-xl px-1 h-9 text-xs min-[400px]:text-[13px] sm:text-sm font-medium text-zinc-400 hover:text-zinc-200 whitespace-nowrap;
+    @apply flex-1 min-w-0 rounded-xl px-1 py-1 min-h-9 leading-tight text-center text-balance text-xs min-[400px]:text-[13px] sm:text-sm font-medium text-zinc-400 hover:text-zinc-200;
   }
   .segment-active {
     @apply bg-white/[0.12] text-white shadow-sm shadow-black/40;

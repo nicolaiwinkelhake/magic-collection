@@ -10,10 +10,14 @@ const FIND_TIMEOUT_MS = 22000;
 const FIND_ATTEMPTS = 2;
 
 export type Combo = {
+  /** Variante bei Commander Spellbook (für die Detailseite) */
+  id?: string;
   cards: string[];
   produces: string[];
   description: string;
   popularity: number;
+  /** Farbidentität der Combo (WUBRG); fehlt bei älteren gespeicherten Ergebnissen */
+  identity?: string[];
 };
 
 export type AlmostCombo = Combo & {
@@ -26,18 +30,22 @@ export type ComboSearchResult = {
 };
 
 type SpellbookVariant = {
+  id?: string;
   uses?: { card: { name: string } }[];
   produces?: { feature: { name: string } }[];
   description?: string;
   popularity?: number | null;
+  identity?: string;
 };
 
 function toCombo(variant: SpellbookVariant): Combo {
   return {
+    id: variant.id,
     cards: (variant.uses ?? []).map((u) => u.card.name),
     produces: (variant.produces ?? []).map((p) => p.feature.name),
     description: variant.description ?? "",
     popularity: variant.popularity ?? 0,
+    identity: (variant.identity ?? "").split("").filter((c) => "WUBRG".includes(c)),
   };
 }
 
@@ -120,6 +128,74 @@ export async function findCombosWithCard(cardName: string, limit = 12): Promise<
     }));
   } catch {
     return [];
+  }
+}
+
+// Eine Combo-Variante mit allem, was die Detailseite braucht.
+export type ComboDetail = {
+  id: string;
+  cards: Array<{ name: string; typeLine: string; image: string | null; zones: string[]; mustBeCommander: boolean }>;
+  produces: string[];
+  /** Schritte (Englisch, je Zeile ein Schritt) */
+  steps: string[];
+  easyPrerequisites: string;
+  notablePrerequisites: string;
+  manaNeeded: string;
+  /** Farbidentität, z. B. ["B","G"] (farblos = []) */
+  identity: string[];
+  popularity: number;
+  bracketTag: string | null;
+};
+
+type SpellbookVariantFull = {
+  id: string;
+  uses?: Array<{
+    card: { name: string; typeLine?: string; imageUriFrontNormal?: string | null };
+    zoneLocations?: string[];
+    mustBeCommander?: boolean;
+  }>;
+  produces?: { feature: { name: string } }[];
+  description?: string;
+  easyPrerequisites?: string;
+  notablePrerequisites?: string;
+  manaNeeded?: string;
+  identity?: string;
+  popularity?: number | null;
+  bracketTag?: string | null;
+};
+
+export function toComboDetail(v: SpellbookVariantFull): ComboDetail {
+  return {
+    id: v.id,
+    cards: (v.uses ?? []).map((u) => ({
+      name: u.card.name,
+      typeLine: u.card.typeLine ?? "",
+      image: u.card.imageUriFrontNormal ?? null,
+      zones: u.zoneLocations ?? [],
+      mustBeCommander: !!u.mustBeCommander,
+    })),
+    produces: (v.produces ?? []).map((p) => p.feature.name),
+    steps: (v.description ?? "").split("\n").map((s) => s.trim()).filter(Boolean),
+    easyPrerequisites: v.easyPrerequisites ?? "",
+    notablePrerequisites: v.notablePrerequisites ?? "",
+    manaNeeded: v.manaNeeded ?? "",
+    identity: (v.identity ?? "").split("").filter((c) => "WUBRG".includes(c)),
+    popularity: v.popularity ?? 0,
+    bracketTag: v.bracketTag ?? null,
+  };
+}
+
+export async function getComboVariant(id: string): Promise<ComboDetail | null> {
+  if (!/^[\w-]{1,80}$/.test(id)) return null;
+  try {
+    const res = await fetch(`https://backend.commanderspellbook.com/variants/${encodeURIComponent(id)}/`, {
+      headers: { "User-Agent": "MagicCollectionApp/1.0" },
+      signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+    });
+    if (!res.ok) return null;
+    return toComboDetail((await res.json()) as SpellbookVariantFull);
+  } catch {
+    return null;
   }
 }
 
