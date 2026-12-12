@@ -22,7 +22,7 @@ export type Release = {
 
 export const RELEASES: Release[] = [
   {
-    id: "2026-12-12b",
+    id: "2026-12-12c",
     date: "2026-12-12",
     title: "Entdecken übersichtlicher",
     items: [
