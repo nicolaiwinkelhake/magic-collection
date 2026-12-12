@@ -45,7 +45,7 @@ type ComboData = {
   hasDecks: boolean;
 };
 
-export function ComboDetailClient({ id }: { id: string }) {
+export function ComboDetailClient({ id, deckId }: { id: string; deckId?: string | null }) {
   const [data, setData] = useState<ComboData | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [guide, setGuide] = useState<{ guide: ComboGuide | null; note?: string } | null>(null);
@@ -54,10 +54,10 @@ export function ComboDetailClient({ id }: { id: string }) {
   const [wished, setWished] = useState<Set<string>>(new Set());
 
   const load = useCallback(async () => {
-    const r = await getJson<ComboData>(`/api/discover/combo/${encodeURIComponent(id)}`);
+    const r = await getJson<ComboData>(`/api/discover/combo/${encodeURIComponent(id)}${deckId ? `?deck=${encodeURIComponent(deckId)}` : ""}`);
     setError(r.error);
     if (r.data) setData(r.data);
-  }, [id]);
+  }, [id, deckId]);
 
   useEffect(() => {
     load();
@@ -154,7 +154,7 @@ export function ComboDetailClient({ id }: { id: string }) {
 
       {/* Decks */}
       <section className="space-y-3">
-        <h2 className="text-sm font-semibold">In deinen Decks</h2>
+        <h2 className="text-sm font-semibold">{deckId ? "In diesem Deck" : "In deinen Decks"}</h2>
         {data.complete.map((d) => (
           <Link key={d.deckId} href={`/decks/${d.deckId}`} className="surface press flex items-center gap-2 p-3 text-sm">
             <span className="text-emerald-300" aria-hidden>
@@ -171,7 +171,9 @@ export function ComboDetailClient({ id }: { id: string }) {
         {!data.hasDecks ? (
           <Hint>Du hast noch keine Decks – lege eines an, dann schlagen wir vor, wo die Combo hineinpasst.</Hint>
         ) : !data.complete.length && !data.planned.length ? (
-          <Hint>Keines deiner Decks hat die passenden Farben ({data.combo.identity.join("") || "farblos"}) für diese Combo.</Hint>
+          <Hint>
+            {deckId ? "Das Deck hat nicht" : "Keines deiner Decks hat"} die passenden Farben ({data.combo.identity.join("") || "farblos"}) für diese Combo.
+          </Hint>
         ) : null}
         {data.planned.map((d) => (
           <div key={d.deckId} className="surface p-3 space-y-2.5">

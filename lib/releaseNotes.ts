@@ -24,6 +24,19 @@ export const RELEASES: Release[] = [
   {
     id: "2026-12-12b",
     date: "2026-12-12",
+    title: "Entdecken übersichtlicher",
+    items: [
+      {
+        icon: "🧭",
+        title: "Klare Deck-Abschnitte",
+        text: "Ein aufgeklapptes Deck ist jetzt als eigener Kasten umrahmt – man sieht sofort, wo das nächste Deck beginnt. Öffnest du eine Combo aus einem Deck heraus, zeigt die Combo-Seite nur noch dieses Deck.",
+        href: "/discover",
+      },
+    ],
+  },
+  {
+    id: "2026-12-12b",
+    date: "2026-12-12",
     title: "Filter wie in Dynamics",
     items: [
       {

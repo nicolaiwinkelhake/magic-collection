@@ -146,7 +146,7 @@ function DeckCheck() {
     );
 
   return (
-    <section className="space-y-2">
+    <section className="space-y-3">
       <p className="pb-1 text-sm text-zinc-400">Klappe ein Deck auf für die wichtigsten Schritte und das Gerüst; der vollständige Check zeigt konkrete Tausche zum Übernehmen.</p>
       {decks.map((d) => (
         <DeckDetails
@@ -155,7 +155,7 @@ function DeckCheck() {
           nameExtra={<ColorIdentity colors={d.identity} size="xs" />}
           badges={<ScoreRing score={d.overall} tone={d.label.tone} />}
         >
-          <div className="surface space-y-3 p-3">
+          <div className="space-y-3">
             <div>
               <SubHead>Nächste Schritte</SubHead>
               {d.steps.length ? (
@@ -233,7 +233,7 @@ function Friends({ onTrade }: { onTrade: (c: FriendCopy) => void }) {
   if (!data.decks.length) return <Hint>Gerade hat keiner deiner Freunde Karten, die typisch für deine Decks sind.</Hint>;
 
   return (
-    <section className="space-y-2">
+    <section className="space-y-3">
       <p className="pb-1 text-sm text-zinc-400">Karten deiner Freunde, die andere Spieler mit deinen Commandern besonders oft spielen – ohne Karten, die du selbst frei hast.</p>
       {data.decks.map((g, gi) => (
         <DeckDetails key={g.deck.id} deck={g.deck} badges={<Badge tone="indigo">{g.items.length} {g.items.length === 1 ? "Karte" : "Karten"}</Badge>}>
@@ -350,8 +350,8 @@ function DeckDetails({
   nameExtra?: ReactNode;
 }) {
   return (
-    <details className="group">
-      <summary className="surface press flex cursor-pointer list-none items-center gap-2 p-2.5 min-w-0 [&::-webkit-details-marker]:hidden">
+    <details className="group surface overflow-hidden open:border-indigo-400/30 open:bg-white/[0.03]">
+      <summary className="press flex cursor-pointer list-none items-center gap-2 p-2.5 min-w-0 group-open:border-b group-open:border-white/[0.08] group-open:bg-white/[0.04] [&::-webkit-details-marker]:hidden">
         <Thumb src={deck.image} alt={deck.commander} w={24} />
         <span className="min-w-0 flex-1">
           <span className="flex min-w-0 items-center gap-2">
@@ -365,7 +365,7 @@ function DeckDetails({
           <path fill="currentColor" d="M5.23 7.21a.75.75 0 0 1 1.06.02L10 11.17l3.71-3.94a.75.75 0 1 1 1.08 1.04l-4.25 4.5a.75.75 0 0 1-1.08 0l-4.25-4.5a.75.75 0 0 1 .02-1.06z" />
         </svg>
       </summary>
-      <div className="mt-2 space-y-4">{children}</div>
+      <div className="space-y-4 p-2.5 pt-3">{children}</div>
     </details>
   );
 }
@@ -376,9 +376,9 @@ function Badge({ tone, children }: { tone: "indigo" | "emerald"; children: React
 }
 
 /** Combo-Zeile; mit ID führt sie zur Detailseite (Anleitung, Deck, Streichkandidaten). */
-function ComboLink({ id, children }: { id?: string | null; children: ReactNode }) {
+function ComboLink({ id, deckId, children }: { id?: string | null; deckId?: string; children: ReactNode }) {
   return id ? (
-    <Link href={`/discover/combo/${encodeURIComponent(id)}`} className="press flex items-start gap-2">
+    <Link href={`/discover/combo/${encodeURIComponent(id)}${deckId ? `?deck=${encodeURIComponent(deckId)}` : ""}`} className="press flex items-start gap-2">
       <span className="min-w-0 flex-1">{children}</span>
       <span className="text-zinc-500 text-lg leading-none" aria-hidden>
         ›
@@ -405,10 +405,14 @@ function MissingChips({ c, onTrade }: { c: SynCombo; onTrade: (c: FriendCopy) =>
   );
 }
 
-function SubHead({ children, hint }: { children: ReactNode; hint?: string }) {
+function SubHead({ children, hint, tone }: { children: ReactNode; hint?: string; tone?: "emerald" | "indigo" }) {
+  const dot = tone === "emerald" ? "bg-emerald-400" : tone === "indigo" ? "bg-indigo-400" : "bg-zinc-500";
   return (
     <div>
-      <h4 className="text-xs font-semibold uppercase tracking-wide text-zinc-400">{children}</h4>
+      <h4 className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-zinc-300">
+        <span className={`h-1.5 w-1.5 rounded-full ${dot}`} aria-hidden />
+        {children}
+      </h4>
       {hint && <p className="text-xs text-zinc-500">{hint}</p>}
     </div>
   );
@@ -432,7 +436,7 @@ function Synergies({ onTrade }: { onTrade: (c: FriendCopy) => void }) {
 
   const others = [...data.others.complete, ...data.others.almost];
   return (
-    <section className="space-y-2">
+    <section className="space-y-3">
       <p className="pb-1 text-sm text-zinc-400">Je Deck: Combos, die schon drinstecken, und was du aus deiner Sammlung ergänzen kannst. Tippe eine Combo an für Anleitung und Streichkandidaten.</p>
       {data.combosFrom && (
         <p className="text-xs text-zinc-500">Commander Spellbook antwortet gerade nicht – Stand vom {new Date(data.combosFrom).toLocaleDateString("de-DE")}.</p>
@@ -452,14 +456,14 @@ function Synergies({ onTrade }: { onTrade: (c: FriendCopy) => void }) {
           }
         >
           <div className="space-y-2">
-            <SubHead>Vorhanden</SubHead>
+            <SubHead tone="emerald">Vorhanden</SubHead>
             {g.present.length === 0 ? (
               <p className="text-xs text-zinc-500">Noch keine komplette Combo in diesem Deck.</p>
             ) : (
               <ul className="space-y-2">
                 {g.present.map((c, i) => (
                   <li key={c.id ?? i} className="surface p-3">
-                    <ComboLink id={c.id}>
+                    <ComboLink id={c.id} deckId={g.deck.id}>
                       <span className="block text-sm font-medium">{c.cards.join(" + ")}</span>
                       <span className="block text-xs text-emerald-300">{c.produces.join(" · ") || "Combo"}</span>
                     </ComboLink>
@@ -470,7 +474,7 @@ function Synergies({ onTrade }: { onTrade: (c: FriendCopy) => void }) {
           </div>
 
           <div className="space-y-2">
-            <SubHead hint="Combos, von denen schon Karten im Deck stecken, und freie Karten, die laut EDHREC gut passen.">Zu erweitern</SubHead>
+            <SubHead tone="indigo" hint="Combos, von denen schon Karten im Deck stecken, und freie Karten, die laut EDHREC gut passen.">Zu erweitern</SubHead>
             {g.extend.length === 0 && g.cards.length === 0 && <p className="text-xs text-zinc-500">Gerade nichts Passendes.</p>}
             {g.extend.length > 0 && (
               <ul className="space-y-2">
@@ -482,7 +486,7 @@ function Synergies({ onTrade }: { onTrade: (c: FriendCopy) => void }) {
                       </button>
                     )}
                     <div className="min-w-0 flex-1">
-                      <ComboLink id={c.id}>
+                      <ComboLink id={c.id} deckId={g.deck.id}>
                         <span className="block text-sm">
                           {c.inDeck.join(" + ")}
                           {c.fromCollection.length > 0 && <span className="font-semibold text-emerald-300"> + {c.fromCollection.join(" + ")}</span>}
