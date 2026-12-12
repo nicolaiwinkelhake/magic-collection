@@ -3,7 +3,11 @@
 import { actionSheet, confirmDialog, showError, showToast } from "@/lib/dialogs";
 import { CardSearch } from "@/components/CardSearch";
 import { BASIC_LAND } from "@/lib/deckUsage";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Filters } from "@/components/Filters";
+import { chipCls } from "@/components/ui/FilterKit";
+import { DEFAULT_FILTERS, filterAndSortCards, setCodes, type FilterState } from "@/lib/cardFilters";
+import type { AdvField } from "@/lib/advancedFilter";
 import { SaltPanel } from "@/components/SaltPanel";
 import { LegalityBadge, LegalityPanel, useCommanderLegality } from "@/components/LegalityPanel";
 import { useRouter } from "next/navigation";
@@ -100,6 +104,9 @@ function CheckSection({
 
 type FriendOwnership = Record<string, { friendEmail: string; quantity: number }[]>;
 
+/** Felder, die Deckkarten nicht haben bzw. die im Deck keinen Sinn ergeben */
+const DECK_EXCLUDE: AdvField[] = ["rarity", "quantity", "forTrade", "deck", "folder"];
+
 export function DeckDetailClient({
   deck,
   initialCards,
@@ -172,25 +179,44 @@ export function DeckDetailClient({
   const [removing, setRemoving] = useState(false);
   const [suggestView, setSuggestView] = useState<{ category: string; index: number } | null>(null);
   // Fast leeres Deck (nur Commander): Import gleich offen zeigen
-  const [importOpen, setImportOpen] = useState(() => initialCards.filter((c) => !c.is_commander).length === 0);
+  const onlyCommander = initialCards.filter((c) => !c.is_commander).length === 0;
+  const [importOpen, setImportOpen] = useState(onlyCommander);
+  // „Karte hinzufügen“ liegt im ⋯-Menü; bei einem Deck nur mit Commander gleich offen
+  const [addOpen, setAddOpen] = useState(onlyCommander);
+  const addRef = useRef<HTMLElement>(null);
+  function openAdd() {
+    setAddOpen(true);
+    requestAnimationFrame(() => {
+      addRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+      addRef.current?.querySelector("input")?.focus();
+    });
+  }
   const [addQuery, setAddQuery] = useState("");
   const [adding, setAdding] = useState(false);
 
-  // „⋯“-Menü der Kartenliste: Import und Export
+  // „⋯“-Menü der Kartenliste: Hinzufügen, Auswählen, Import und Export
   async function openDeckMenu() {
     const i = await actionSheet({
       title: "Deckliste",
       actions: [
+        { icon: "➕", label: "Karte hinzufügen", hint: "Name oder Set + Nummer" },
         { icon: "📥", label: "Karten importieren", hint: "Liste einfügen oder Datei (Moxfield, Archidekt …)" },
+        { icon: "☑️", label: "Mehrere auswählen", hint: "Entfernen oder ins Side Deck verschieben" },
         { icon: "📋", label: "Deckliste kopieren", hint: "Zum Einfügen in Moxfield oder Archidekt" },
         { icon: "💾", label: "Als .txt speichern" },
       ],
     });
-    if (i === 0) setImportOpen(true);
+    if (i === 0) openAdd();
     else if (i === 1) {
+      setImportOpen(true);
+      requestAnimationFrame(() => document.getElementById("deck-import")?.scrollIntoView({ behavior: "smooth", block: "start" }));
+    } else if (i === 2) {
+      setSelectMode(true);
+      setSelected(new Set());
+    } else if (i === 3) {
       await navigator.clipboard?.writeText(deckToText(initialCards, sideCards)).catch(() => {});
       showToast("Deckliste kopiert");
-    } else if (i === 2) {
+    } else if (i === 4) {
       const url = URL.createObjectURL(new Blob([deckToText(initialCards, sideCards)], { type: "text/plain;charset=utf-8" }));
       const a = document.createElement("a");
       a.href = url;
@@ -571,16 +597,22 @@ export function DeckDetailClient({
     const g = roleFilter ? categories.find((c) => c.category === roleFilter) : undefined;
     return g ? new Set(g.cards.map((c) => c.id)) : null;
   }, [roleFilter, categories]);
-  // Suche in der Deckliste (Name oder Typzeile, Groß/Klein egal)
-  const [listQuery, setListQuery] = useState("");
-  const shownStacks = useMemo(() => {
-    const q = listQuery.trim().toLowerCase();
-    return stackedCards.filter(
-      (stack) =>
-        (!roleIds || stack.some((c) => roleIds.has(c.id))) &&
-        (!q || stack[0].name.toLowerCase().includes(q) || (stack[0].type_line ?? "").toLowerCase().includes(q)),
-    );
-  }, [stackedCards, roleIds, listQuery]);
+  // Filter wie in der Sammlung (Suche, Farben, Typ, Manawert, Preis, Erweitert, Sortierung)
+  const [filters, setFilters] = useState<FilterState>({ ...DEFAULT_FILTERS, sort: "name" });
+  const filterable = useMemo(
+    () => stackedCards.map((stack) => ({ ...stack[0], foil: !!stack[0].foil, rarity: null, quantity: stack.length, set_code: stack[0].set_code ?? null, stack })),
+    [stackedCards],
+  );
+  const roleStacks = useMemo(() => (roleIds ? filterable.filter((f) => f.stack.some((c) => roleIds.has(c.id))) : filterable), [filterable, roleIds]);
+  const shownStacks = useMemo(() => filterAndSortCards(roleStacks, filters).map((f) => f.stack), [roleStacks, filters]);
+  const facetCount = useCallback((st: FilterState) => filterAndSortCards(roleStacks, st).reduce((n, f) => n + f.stack.length, 0), [roleStacks]);
+  const deckSets = useMemo(() => setCodes(filterable), [filterable]);
+  async function pickRole() {
+    const options = [{ label: "Alle Rollen", hint: `${stats.totalCards} Karten` }, ...categories.map((c) => ({ label: c.category, hint: `${c.cards.length} ${c.cards.length === 1 ? "Karte" : "Karten"}` }))];
+    const i = await actionSheet({ title: "Nach Rolle filtern", actions: options });
+    if (i == null) return;
+    setRoleFilter(i === 0 ? null : categories[i - 1].category);
+  }
   useEffect(() => {
     if (roleFilter && !categories.some((c) => c.category === roleFilter)) setRoleFilter(null);
   }, [roleFilter, categories]);
@@ -1116,19 +1148,25 @@ export function DeckDetailClient({
 
       {tab === "cards" && (
         <>
-        {/* Karte hinzufügen */}
-        <section className="surface p-3 space-y-2" aria-label="Karte hinzufügen">
+        {/* Karte hinzufügen – geöffnet über das ⋯-Menü */}
+        {addOpen && (
+        <section ref={addRef} className="surface p-3 space-y-2" aria-label="Karte hinzufügen">
           <div className="flex items-center justify-between gap-2">
-            <h2 className="px-1 text-sm font-semibold text-zinc-300">Karte hinzufügen</h2>
+            <h2 className="px-1 text-sm font-semibold text-zinc-300 min-w-0 truncate">Karte hinzufügen</h2>
+            <span className="flex items-center gap-1.5 shrink-0">
             {!importOpen && (
               <button
                 type="button"
                 onClick={() => setImportOpen(true)}
-                className="hit relative inline-flex items-center gap-1.5 rounded-full border border-indigo-400/40 bg-indigo-500/10 px-3 h-8 text-xs font-medium text-indigo-200 hover:bg-indigo-500/20"
+                className="hit relative inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border border-indigo-400/40 bg-indigo-500/10 px-3 h-8 text-xs font-medium text-indigo-200 hover:bg-indigo-500/20"
               >
-                <span aria-hidden>📥</span> Liste importieren
+                <span aria-hidden>📥</span> Importieren
               </button>
             )}
+            <button type="button" onClick={() => setAddOpen(false)} aria-label="Karte hinzufügen schließen" className="hit relative icon-btn w-8 h-8 text-zinc-400">
+              ✕
+            </button>
+            </span>
           </div>
           <CardSearch
             value={addQuery}
@@ -1140,9 +1178,10 @@ export function DeckDetailClient({
             onSuggestion={setAddQuery}
           />
         </section>
+        )}
 
         {importOpen && (
-          <div className="space-y-2">
+          <div id="deck-import" className="space-y-2 scroll-mt-24">
             <div className="flex items-center justify-between gap-2 px-1">
               <h2 className="text-sm font-semibold text-zinc-300">Deckliste importieren</h2>
               <button type="button" onClick={() => setImportOpen(false)} className="text-sm text-zinc-400 hover:text-white h-9 px-2">
@@ -1166,75 +1205,46 @@ export function DeckDetailClient({
               {loadingOwnership && <span className="text-xs font-normal text-zinc-500"> · prüfe Freunde…</span>}
             </h2>
             <div className="flex items-center gap-2 shrink-0">
-              <button
-                onClick={() => {
-                  setSelectMode((v) => !v);
-                  setSelected(new Set());
-                }}
-                className={`rounded-lg px-3 h-9 text-xs font-medium border transition ${
-                  selectMode ? "bg-indigo-500/20 border-indigo-400/60 text-white" : "bg-white/5 border-white/10 text-zinc-300 hover:border-white/20"
-                }`}
-              >
-                {selectMode ? "Fertig" : "Auswählen"}
-              </button>
-              <button type="button" onClick={() => void openDeckMenu()} aria-label="Weitere Aktionen: Import und Export" className="icon-btn w-9 h-9">
+              {selectMode ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSelectMode(false);
+                    setSelected(new Set());
+                  }}
+                  className="rounded-lg px-3 h-9 text-xs font-medium border transition bg-indigo-500/20 border-indigo-400/60 text-white"
+                >
+                  Fertig
+                </button>
+              ) : (
+                <CardViewToggle mode={cardView} onChange={setCardView} allowList />
+              )}
+              <button type="button" onClick={() => void openDeckMenu()} aria-label="Weitere Aktionen: Karte hinzufügen, Auswählen, Import und Export" className="icon-btn w-9 h-9">
                 <span aria-hidden className="text-lg leading-none">⋯</span>
               </button>
             </div>
           </div>
 
-          {/* Suche und Rollen-Filter in der Deckliste */}
-          <div className="flex items-center gap-2">
-          <div className="relative min-w-0 flex-1">
-            <svg viewBox="0 0 24 24" className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-zinc-500" fill="none" stroke="currentColor" strokeWidth={2} aria-hidden>
-              <circle cx="11" cy="11" r="7" />
-              <path d="m20 20-3.5-3.5" />
-            </svg>
-            <input
-              type="search"
-              value={listQuery}
-              onChange={(e) => setListQuery(e.target.value)}
-              placeholder="Im Deck suchen …"
-              aria-label="In der Deckliste suchen (Name oder Typ)"
-              className="input pl-10"
-            />
-          </div>
-          <CardViewToggle mode={cardView} onChange={setCardView} allowList />
-          </div>
-          <div className="flex flex-wrap gap-2" role="group" aria-label="Nach Rolle filtern">
-            <button type="button" onClick={() => setRoleFilter(null)} aria-pressed={!roleFilter} className={`chip ${!roleFilter ? "chip-active" : ""}`}>
-              Alle <span className="tabular-nums text-zinc-500">{stats.totalCards}</span>
-            </button>
-            {categories.map((group) => {
-              const active = roleFilter === group.category;
-              return (
-                <button
-                  key={group.category}
-                  type="button"
-                  onClick={() => setRoleFilter(active ? null : group.category)}
-                  aria-pressed={active}
-                  className={`chip ${active ? "chip-active" : ""}`}
-                >
-                  {group.category} <span className="tabular-nums text-zinc-500">{group.cards.length}</span>
+          {/* Filter wie in der Sammlung; Rollen kompakt als ein Chip */}
+          <Filters
+            state={filters}
+            onChange={setFilters}
+            sets={deckSets}
+            groupable={false}
+            count={{ shown: shownCount, total: stats.totalCards }}
+            facetCount={facetCount}
+            advanced
+            exclude={DECK_EXCLUDE}
+            newestHint="zuletzt ins Deck gelegte zuerst"
+            extraChips={
+              categories.length > 0 ? (
+                <button type="button" onClick={() => void pickRole()} aria-pressed={!!roleFilter} className={`hit relative max-w-full ${chipCls(!!roleFilter)}`}>
+                  <span className="truncate">{roleFilter ? `Rolle: ${roleFilter}` : "Rolle"}</span>
+                  <span aria-hidden className={roleFilter ? "text-indigo-300" : "text-zinc-500"}>▾</span>
                 </button>
-              );
-            })}
-          </div>
-          {(roleFilter || listQuery.trim()) && (
-            <p className="text-sm text-zinc-400" aria-live="polite">
-              {shownCount} {shownCount === 1 ? "Karte" : "Karten"} gefunden ·{" "}
-              <button
-                type="button"
-                onClick={() => {
-                  setRoleFilter(null);
-                  setListQuery("");
-                }}
-                className="text-indigo-300 hover:underline"
-              >
-                Filter zurücksetzen
-              </button>
-            </p>
-          )}
+              ) : null
+            }
+          />
           {typeGroups.length === 0 && (
             <p className="surface p-4 text-sm text-zinc-400">Keine Karte im Deck passt zu deiner Suche.</p>
           )}

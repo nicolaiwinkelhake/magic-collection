@@ -6,7 +6,7 @@ import { SavedSearchChips, useSavedSearches } from "@/components/SavedSearches";
 import type { SearchScope } from "@/lib/savedSearches";
 import { ActiveChips, FilterButton, FilterSection, FilterSheetFrame, Segmented, chipCls } from "@/components/ui/FilterKit";
 import { ManaPip } from "@/components/ui/Mana";
-import { advancedRuleCount } from "@/lib/advancedFilter";
+import { advancedRuleCount, type AdvField } from "@/lib/advancedFilter";
 import { GROUP_LABEL, type GroupKey } from "@/lib/collectionGroups";
 import {
   PRICE_OPTIONS,
@@ -77,6 +77,7 @@ export function Filters({
   advanced = false,
   savedScope,
   folders,
+  exclude,
 }: {
   state: FilterState;
   onChange: (next: FilterState) => void;
@@ -111,6 +112,8 @@ export function Filters({
   savedScope?: SearchScope;
   /** eigene Ordner → Feld „Ordner“ in der erweiterten Suche */
   folders?: Array<{ id: string; name: string }>;
+  /** Felder ausblenden, die es hier nicht gibt (z. B. Deck: Seltenheit) */
+  exclude?: AdvField[];
 }) {
   const [open, setOpen] = useState(false);
   const saved = useSavedSearches(savedScope);
@@ -249,6 +252,7 @@ export function Filters({
           facetCount={facetCount}
           advanced={advanced}
           folders={folders}
+          exclude={exclude}
           onSave={savedScope ? () => void saved.save(state).then((id) => id && setLastSavedId(id)) : undefined}
         />
       )}
@@ -328,6 +332,7 @@ function FilterSheet({
   advanced,
   onSave,
   folders,
+  exclude = [],
 }: {
   state: FilterState;
   onChange: (next: FilterState) => void;
@@ -347,6 +352,7 @@ function FilterSheet({
   advanced: boolean;
   onSave?: () => void;
   folders?: Array<{ id: string; name: string }>;
+  exclude?: AdvField[];
 }) {
   const set = (patch: Partial<FilterState>) => onChange({ ...state, ...patch });
   const desc = isDesc(state);
@@ -410,7 +416,7 @@ function FilterSheet({
             </div>
           )}
           {tab === "advanced" && advanced ? (
-            <AdvancedSearch value={state.advanced} onChange={(a) => set({ advanced: a })} sets={sets} setLabels={setLabels} decks={decks} folders={folders} />
+            <AdvancedSearch value={state.advanced} onChange={(a) => set({ advanced: a })} sets={sets} setLabels={setLabels} decks={decks} folders={folders} exclude={exclude} />
           ) : (
           <>
           {section(
@@ -505,7 +511,7 @@ function FilterSheet({
                 <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[10px] text-zinc-500">▼</span>
               </label>,
             )}
-          {section(
+          {!exclude.includes("rarity") && section(
             "Seltenheit",
             <div className="flex flex-wrap gap-1.5">
               {RARITIES.map((r) => {

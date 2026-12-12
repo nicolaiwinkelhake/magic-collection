@@ -22,6 +22,25 @@ export type Release = {
 
 export const RELEASES: Release[] = [
   {
+    id: "2026-12-12d",
+    date: "2026-12-12",
+    title: "Decks filtern wie die Sammlung",
+    items: [
+      {
+        icon: "🔎",
+        title: "Filter in der Deckliste",
+        text: "Die Kartenliste im Deck hat jetzt denselben Filter wie die Sammlung: Farben, Typ, Manawert, Preis, Set, erweiterte Suche und Sortierung.",
+        href: "/decks",
+      },
+      {
+        icon: "🧹",
+        title: "Mehr Platz",
+        text: "„Karte hinzufügen“ und „Mehrere auswählen“ findest du jetzt im ⋯-Menü der Kartenliste, die Rollen (Ramp, Removal …) als einen Chip „Rolle“.",
+        href: "/decks",
+      },
+    ],
+  },
+  {
     id: "2026-12-12e",
     date: "2026-12-12",
     title: "Deck-Check im Deck",
