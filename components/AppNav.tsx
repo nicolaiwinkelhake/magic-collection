@@ -283,7 +283,7 @@ export function AppNav({ email }: { email: string | null }) {
             className="flex flex-col items-center justify-center"
           >
             <span
-              className={`flex flex-col items-center gap-0.5 rounded-2xl px-3 py-1.5 transition ${
+              className={`flex flex-col items-center gap-0.5 rounded-2xl px-2 min-[380px]:px-3 py-1.5 transition ${
                 sheetActive ? "bg-white/10 text-white" : "text-zinc-500"
               }`}
             >
@@ -380,7 +380,7 @@ function TabLink({ link, active }: { link: NavLink; active: boolean }) {
       className="flex flex-col items-center justify-center"
     >
       <span
-        className={`flex flex-col items-center gap-0.5 rounded-2xl px-3 py-1.5 transition ${
+        className={`flex flex-col items-center gap-0.5 rounded-2xl px-2 min-[380px]:px-3 py-1.5 transition ${
           active ? "bg-white/10 text-white" : "text-zinc-500 active:text-zinc-300"
         }`}
       >

@@ -87,7 +87,7 @@ export function SelectionBar({
                 key={a.label}
                 onClick={a.onClick}
                 disabled={!count || busy}
-                className="flex-1 min-w-[5.5rem] rounded-xl bg-white/10 hover:bg-white/15 h-10 px-2 text-sm font-medium whitespace-nowrap disabled:opacity-40"
+                className="flex-auto rounded-xl bg-white/10 hover:bg-white/15 h-10 px-3 text-sm font-medium whitespace-nowrap disabled:opacity-40"
               >
                 {a.label}
               </button>
