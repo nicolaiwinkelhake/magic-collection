@@ -22,7 +22,7 @@ export type Release = {
 
 export const RELEASES: Release[] = [
   {
-    id: "2026-12-12c",
+    id: "2026-12-12d",
     date: "2026-12-12",
     title: "Entdecken übersichtlicher",
     items: [
@@ -31,6 +31,19 @@ export const RELEASES: Release[] = [
         title: "Klare Deck-Abschnitte",
         text: "Ein aufgeklapptes Deck ist jetzt als eigener Kasten umrahmt – man sieht sofort, wo das nächste Deck beginnt. Öffnest du eine Combo aus einem Deck heraus, zeigt die Combo-Seite nur noch dieses Deck. Die Anleitung kommt jetzt sofort – Ausgangslage, Ablauf und Ergebnis direkt von Commander Spellbook.",
         href: "/discover",
+      },
+    ],
+  },
+  {
+    id: "2026-12-12c",
+    date: "2026-12-12",
+    title: "Erweiterte Suche nach Ordner",
+    items: [
+      {
+        icon: "🗂️",
+        title: "Feld „Ordner“",
+        text: "Im Filter unter „Erweitert“ gibt es jetzt das Feld Ordner – z. B. Ordner ist ungleich „Binder“ oder „Enthält keine Daten“ für Karten, die in keinem Ordner stehen.",
+        href: "/collection",
       },
     ],
   },

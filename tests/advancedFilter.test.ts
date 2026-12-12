@@ -55,6 +55,16 @@ describe("erweiterte Suche", () => {
     expect(run([r({ field: "deck", op: "eq", value: "d2" })], [], ctx)).toEqual(["Lightning Bolt"]);
     expect(run([r({ field: "deck", op: "noData", value: "" }), r({ field: "forTrade", op: "eq", value: true })], [], ctx)).toEqual(["Counterspell"]);
   });
+  it("Ordner: Ist gleich, Ist ungleich und Enthält (keine) Daten", () => {
+    const withF = cards.map((c) => ({ ...c, folder_ids: c.name === "Sol Ring" ? ["f1"] : c.name === "Terminate" ? ["f1", "f2"] : [] }));
+    const go = (rule: AdvRule) => filterAndSortCards(withF, { ...DEFAULT_FILTERS, sort: "name", advanced: { all: [rule], any: [] } }).map((c) => c.id);
+    expect(go(r({ field: "folder", op: "eq", value: "f2" }))).toEqual(["Terminate"]);
+    expect(go(r({ field: "folder", op: "ne", value: "f1" }))).toEqual(["Counterspell", "Krenko, Mob Boss", "Lightning Bolt"]);
+    expect(go(r({ field: "folder", op: "hasData", value: "" }))).toEqual(["Sol Ring", "sr2", "Terminate"]);
+    expect(go(r({ field: "folder", op: "noData", value: "" }))).toHaveLength(3);
+    expect(describeRule(r({ field: "folder", op: "noData", value: "" }))).toBe("Ordner: in keinem Ordner");
+    expect(describeRule(r({ field: "folder", op: "eq", value: "f1" }), { folder: () => "Binder" })).toBe("Ordner ist gleich Binder");
+  });
   it("Bedingungen ohne Wert werden ignoriert", () => {
     expect(isComplete(defaultRule("name", "a"))).toBe(false);
     expect(isComplete(defaultRule("foil", "a"))).toBe(true);
