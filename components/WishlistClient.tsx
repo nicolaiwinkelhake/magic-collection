@@ -517,6 +517,7 @@ export function WishlistClient({
             count={{ shown: items.length, total: inThisFolder.length }}
             facetCount={facetCount}
             advanced
+            savedScope="wishlist"
             extraChips={
               friends.any > 0 || friendFilter ? (
                 <button

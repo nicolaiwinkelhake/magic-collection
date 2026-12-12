@@ -2,6 +2,8 @@
 
 import { useMemo, useState } from "react";
 import { AdvancedSearch, RARITY_OPTIONS } from "@/components/AdvancedSearch";
+import { SavedSearchChips, useSavedSearches } from "@/components/SavedSearches";
+import type { SearchScope } from "@/lib/savedSearches";
 import { ActiveChips, FilterButton, FilterSection, FilterSheetFrame, Segmented, chipCls } from "@/components/ui/FilterKit";
 import { ManaPip } from "@/components/ui/Mana";
 import { advancedRuleCount } from "@/lib/advancedFilter";
@@ -73,6 +75,7 @@ export function Filters({
   colorModes = ALL_COLOR_MODES,
   facetCount,
   advanced = false,
+  savedScope,
 }: {
   state: FilterState;
   onChange: (next: FilterState) => void;
@@ -103,8 +106,12 @@ export function Filters({
   facetCount?: (s: FilterState) => number;
   /** Reiter „Erweitert“ (Bedingungen wie in Dynamics) anbieten */
   advanced?: boolean;
+  /** gespeicherte Suchen für diesen Bereich anbieten */
+  savedScope?: SearchScope;
 }) {
   const [open, setOpen] = useState(false);
+  const saved = useSavedSearches(savedScope);
+  const [lastSavedId, setLastSavedId] = useState<string | null>(null);
   const active = activeFilterCount(state);
   const set = (patch: Partial<FilterState>) => onChange({ ...state, ...patch });
   const desc = isDesc(state);
@@ -175,6 +182,8 @@ export function Filters({
         <FilterButton active={active} onClick={() => setOpen(true)} />
       </div>
 
+      {savedScope && <SavedSearchChips api={saved} state={state} onChange={onChange} lastId={lastSavedId} setLastId={setLastSavedId} />}
+
       <div className="flex flex-wrap items-center gap-2">
         {pips()}
         {extraChips}
@@ -236,6 +245,7 @@ export function Filters({
           colorModes={colorModes}
           facetCount={facetCount}
           advanced={advanced}
+          onSave={savedScope ? () => void saved.save(state).then((id) => id && setLastSavedId(id)) : undefined}
         />
       )}
     </div>
@@ -312,6 +322,7 @@ function FilterSheet({
   colorModes,
   facetCount,
   advanced,
+  onSave,
 }: {
   state: FilterState;
   onChange: (next: FilterState) => void;
@@ -329,6 +340,7 @@ function FilterSheet({
   colorModes: ColorMode[];
   facetCount?: (s: FilterState) => number;
   advanced: boolean;
+  onSave?: () => void;
 }) {
   const set = (patch: Partial<FilterState>) => onChange({ ...state, ...patch });
   const desc = isDesc(state);
@@ -370,8 +382,9 @@ function FilterSheet({
       resetDisabled={activeFilterCount(state) === 0}
       doneLabel={shown != null ? `${shown.toLocaleString("de-DE")} ${shown === 1 ? "Karte" : "Karten"} anzeigen` : "Fertig"}
     >
-          {advanced && (
-            <div className="pt-3">
+          {(advanced || onSave) && (
+            <div className="pt-3 flex items-center gap-2">
+              {advanced && (
               <Segmented
                 options={[
                   { key: "simple" as const, label: "Einfach" },
@@ -380,8 +393,14 @@ function FilterSheet({
                 value={tab}
                 onPick={setTab}
                 label="Filterart"
-                className=""
+                className="flex-1 min-w-0"
               />
+              )}
+              {onSave && (
+                <button type="button" onClick={onSave} className={`${chipCls(false)} h-9`} title="Filter und Sortierung unter einem Namen merken">
+                  ☆ Speichern
+                </button>
+              )}
             </div>
           )}
           {tab === "advanced" && advanced ? (

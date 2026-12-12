@@ -43,6 +43,12 @@ export const RELEASES: Release[] = [
         text: "Im Filter unter „Erweitert“ eigene Bedingungen bauen, z. B. Farbe innerhalb von Schwarz/Rot UND Preis größer als 5 € – mit ODER-Gruppe.",
         href: "/collection",
       },
+      {
+        icon: "⭐",
+        title: "Suchen speichern",
+        text: "Im Filter „☆ Speichern“ tippen und einen Namen vergeben – die Suche erscheint als Chip „Meine Suchen“ über der Liste und ist mit einem Tipp wieder da, samt Sortierung.",
+        href: "/collection",
+      },
     ],
   },
   {

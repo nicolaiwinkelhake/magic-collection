@@ -305,6 +305,7 @@ export function CollectionClient({
           count={{ shown: filteredCards.length, total: folderCards.length }}
           facetCount={facetCount}
           advanced
+          savedScope="collection"
         />
       </div>
 
