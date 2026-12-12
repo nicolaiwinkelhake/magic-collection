@@ -1,14 +1,19 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
+import { AdvancedSearch, RARITY_OPTIONS } from "@/components/AdvancedSearch";
 import { ActiveChips, FilterButton, FilterSection, FilterSheetFrame, Segmented, chipCls } from "@/components/ui/FilterKit";
 import { ManaPip } from "@/components/ui/Mana";
+import { advancedRuleCount } from "@/lib/advancedFilter";
 import { GROUP_LABEL, type GroupKey } from "@/lib/collectionGroups";
 import {
   PRICE_OPTIONS,
   SORT_LABEL,
   TYPE_OPTIONS,
+  COLOR_MODE_LABEL,
+  DEFAULT_COLOR_MODE,
   activeFilterCount,
+  colorModeOf,
   defaultDesc,
   isDesc,
   resetFilters,
@@ -28,18 +33,17 @@ const COLOR_OPTIONS = [
   { code: "C", label: "Farblos" },
 ];
 
-const COLOR_MODES: Array<{ key: ColorMode; label: string }> = [
-  { key: "exact", label: "Genau diese" },
-  { key: "contains", label: "Enthält" },
-  { key: "without", label: "Ohne diese" },
-];
+/** Farb-Operatoren wie in MS Dynamics (Reihenfolge = Anzeige) */
+const ALL_COLOR_MODES: ColorMode[] = ["contains", "exact", "notequal", "without", "identity"];
+const COLOR_MODE_NOTE: Record<ColorMode, string> = {
+  contains: "Karten mit mindestens diesen Farben – auch mehrfarbige",
+  exact: "Nur Karten mit genau diesen Farben, nicht mehr und nicht weniger",
+  notequal: "Alle Karten außer denen mit genau diesen Farben",
+  without: "Karten, die keine der gewählten Farben haben",
+  identity: "Passt in ein Deck mit diesen Farben (Farbidentität) – farblose inklusive",
+};
 
-const RARITIES = [
-  { value: "common", label: "Common" },
-  { value: "uncommon", label: "Uncommon" },
-  { value: "rare", label: "Rare" },
-  { value: "mythic", label: "Mythic" },
-];
+const RARITIES = RARITY_OPTIONS;
 
 const CMC_OPTIONS = [0, 1, 2, 3, 4, 5, 6];
 
@@ -66,6 +70,9 @@ export function Filters({
   newestHint = "zuletzt hinzugefügte zuerst",
   countLine = true,
   extraChips,
+  colorModes = ALL_COLOR_MODES,
+  facetCount,
+  advanced = false,
 }: {
   state: FilterState;
   onChange: (next: FilterState) => void;
@@ -90,6 +97,12 @@ export function Filters({
   countLine?: boolean;
   /** zusätzliche Schnell-Chips der Seite (z. B. Wunschliste: „Freund hat sie“) */
   extraChips?: React.ReactNode;
+  /** angebotene Farb-Operatoren (Katalog: nur die, die der Server kann) */
+  colorModes?: ColorMode[];
+  /** Treffer für einen gedachten Filterzustand – für Zahlen an den Chips */
+  facetCount?: (s: FilterState) => number;
+  /** Reiter „Erweitert“ (Bedingungen wie in Dynamics) anbieten */
+  advanced?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const active = activeFilterCount(state);
@@ -130,9 +143,9 @@ export function Filters({
   // Aktive Filter aus dem Blatt als Chips (✕ entfernt sie)
   const deckName = state.deck === "none" ? "In keinem Deck" : decks?.find((d) => d.id === state.deck)?.name;
   const activeChips: Array<{ key: string; label: string; clear: () => void }> = [];
-  const modeOpt = COLOR_MODES.find((m) => m.key === state.colorMode);
-  if (state.colors.length && modeOpt && modeOpt.key !== "exact")
-    activeChips.push({ key: "mode", label: modeOpt.label, clear: () => set({ colorMode: "exact" }) });
+  const curMode = colorModeOf(state);
+  if (state.colors.length && curMode !== DEFAULT_COLOR_MODE)
+    activeChips.push({ key: "mode", label: `Farbe: ${COLOR_MODE_LABEL[curMode]}`, clear: () => set({ colorMode: DEFAULT_COLOR_MODE }) });
   for (const t of state.types ?? [])
     activeChips.push({ key: `t-${t}`, label: TYPE_OPTIONS.find((o) => o.key === t)?.label ?? t, clear: () => set({ types: toggle(state.types, t) }) });
   if (state.cmc?.length)
@@ -151,6 +164,9 @@ export function Filters({
     });
   if (state.deck && deckName) activeChips.push({ key: "deck", label: state.deck === "none" ? deckName : `Deck: ${deckName}`, clear: () => set({ deck: "" }) });
   if (state.set) activeChips.push({ key: "set", label: `Set: ${state.set.toUpperCase()}`, clear: () => set({ set: "" }) });
+  const advCount = advancedRuleCount(state.advanced);
+  if (advCount)
+    activeChips.push({ key: "adv", label: `Erweitert: ${advCount} ${advCount === 1 ? "Bedingung" : "Bedingungen"}`, clear: () => set({ advanced: undefined }) });
 
   return (
     <div className="space-y-2.5">
@@ -217,13 +233,16 @@ export function Filters({
           count={count}
           groupable={groupable}
           newestHint={newestHint}
+          colorModes={colorModes}
+          facetCount={facetCount}
+          advanced={advanced}
         />
       )}
     </div>
   );
 }
 
-/** Suchfeld mit „Im Text“-Umschalter – oben über den Karten und im Filter-Blatt (gleicher Zustand). */
+/** Suchfeld mit „Im Text“-Umschalter oben über den Karten. */
 function SearchField({
   state,
   set,
@@ -290,6 +309,9 @@ function FilterSheet({
   count,
   groupable,
   newestHint,
+  colorModes,
+  facetCount,
+  advanced,
 }: {
   state: FilterState;
   onChange: (next: FilterState) => void;
@@ -304,12 +326,33 @@ function FilterSheet({
   count?: { shown: number; total?: number };
   groupable: boolean;
   newestHint: string;
+  colorModes: ColorMode[];
+  facetCount?: (s: FilterState) => number;
+  advanced: boolean;
 }) {
   const set = (patch: Partial<FilterState>) => onChange({ ...state, ...patch });
   const desc = isDesc(state);
   const sorts: SortKey[] = [...(popularSort ? (["popular"] as SortKey[]) : []), "newest", "name", "color", "cmc", "price", "set"];
-  // altes gespeichertes „identity“ o. Ä. → genau diese
-  const mode: ColorMode = COLOR_MODES.some((m) => m.key === state.colorMode) ? state.colorMode! : "exact";
+  const cur = colorModeOf(state);
+  const mode: ColorMode = colorModes.includes(cur) ? cur : colorModes[0];
+  const [tab, setTab] = useState<"simple" | "advanced">(
+    advanced && ((state.advanced?.all.length ?? 0) + (state.advanced?.any.length ?? 0) > 0) ? "advanced" : "simple",
+  );
+  // Zahlen an den Chips: wie viele Treffer, wenn man den Chip dazunimmt
+  const facets = useMemo(() => {
+    if (!facetCount) return null;
+    const m = new Map<string, number>();
+    const base = { ...state, sort: "name" as SortKey };
+    for (const t of TYPE_OPTIONS) if (!state.types?.includes(t.key)) m.set(`t-${t.key}`, facetCount({ ...base, types: toggle(state.types, t.key) }));
+    for (const n of CMC_OPTIONS) if (!state.cmc?.includes(n)) m.set(`c-${n}`, facetCount({ ...base, cmc: toggle(state.cmc, n) }));
+    for (const p of PRICE_OPTIONS) if (!state.prices?.includes(p.key)) m.set(`p-${p.key}`, facetCount({ ...base, prices: toggle(state.prices, p.key) }));
+    for (const r of RARITIES) if (!state.rarities?.includes(r.value)) m.set(`r-${r.value}`, facetCount({ ...base, rarities: toggle(state.rarities, r.value) }));
+    return m;
+  }, [facetCount, state]);
+  const num = (key: string) => {
+    const n = facets?.get(key);
+    return n == null ? null : <span className={`tabular-nums ${n === 0 ? "text-zinc-600" : "text-zinc-500"}`}>{n.toLocaleString("de-DE")}</span>;
+  };
   const section = (title: string, body: React.ReactNode, note?: string) => (
     <FilterSection title={title} note={note}>
       {body}
@@ -327,21 +370,37 @@ function FilterSheet({
       resetDisabled={activeFilterCount(state) === 0}
       doneLabel={shown != null ? `${shown.toLocaleString("de-DE")} ${shown === 1 ? "Karte" : "Karten"} anzeigen` : "Fertig"}
     >
-          <div className="pt-3 pb-1">
-            <SearchField state={state} set={set} />
-          </div>
-
+          {advanced && (
+            <div className="pt-3">
+              <Segmented
+                options={[
+                  { key: "simple" as const, label: "Einfach" },
+                  { key: "advanced" as const, label: `Erweitert${advancedRuleCount(state.advanced) ? ` (${advancedRuleCount(state.advanced)})` : ""}` },
+                ]}
+                value={tab}
+                onPick={setTab}
+                label="Filterart"
+                className=""
+              />
+            </div>
+          )}
+          {tab === "advanced" && advanced ? (
+            <AdvancedSearch value={state.advanced} onChange={(a) => set({ advanced: a })} sets={sets} setLabels={setLabels} decks={decks} />
+          ) : (
+          <>
           {section(
             "Farben",
             <>
               <div className="flex">{pips}</div>
-              {seg(COLOR_MODES, mode, (k) => set({ colorMode: k }), "Farbmodus")}
+              <div className="mt-2 flex flex-wrap gap-1.5" role="group" aria-label="Farb-Operator">
+                {colorModes.map((k) => (
+                  <button key={k} type="button" onClick={() => set({ colorMode: k })} aria-pressed={mode === k} className={chipCls(mode === k)}>
+                    {COLOR_MODE_LABEL[k]}
+                  </button>
+                ))}
+              </div>
             </>,
-            mode === "without"
-              ? "Ohne diese: Karten, die keine der gewählten Farben haben"
-              : mode === "contains"
-                ? "Enthält: Karten mit mindestens diesen Farben"
-                : "Genau diese: nur Karten mit genau diesen Farben",
+            `${COLOR_MODE_LABEL[mode]}: ${COLOR_MODE_NOTE[mode]}`,
           )}
           {(tradeFilter || dupesFilter) &&
             section(
@@ -366,7 +425,7 @@ function FilterSheet({
                 const on = state.types?.includes(t.key) ?? false;
                 return (
                   <button key={t.key} type="button" onClick={() => set({ types: toggle(state.types, t.key) })} aria-pressed={on} className={chipCls(on)}>
-                    {t.label}
+                    {t.label} {!on && num(`t-${t.key}`)}
                   </button>
                 );
               })}
@@ -380,7 +439,7 @@ function FilterSheet({
                 const on = state.cmc?.includes(n) ?? false;
                 return (
                   <button key={n} type="button" onClick={() => set({ cmc: toggle(state.cmc, n) })} aria-pressed={on} aria-label={`Manawert ${n === 6 ? "6 und mehr" : n}`} className={`${chipCls(on)} justify-center min-w-[2.5rem]`}>
-                    {n === 6 ? "6+" : n}
+                    {n === 6 ? "6+" : n} {!on && num(`c-${n}`)}
                   </button>
                 );
               })}
@@ -393,7 +452,7 @@ function FilterSheet({
                 const on = state.prices?.includes(p.key) ?? false;
                 return (
                   <button key={p.key} type="button" onClick={() => set({ prices: toggle(state.prices, p.key) })} aria-pressed={on} className={chipCls(on)}>
-                    {p.label}
+                    {p.label} {!on && num(`p-${p.key}`)}
                   </button>
                 );
               })}
@@ -428,11 +487,32 @@ function FilterSheet({
                 const on = state.rarities?.includes(r.value) ?? false;
                 return (
                   <button key={r.value} type="button" onClick={() => set({ rarities: toggle(state.rarities, r.value) })} aria-pressed={on} className={chipCls(on)}>
-                    {r.label}
+                    {r.label} {!on && num(`r-${r.value}`)}
                   </button>
                 );
               })}
             </div>,
+          )}
+          {section(
+            "Set",
+            <label className="relative block">
+              <span className="sr-only">Set</span>
+              <select
+                value={state.set}
+                onChange={(e) => set({ set: e.target.value })}
+                className="w-full h-10 appearance-none rounded-xl bg-white/5 border border-white/10 pl-3 pr-8 text-sm text-zinc-100 outline-none"
+              >
+                <option value="">Alle Sets</option>
+                {sets.map((s) => (
+                  <option key={s} value={s}>
+                    {setLabels?.[s] ? `${setLabels[s]} (${s.toUpperCase()})` : s.toUpperCase()}
+                  </option>
+                ))}
+              </select>
+              <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[10px] text-zinc-500">▼</span>
+            </label>,
+          )}
+          </>
           )}
           {section(
             "Sortieren",
@@ -473,25 +553,6 @@ function FilterSheet({
                 ))}
               </div>,
             )}
-          {section(
-            "Set",
-            <label className="relative block">
-              <span className="sr-only">Set</span>
-              <select
-                value={state.set}
-                onChange={(e) => set({ set: e.target.value })}
-                className="w-full h-10 appearance-none rounded-xl bg-white/5 border border-white/10 pl-3 pr-8 text-sm text-zinc-100 outline-none"
-              >
-                <option value="">Alle Sets</option>
-                {sets.map((s) => (
-                  <option key={s} value={s}>
-                    {setLabels?.[s] ? `${setLabels[s]} (${s.toUpperCase()})` : s.toUpperCase()}
-                  </option>
-                ))}
-              </select>
-              <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[10px] text-zinc-500">▼</span>
-            </label>,
-          )}
     </FilterSheetFrame>
   );
 }

@@ -129,6 +129,13 @@ supabase/
 8. **Tippflächen**: kleine Knöpfe behalten ihre Optik, bekommen aber `hit`
    (unsichtbare Fläche ≥ 44 px auf Touch-Geräten). Lesbarer Text mindestens
    12 px; 10–11 px nur für Abzeichen auf Kartenbildern und die Tab-Leiste.
+9. **Filter mit Dynamics-Operatoren**: Farben „Enthält“ (Standard) · „Ist gleich“ ·
+   „Ist ungleich“ · „Enthält nicht“ · „Innerhalb von“ (Farbidentität). Der Katalog
+   bietet nur, was die RPC `catalog_browse` kann (`CATALOG_COLOR_MODES`).
+   Reiter „Erweitert“ (`lib/advancedFilter.ts`, `components/AdvancedSearch.tsx`):
+   Bedingungen Feld · Operator · Wert, alle per UND plus eine ODER-Gruppe; gilt
+   zusätzlich zu „Einfach“, rein clientseitig (nicht im Katalog). Die Sortierung
+   bleibt im Filter-Blatt; die Suche steht nur noch oben über der Liste.
 
 ## Setup / Resume
 
@@ -265,6 +272,9 @@ pro Deck (nach Farbidentität und schwächsten Kategorien). Dazu Unit-Tests
   ✓ 2 Deck-Detail (Start „Karten“, Karte hinzufügen, Suche/Filter, ⋯-Menü) ·
   ✓ 3 Deck-Übersicht · ✓ 4 Navigation („Mehr“ gruppieren, Badges) · ✓ 5 Trades nach
   Status · ✓ 6 Feinschliff (Tippflächen, Schriftgrößen, Ladezustände).
+- **Gespeicherte Suchen** („☆ Speichern“, Chips „Meine Suchen“ über der Liste) –
+  nächster PR, eigene Tabelle `saved_searches`.
+- Erweiterte Suche: Feld „Ordner“ fehlt noch (Filterkarten kennen ihren Ordner nicht).
 
 ### Bewusst nicht geplant
 - Native iOS-/Android-App (Apple-Entwicklerkonto 99 €/Jahr) – PWA mit Web-Push reicht.
@@ -275,6 +285,7 @@ pro Deck (nach Farbidentität und schwächsten Kategorien). Dazu Unit-Tests
 
 ## Änderungsprotokoll (neueste zuerst)
 
+- **2026-12-12** Filter neu: Farb-Operatoren wie in MS Dynamics (Enthält – jetzt Standard –, Ist gleich, Ist ungleich, Enthält nicht, Innerhalb von); Zahlen an den Chips (Typ, Manawert, Preis, Seltenheit = Treffer beim Dazunehmen, Prop `facetCount`); doppeltes Suchfeld im Blatt entfernt; Reiter „Erweitert“ mit Bedingungen (Feld · Operator · Wert, UND + ODER-Gruppe) für Sammlung, Wunschliste, Geteilt und Trade-Browser. Katalog: „Ohne diese“ wirkte serverseitig wie „Genau diese“ – jetzt nur noch Enthält / Ist gleich / Innerhalb von.
 - **2026-12-11** Deck-Import wieder sichtbar: Knopf „Liste importieren“ direkt neben „Karte hinzufügen“ (zusätzlich zum ⋯-Menü); bei einem Deck nur mit Commander ist der Import gleich offen.
 - **2026-12-11** Feinschliff: Knöpfe im alten Stil (`bg-zinc-800 … rounded-md`) auf `btn-secondary`/`btn-ghost`/`chip`/`segmented` umgestellt; erklärende Texte von 10–11 px auf 12 px (`text-xs`), Abzeichen auf Kartenbildern bleiben klein. Neue Utility `.hit` (globals.css): auf Touch-Geräten unsichtbare Tippfläche ≥ 44 px Höhe für 55 kleine Knöpfe/Links, ohne sichtbare Änderung. Ladegerüste je Seitentyp (`components/ui/Skeletons.tsx`: Deck-Übersicht, Deck-Detail, Listen) für /decks, /testdecks, /decks/[id], /trades, /friends, /loans, /news.
 - **2026-12-11** Trades nach Status: Reiter „Warten auf dich“ (rote Zahl), „Beim Partner“, „Vereinbart“, „Erledigt“ statt einer langen Verlaufsliste (`lib/tradeGroups.ts`). Start im ersten sinnvollen Reiter (dich → vereinbart → Partner → erledigt); nach Annehmen/Durchführen/Neu-Anlegen springt die Ansicht in den passenden Reiter, Rückmeldungen als Einblendung.

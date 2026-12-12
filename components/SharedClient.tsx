@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { formatEur } from "@/lib/format";
 import type { Card } from "@/lib/types";
@@ -156,6 +156,7 @@ export function SharedClient({ owners, notSharing = [] }: { owners: Owner[]; not
   }, [own, cards]);
   const missingCount = ownedCounts ? cards.filter((c) => !ownedCounts[c.id]).length : 0;
 
+  const facetCount = useCallback((s: FilterState) => filterAndSortCards(cards, s).length, [cards]);
   const filtered = useMemo(() => {
     let list = filterAndSortCards(cards, filters);
     if (onlyMissing && ownedCounts) list = list.filter((c) => !ownedCounts[c.id]);
@@ -265,7 +266,7 @@ export function SharedClient({ owners, notSharing = [] }: { owners: Owner[]; not
           ) : (
             <>
               <div className="sticky top-[calc(3.5rem+env(safe-area-inset-top))] z-30 -mx-4 px-4 py-3 bg-[#0b0b10]">
-                <Filters state={filters} onChange={setFilters} sets={sets} tradeFilter dupesFilter count={{ shown: filtered.length, total: cards.length }} />
+                <Filters state={filters} onChange={setFilters} sets={sets} tradeFilter dupesFilter count={{ shown: filtered.length, total: cards.length }} facetCount={facetCount} advanced />
               </div>
               <div className="flex flex-wrap items-center gap-2 -mt-1">
                 <button
