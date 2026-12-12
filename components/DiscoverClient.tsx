@@ -332,7 +332,6 @@ type SynergyData = {
     deck: { id: string; name: string; commander: string; image: string | null };
     present: SynCombo[];
     extend: SynExtend[];
-    cards: Array<{ name: string; inclusion: number; synergy: number; image: string | null; eur: number | null }>;
   }>;
   others: { complete: SynCombo[]; almost: SynCombo[] };
 };
@@ -451,7 +450,7 @@ function Synergies({ onTrade }: { onTrade: (c: FriendCopy) => void }) {
           badges={
             <>
               {g.present.length > 0 && <Badge tone="emerald">{g.present.length} vorhanden</Badge>}
-              {g.extend.length + g.cards.length > 0 && <Badge tone="indigo">{g.extend.length + g.cards.length} zu erweitern</Badge>}
+              {g.extend.length > 0 && <Badge tone="indigo">{g.extend.length} zu erweitern</Badge>}
             </>
           }
         >
@@ -474,8 +473,8 @@ function Synergies({ onTrade }: { onTrade: (c: FriendCopy) => void }) {
           </div>
 
           <div className="space-y-2">
-            <SubHead tone="indigo" hint="Combos, von denen schon Karten im Deck stecken, und freie Karten, die laut EDHREC gut passen.">Zu erweitern</SubHead>
-            {g.extend.length === 0 && g.cards.length === 0 && <p className="text-xs text-zinc-500">Gerade nichts Passendes.</p>}
+            <SubHead tone="indigo" hint="Combos, von denen schon Karten im Deck stecken – der Rest liegt in deiner Sammlung oder es fehlt genau eine Karte.">Zu erweitern</SubHead>
+            {g.extend.length === 0 && <p className="text-xs text-zinc-500">Gerade nichts Passendes.</p>}
             {g.extend.length > 0 && (
               <ul className="space-y-2">
                 {g.extend.map((c, i) => (
@@ -500,27 +499,6 @@ function Synergies({ onTrade }: { onTrade: (c: FriendCopy) => void }) {
                       </ComboLink>
                       <MissingChips c={c} onTrade={onTrade} />
                     </div>
-                  </li>
-                ))}
-              </ul>
-            )}
-            {g.cards.length > 0 && (
-              <ul className="grid gap-2 sm:grid-cols-2">
-                {g.cards.map((u, ui) => (
-                  <li key={u.name}>
-                    <button
-                      onClick={() => setView({ cards: g.cards.map((x) => ({ key: x.name, name: x.name, image_url: x.image, price_eur: x.eur })), index: ui })}
-                      className="surface press flex w-full items-center gap-3 p-2.5 min-w-0 text-left"
-                    >
-                      <Thumb src={u.image} alt={u.name} />
-                      <span className="min-w-0 flex-1">
-                        <span className="block text-sm font-medium truncate">{u.name}</span>
-                        <span className="block text-xs text-zinc-400 truncate">
-                          frei · in {pct(u.inclusion)} der Decks
-                          {u.synergy >= 0.1 && ` · Synergie +${Math.round(u.synergy * 100)} %`}
-                        </span>
-                      </span>
-                    </button>
                   </li>
                 ))}
               </ul>
