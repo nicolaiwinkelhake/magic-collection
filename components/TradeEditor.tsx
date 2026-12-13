@@ -13,6 +13,7 @@ import { addToBasket, basketPayload, basketValue, setBasketQty, type Basket, typ
 import { Row, Thumb } from "@/components/TradeComposer";
 import { haptic } from "@/lib/haptics";
 import { TradeCollectionBrowser, type BrowsableCard } from "@/components/TradeCollectionBrowser";
+import { useWishlistNames } from "@/lib/useWishlistNames";
 
 const COLS = "id, name, name_de, image_url, foil, quantity, price_eur, price_eur_foil, set_code, rarity, type_line, colors, color_identity, cmc, for_trade, created_at";
 
@@ -60,6 +61,8 @@ export function TradeEditor({
   const [error, setError] = useState<string | null>(null);
   // Sammlung durchstöbern: "mine" | "theirs" | null
   const [browsing, setBrowsing] = useState<"mine" | "theirs" | null>(null);
+  // eigene Wunschliste für den Chip „★ Wunschliste“ in der Partner-Sammlung
+  const wishlistNames = useWishlistNames(browsing === "theirs");
 
   // Sammlungen erst bei Bedarf laden
   const [mine, setMine] = useState<Pickable[] | null>(null);
@@ -347,6 +350,7 @@ export function TradeEditor({
           basket={browsing === "mine" ? give : receive}
           onAdd={(c) => (browsing === "mine" ? setGive : setReceive)((x) => addToBasket(x, [c]))}
           onClose={() => setBrowsing(null)}
+          wishlistNames={browsing === "theirs" ? wishlistNames : undefined}
         />
       )}
     </div>

@@ -22,6 +22,19 @@ export type Release = {
 
 export const RELEASES: Release[] = [
   {
+    id: "2026-12-13",
+    date: "2026-12-13",
+    title: "Wunschliste beim Tauschen",
+    items: [
+      {
+        icon: "★",
+        title: "Filter „Wunschliste“",
+        text: "In der Sammlung deines Trade-Partners und unter „Geteilt“ zeigt der Chip „★ Wunschliste“ nur Karten, die auf deiner Wunschliste stehen.",
+        href: "/trades",
+      },
+    ],
+  },
+  {
     id: "2026-12-12f",
     date: "2026-12-12",
     title: "Decks filtern wie die Sammlung",

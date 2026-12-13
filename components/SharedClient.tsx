@@ -8,6 +8,8 @@ import { selectAll } from "@/lib/supabase/selectAll";
 import { totalValue } from "@/lib/valuation";
 import { DEFAULT_FILTERS, filterAndSortCards, setCodes } from "@/lib/cardFilters";
 import { Filters, type FilterState } from "@/components/Filters";
+import { chipCls } from "@/components/ui/FilterKit";
+import { useWishlistNames, wishKey } from "@/lib/useWishlistNames";
 import { CardGrid } from "@/components/CardGrid";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { TradeComposer } from "@/components/TradeComposer";
@@ -156,14 +158,22 @@ export function SharedClient({ owners, notSharing = [] }: { owners: Owner[]; not
   }, [own, cards]);
   const missingCount = ownedCounts ? cards.filter((c) => !ownedCounts[c.id]).length : 0;
 
-  const facetCount = useCallback((s: FilterState) => filterAndSortCards(cards, s).length, [cards]);
+  // Chip „★ Wunschliste“: nur Karten, die auf der eigenen Wunschliste stehen
+  const wishlistNames = useWishlistNames();
+  const [onlyWished, setOnlyWished] = useState(false);
+  const wishedCount = useMemo(() => (wishlistNames ? cards.filter((c) => wishlistNames.has(wishKey(c.name))).length : 0), [cards, wishlistNames]);
+  const facetCount = useCallback(
+    (s: FilterState) => filterAndSortCards(cards, s).filter((c) => !onlyWished || !!wishlistNames?.has(wishKey(c.name))).length,
+    [cards, onlyWished, wishlistNames],
+  );
   const filtered = useMemo(() => {
     let list = filterAndSortCards(cards, filters);
     if (onlyMissing && ownedCounts) list = list.filter((c) => !ownedCounts[c.id]);
+    if (onlyWished && wishlistNames) list = list.filter((c) => wishlistNames.has(wishKey(c.name)));
     // "Neu": nur Karten der letzten 7 Tage, neueste zuerst
     if (onlyNew) list = list.filter(isNew).sort((a, b) => (b.created_at ?? "").localeCompare(a.created_at ?? ""));
     return list;
-  }, [cards, filters, onlyMissing, ownedCounts, onlyNew, newSince]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [cards, filters, onlyMissing, ownedCounts, onlyNew, newSince, onlyWished, wishlistNames]); // eslint-disable-line react-hooks/exhaustive-deps
   const sets = useMemo(() => setCodes(cards), [cards]);
   const value = useMemo(() => totalValue(filtered), [filtered]);
   const count = (list: Card[]) => list.reduce((s, c) => s + (c.quantity ?? 1), 0);
@@ -266,7 +276,15 @@ export function SharedClient({ owners, notSharing = [] }: { owners: Owner[]; not
           ) : (
             <>
               <div className="sticky top-[calc(3.5rem+env(safe-area-inset-top))] z-30 -mx-4 px-4 py-3 bg-[#0b0b10]">
-                <Filters state={filters} onChange={setFilters} sets={sets} tradeFilter dupesFilter count={{ shown: filtered.length, total: cards.length }} facetCount={facetCount} advanced savedScope="shared" />
+                <Filters state={filters} onChange={setFilters} sets={sets} tradeFilter dupesFilter count={{ shown: filtered.length, total: cards.length }} facetCount={facetCount} advanced savedScope="shared"
+                  extraChips={
+                    wishedCount > 0 ? (
+                      <button type="button" onClick={() => setOnlyWished((v) => !v)} aria-pressed={onlyWished} title="Nur Karten, die auf deiner Wunschliste stehen" className={`hit relative ${chipCls(onlyWished)}`}>
+                        ★ Wunschliste <span className="tabular-nums text-zinc-400">{wishedCount}</span>
+                      </button>
+                    ) : null
+                  }
+                />
               </div>
               <div className="flex flex-wrap items-center gap-2 -mt-1">
                 <button
