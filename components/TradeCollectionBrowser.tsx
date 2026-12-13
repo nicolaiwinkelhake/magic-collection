@@ -10,6 +10,8 @@ import { DEFAULT_FILTERS, filterAndSortCards, setCodes } from "@/lib/cardFilters
 import { formatEur } from "@/lib/format";
 import type { Basket, BasketCard } from "@/lib/tradeBasket";
 import { haptic } from "@/lib/haptics";
+import { chipCls } from "@/components/ui/FilterKit";
+import { wishKey } from "@/lib/useWishlistNames";
 
 export type BrowsableCard = BasketCard & {
   set_code: string | null;
@@ -36,6 +38,7 @@ export function TradeCollectionBrowser({
   hint = "Antippen legt die Karte in den Trade",
   backLabel = "Zurück zum Trade",
   target = "in den Trade",
+  wishlistNames,
 }: {
   /** Untertitel, Rückweg und Ziel – Standard: Trade; auch fürs Side Deck genutzt */
   hint?: string;
@@ -47,11 +50,16 @@ export function TradeCollectionBrowser({
   basket: Basket;
   onAdd: (card: BrowsableCard) => void;
   onClose: () => void;
+  /** eigene Wunschliste → Chip „★ Wunschliste“ (nur in fremden Sammlungen) */
+  wishlistNames?: Set<string> | null;
 }) {
   const [filters, setFilters] = useState<FilterState>({ ...DEFAULT_FILTERS, sort: "name" });
   const [limit, setLimit] = useState(PAGE);
-  const visible = useMemo(() => (cards ? filterAndSortCards(cards, filters) : []), [cards, filters]);
-  const facetCount = useCallback((s: FilterState) => (cards ? filterAndSortCards(cards, s).length : 0), [cards]);
+  const [onlyWished, setOnlyWished] = useState(false);
+  const wished = useMemo(() => (cards && wishlistNames ? cards.filter((c) => wishlistNames.has(wishKey(c.name))) : []), [cards, wishlistNames]);
+  const base = onlyWished ? wished : cards;
+  const visible = useMemo(() => (base ? filterAndSortCards(base, filters) : []), [base, filters]);
+  const facetCount = useCallback((s: FilterState) => (base ? filterAndSortCards(base, s).length : 0), [base]);
   const sets = useMemo(() => (cards ? setCodes(cards) : []), [cards]);
   const inTrade = (id: string) => basket.find((b) => b.card.id === id)?.qty ?? 0;
   const total = basket.reduce((n, b) => n + b.qty, 0);
@@ -83,6 +91,22 @@ export function TradeCollectionBrowser({
           facetCount={facetCount}
           advanced
           count={cards ? { shown: visible.length, total: cards.length } : undefined}
+          extraChips={
+            wishlistNames && wished.length > 0 ? (
+              <button
+                type="button"
+                onClick={() => {
+                  setOnlyWished((v) => !v);
+                  setLimit(PAGE);
+                }}
+                aria-pressed={onlyWished}
+                title="Nur Karten, die auf deiner Wunschliste stehen"
+                className={`hit relative ${chipCls(onlyWished)}`}
+              >
+                ★ Wunschliste <span className="tabular-nums text-zinc-400">{wished.length}</span>
+              </button>
+            ) : null
+          }
         />
         {!cards && !failed && <p className="text-sm text-zinc-400">Lade Sammlung …</p>}
         {failed && <p className="text-sm text-amber-300">Diese Sammlung ist nicht geteilt – Karten bitte per Name hinzufügen.</p>}
