@@ -1,0 +1,60 @@
+name: Scanner-Datenpaket nachtragen
+
+# Neue Sets in die Bilderkennung des Scanners aufnehmen: Drucke, die neu bei
+# Scryfall sind, werden mit derselben Projektion wie die Grundmenge als Teil
+# public/scan-data/v1/delta/ geschrieben und direkt auf main gespeichert
+# (Vercel veröffentlicht dann automatisch). Die Grundmenge bleibt unverändert.
+
+on:
+  schedule:
+    - cron: "23 3 4 * *" # monatlich
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: write # zum Selbst-Reaktivieren (siehe letzter Schritt)
+
+concurrency:
+  group: scan-pack
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Node einrichten
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Abhängigkeiten
+        run: |
+          npm install --no-audit --no-fund
+          npm install --no-save --no-audit --no-fund @tensorflow/tfjs-node@4.22.0 playwright esbuild
+          npx playwright install --with-deps chromium
+
+      - name: Nachtrag berechnen
+        run: node scripts/scan-pack/update.mjs
+
+      - name: Speichern
+        run: |
+          git add public/scan-data
+          if git diff --cached --quiet; then
+            echo "Keine neuen Drucke."
+            exit 0
+          fi
+          git config user.name "scan-pack-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Scanner-Datenpaket: neue Sets nachgetragen"
+          git push
+
+      # GitHub deaktiviert geplante Workflows in öffentlichen Repos nach 60
+      # Tagen ohne Repo-Aktivität. Selbst wieder aktivieren hält ihn am Leben.
+      - name: Workflow aktiv halten
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow enable scan-pack.yml --repo "$GITHUB_REPOSITORY"

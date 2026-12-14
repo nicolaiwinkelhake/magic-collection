@@ -52,3 +52,24 @@ Stand (60 Paare, alle Bedingungen, Vorlagen 146 px, Abstand 0,15): 74 % der
 The-List-Karten sicher erkannt, 0 von 297 Originalen fälschlich als The List,
 89 % der Originale sicher bestätigt. Unsichere Fälle bleiben beim Original und
 bekommen im Scan-Stapel den Umschalter „The List?“.
+
+## Bilderkennung (Scanner-Datenpaket)
+
+`IMAGE=1 node scripts/scan-bench/run.mjs <daten> --throttle 1` lädt das Paket aus
+`public/scan-data/` samt Modell aus `public/ml/` und nimmt – wie die App – die
+Bilderkennung als Ersatz, wenn der Text nicht reicht (Spalte „per Bild“).
+`node scripts/scan-pack/bench.mjs <karten.json> <bilder>` misst die
+Bilderkennung allein (Trefferquote, Vorsprung, Zeit).
+
+Stand 14.12.2026 (200 zufällige Karten, Suche in allen 53 252 Artworks):
+
+| Bedingung | nicht erkannt ohne Bild | mit Bild | falsche Karte |
+|---|---|---|---|
+| typisch | 15,5 % | 4,0 % | 0 % (unverändert) |
+| schwer | 21,5 % | 5,0 % | 1 % (unverändert, aus der Texterkennung) |
+| dunkel | 25,0 % | 11,0 % | 1 % (unverändert) |
+
+Bild allein (1 540 Testbilder, andere Karten als im Training): Platz 1 richtig
+typisch 93 %, schwer 91 %, dunkel 87 %, fern 93 %; ab Vorsprung 0,10 kein
+Fehler (79 % der Bilder), die App nimmt das Bild allein ab 0,12 (75 %), ab
+0,06 bei zwei gleichen Bildern nacheinander, sonst nur mit passendem Text.
