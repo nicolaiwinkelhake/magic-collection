@@ -155,3 +155,24 @@ describe("Sprache im Scan-Stapel", () => {
     expect(updateItem(de, "a", { language: "EN" })[0].language).toBe("EN");
   });
 });
+
+import { listStreak } from "@/lib/scanStack";
+
+describe("Stapel aus The List", () => {
+  const it_ = (key: string, set: string, extra = {}) => ({ id: key, name: key, imageUrl: null, eur: null, eurFoil: null, set, key, foil: false, quantity: 1, scannedAt: 0, ...extra });
+  it("zwei der letzten drei anderen Einträge aus The List → Serie", () => {
+    expect(listStreak([it_("neu", "m19"), it_("a", "plst"), it_("b", "m20"), it_("c", "plst")], "neu")).toBe(true);
+    expect(listStreak([it_("neu", "m19"), it_("a", "plst"), it_("b", "m20"), it_("c", "m21"), it_("d", "plst")], "neu")).toBe(false);
+  });
+  it("noch ladende und fehlgeschlagene Einträge zählen nicht", () => {
+    expect(listStreak([it_("a", "plst"), it_("p", "", { pending: true }), it_("f", "", { failed: true }), it_("b", "plst")], "neu")).toBe(true);
+    expect(listStreak([], "neu")).toBe(false);
+  });
+  it("Original zurückgeben, dessen Aufdruck die The-List-Karte trägt", () => {
+    const guessed = { id: "avr", name: "Cloudshift", imageUrl: null, eur: null, eurFoil: null, set: "avr", collectorNumber: "12" };
+    const a25 = { ...guessed, id: "a25", set: "a25", collectorNumber: "7" };
+    const list = { ...guessed, id: "l", set: "plst", collectorNumber: "A25-7" };
+    const s = setAlternative([{ ...guessed, key: "k", foil: false, quantity: 1, scannedAt: 0 }], "k", list, true, a25);
+    expect(s[0]).toMatchObject({ id: "l", alt: { id: "a25", set: "a25" } });
+  });
+});
