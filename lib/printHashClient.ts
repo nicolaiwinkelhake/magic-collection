@@ -3,6 +3,8 @@
 // eigenen Durchreicher /api/card-image (gleiche Herkunft → Pixel lesbar).
 import { cardHash, hamming, type CardHash } from "@/lib/imageHash";
 import { toGray } from "@/lib/frameWatch";
+import { packHash } from "@/lib/scanPack";
+import { packIfReady } from "@/lib/scanPackClient";
 
 export const HASH_W = 63; // Kartenformat 63×88
 export const HASH_H = 88;
@@ -33,9 +35,15 @@ export function hashOf(source: CanvasImageSource, sx: number, sy: number, sw: nu
   return cardHash(grayOf(source, sx, sy, sw, sh, HASH_W, HASH_H), HASH_W, HASH_H);
 }
 
-/** Fingerabdruck eines Drucks (je Sitzung gemerkt). */
+/** Fingerabdruck eines Drucks (je Sitzung gemerkt). Mit Scanner-Datenpaket ohne Bild-Download. */
 export async function printHash(id: string, imageUrl: string | null): Promise<CardHash | null> {
   if (cache.has(id)) return cache.get(id)!;
+  const pack = packIfReady();
+  const fromPack = pack ? packHash(pack, id) : null;
+  if (fromPack) {
+    cache.set(id, fromPack);
+    return fromPack;
+  }
   if (!imageUrl) return null;
   const hash = await new Promise<CardHash | null>((resolve) => {
     const img = new window.Image();

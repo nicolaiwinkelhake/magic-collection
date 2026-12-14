@@ -17,6 +17,8 @@ import { bestGuess, recognizeFrame } from "@/lib/scanRecognize";
 import { printMatchesRead } from "@/lib/scryfallDirect";
 import { nameSimilarity } from "@/lib/textSimilarity";
 import { matchTemplate, readRegion, readStrip, WHOLE_CARD } from "@/lib/listIcon";
+import { cardForImage, imageReady, loadScanPack, recognizeImage } from "@/lib/scanPackClient";
+import { imageChoice } from "@/lib/scanPack";
 
 export type Condition = {
   /** Kartenbreite relativ zum Hilfsrahmen (1 = füllt ihn genau) */
@@ -226,7 +228,14 @@ const api = {
       const m = index ? matchName(index, raw) : null;
       return m && Math.max(nameSimilarity(raw, m.name), nameSimilarity(raw, m.name.split(" // ")[0])) >= 0.8 ? m.name : null;
     });
-    return { tone, detected: !!read.quad, cornerErr, quadMs: t1 - t0, nameMs: t2 - t0, totalMs: t3 - t0, ...name, info, printCheck, fuzzy: fuzzy.find(Boolean) ?? null };
+    // Bilderkennung (nur mit geladenem Paket, s. imageInit): wie acceptByImage in der App,
+    // ohne „zweimal gleich“ (ein Bild je Karte)
+    let image: { name: string; by: string } | null = null;
+    if (imageReady() && read.quad) {
+      const hits = await recognizeImage(cardForImage(frame, W, H, read.quad));
+      image = imageChoice(hits, (n) => printMatchesRead([...name.names, ...name.corrected], [n], 0.6, true));
+    }
+    return { tone, detected: !!read.quad, cornerErr, quadMs: t1 - t0, nameMs: t2 - t0, totalMs: t3 - t0, ...name, info, printCheck, fuzzy: fuzzy.find(Boolean) ?? null, image };
   },
   /** Versuche: Ausschnitt/Größe/Sprache frei wählbar (zum Vergleichen von Varianten) */
   /** The-List-Symbol: Ecke im künstlichen Kamerabild mit beiden Vorlagen vergleichen (Viereck wie in der App) */
@@ -337,6 +346,38 @@ const api = {
     return { quad, name: warpToCanvas(img, w, h, quad, NAME_QUAD_AREA, NAME_QUAD_HEIGHT, () => {}).toDataURL(), info: warpToCanvas(img, w, h, quad, INFO_AREA, 72).toDataURL(), names: (await read.name).names, infoRead: await read.info };
   },
   /** Bild der Szene (zum Ansehen) */
+  /** Entzerrte Karte aus dem künstlichen Kamerabild (Viereck wie in der App) – für die Bilderkennung */
+  async cardImage(url: string, cond: Condition, seed: number, outH = 420) {
+    const img = new Image();
+    img.src = url;
+    await img.decode();
+    const { frame } = compose(img, cond, seed);
+    const qw = 180;
+    const qh = Math.round((qw * H) / W);
+    const dq = detectQuad(grayOf(frame, 0, 0, W, H, qw, qh), qw, qh);
+    if (!dq) return null;
+    const quad = dq.map((p) => ({ x: p.x / qw, y: p.y / qh })) as Quad;
+    // wie in der App: entzerrt und auf die Größe der Vorlagen verkleinert (outH = 0)
+    return (outH ? warpToCanvas(frame, W, H, quad, { x: 0, y: 0, w: 1, h: 1 }, outH, () => {}) : cardForImage(frame, W, H, quad)).toDataURL("image/png");
+  },
+  /** Bilderkennung wie in der App: Paket laden (aus public/), dann künstliches Kamerabild → Treffer */
+  async imageInit() {
+    return loadScanPack();
+  },
+  async imageMatch(url: string, cond: Condition, seed: number, k = 5) {
+    const img = new Image();
+    img.src = url;
+    await img.decode();
+    const { frame } = compose(img, cond, seed);
+    const qw = 180;
+    const qh = Math.round((qw * H) / W);
+    const dq = detectQuad(grayOf(frame, 0, 0, W, H, qw, qh), qw, qh);
+    if (!dq) return null;
+    const quad = dq.map((p) => ({ x: p.x / qw, y: p.y / qh })) as Quad;
+    const t0 = performance.now();
+    const hits = await recognizeImage(cardForImage(frame, W, H, quad), k);
+    return { hits, ms: performance.now() - t0 };
+  },
   async preview(url: string, cond: Condition, seed: number) {
     const img = new Image();
     img.src = url;

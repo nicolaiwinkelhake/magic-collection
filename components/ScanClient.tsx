@@ -53,6 +53,9 @@ import {
 import { PageHeader } from "@/components/ui/PageHeader";
 import { CardSearch } from "@/components/CardSearch";
 import { cardCrop, printInfo, rememberAttempt, reportScan, type Attempt, type ReportKind } from "@/lib/scanReports";
+import { imageChoice, type ArtHit } from "@/lib/scanPack";
+import { cardForImage, imageReady, loadScanPack, packCached, packIfReady, packSizeMb, recognizeImage } from "@/lib/scanPackClient";
+import { printMatchesRead } from "@/lib/scryfallDirect";
 
 // Scanner im Stil von Sammel-Apps:
 // - Vollbild-Kamera, Rahmen, Taschenlampe
@@ -165,6 +168,9 @@ export function ScanClient({
   const confirmRef = useRef<Pending>(null);
   // zuletzt gelesene Infozeile (Set + Nummer) ohne Treffer – zweimal gleich gelesen genügt dann
   const infoSeenRef = useRef<{ key: string; at: number } | null>(null);
+  // Bilderkennung (Scanner-Datenpaket): Zustand und bester Treffer des letzten Bildes
+  const [pack, setPack] = useState<{ state: "unknown" | "offer" | "loading" | "ready" | "error"; progress: number; mb: number | null }>({ state: "unknown", progress: 0, mb: null });
+  const lastImageRef = useRef<{ name: string; at: number } | null>(null);
   const scanningRef = useRef(false);
   // Standbild fürs Lesen (gelesen wird in mehreren Schritten, das Video läuft weiter)
   const snapRef = useRef<HTMLCanvasElement | null>(null);
@@ -227,6 +233,28 @@ export function ScanClient({
     }
     setPrefs(p);
   }, [decks, folders]);
+  // Scanner-Datenpaket: liegt es schon im Gerätespeicher, still laden; sonst anbieten
+  useEffect(() => {
+    let off = false;
+    void (async () => {
+      if (await packCached()) {
+        setPack((p) => ({ ...p, state: "loading" }));
+        const ok = await loadScanPack();
+        if (!off) setPack((p) => ({ ...p, state: ok ? "ready" : "error" }));
+      } else {
+        const mb = await packSizeMb();
+        if (!off && mb != null) setPack({ state: "offer", progress: 0, mb });
+      }
+    })();
+    return () => {
+      off = true;
+    };
+  }, []);
+  async function downloadPack() {
+    setPack((p) => ({ ...p, state: "loading", progress: 0 }));
+    const ok = await loadScanPack((progress) => setPack((p) => ({ ...p, progress })));
+    setPack((p) => ({ ...p, state: ok ? "ready" : "error" }));
+  }
   // Erst speichern, wenn geladen wurde – sonst überschreibt der leere
   // Anfangszustand den gespeicherten Stapel (z. B. bei doppeltem Rendern).
   useEffect(() => {
@@ -535,7 +563,8 @@ export function ScanClient({
       const { list } = narrowPrints(all, info);
       const hashed: Array<(typeof list)[number] & { hash: CardHash | null }> = [];
       // nur die übrig gebliebenen Drucke vergleichen (spart Bilder laden)
-      if (list.length > 1) for (const p of list.slice(0, MAX_HASH_PRINTS)) hashed.push({ ...p, hash: await printHash(p.id, p.imageUrl) });
+      // mit Datenpaket liegen alle Fingerabdrücke schon vor – dann alle Drucke vergleichen
+      if (list.length > 1) for (const p of list.slice(0, packIfReady() ? list.length : MAX_HASH_PRINTS)) hashed.push({ ...p, hash: await printHash(p.id, p.imageUrl) });
       const choice = choosePrint(list.length > 1 ? hashed : list, camHash, info);
       // Nicht eindeutig (alte Karte ohne Set-Kürzel, gleiches Artwork im Reprint):
       // Nummernrest bzw. Erstdruck aus der regulären Erweiterung statt eines Reprints
@@ -554,6 +583,37 @@ export function ScanClient({
     } catch {
       // Bildvergleich ist eine Zugabe – ohne ihn bleibt der Standarddruck
     }
+  }
+
+  /**
+   * Bilderkennung als Ersatz, wenn der Text nicht reicht: Bild und gelesener (Teil-)Text
+   * passen zusammen, das Bild ist eindeutig, oder zwei Bilder nacheinander zeigen dieselbe
+   * Karte. Bei wenig Licht muss das Bild allein zweimal dasselbe ergeben.
+   */
+  async function acceptByImage(
+    hitsIn: Promise<ArtHit[] | null>,
+    texts: string[],
+    dim: boolean,
+    info: Promise<CardInfo | null>,
+    readNames: string[],
+    camHash: CardHash | null,
+    listRegion: SearchRegion | null,
+    attempt: Attempt | null,
+    auto: boolean,
+  ): Promise<boolean> {
+    const hits = await hitsIn;
+    if (!hits?.length) return false;
+    const last = lastImageRef.current;
+    const prev = last && Date.now() - last.at < 15_000 ? last.name : null;
+    lastImageRef.current = { name: hits[0].name, at: Date.now() };
+    const choice = imageChoice(hits, (n) => printMatchesRead(texts, [n], 0.6, true), prev);
+    scanLog(`image ${hits[0].name} ${(hits[0].score - (hits[1]?.score ?? 0)).toFixed(3)} → ${choice ? `${choice.by} ${choice.name}` : "-"}`);
+    if (!choice || (dim && choice.by === "bild")) return false;
+    lastImageRef.current = null;
+    if (blockedRepeat(choice.name, auto, info, listRegion)) return true;
+    const pk = acceptPending(choice.name, info, readNames, camHash, listRegion);
+    if (attempt) rememberAttempt(attemptsRef.current, pk, attempt);
+    return true;
   }
 
   // Bild aus dem Rahmen lesen. `auto`: aus der Automatik ausgelöst.
@@ -588,6 +648,16 @@ export function ScanClient({
         listRegion = read.quad ? readRegion(snap, W, H, read.quad) : null;
       } catch {
         listRegion = null;
+      }
+      // Bilderkennung (Datenpaket geladen): Karte jetzt entzerren – das Standbild wird beim
+      // nächsten Scan überschrieben – und im Hintergrund mit allen Artworks vergleichen
+      let imageHits: Promise<ArtHit[] | null> = Promise.resolve(null);
+      if (imageReady() && read.quad) {
+        try {
+          imageHits = recognizeImage(cardForImage(snap, W, H, read.quad)).catch(() => null);
+        } catch {
+          // ohne Bilderkennung weiter
+        }
       }
       // Scanner verbessern (eingeschaltet): Karte als kleines Bild merken, Lesung folgt unten
       const attempt: Attempt | null = prefsRef.current.learn
@@ -646,6 +716,7 @@ export function ScanClient({
           else void checkList(scanned, match, info, listRegion);
           return true;
         }
+        if (await acceptByImage(imageHits, [...names, ...corrected], dimNow, read.info, names, camHash, listRegion, attempt, auto)) return true;
         if (!german?.length) return false;
       }
       if (auto && german?.length && (!info?.lang || info.lang === "EN" || info.lang === "DE")) {
@@ -664,7 +735,7 @@ export function ScanClient({
           else void checkList(scanned, match, info, listRegion);
           return true;
         }
-        return false;
+        return acceptByImage(imageHits, [], dimNow, read.info, names, camHash, listRegion, attempt, auto);
       }
       const tryNames = Array.from(new Set([...(german ?? []), ...corrected, ...names]));
       const { match, read: readName } = await resolveCandidates(tryNames, info, !auto);
@@ -678,8 +749,12 @@ export function ScanClient({
         else void checkList(scanned, match, info, listRegion);
         return true;
       }
+      if (await acceptByImage(imageHits, tryNames, dimNow, read.info, names, camHash, listRegion, attempt, auto)) return true;
       if (!auto) {
         setManualName(readName);
+        // Bildtreffer als Vorschläge („Meintest du …“)
+        const hits = await imageHits;
+        if (hits?.length) setSuggestions(hits.slice(0, 5).map((h) => h.name));
         setStatus(readName ? `Keine Karte für „${readName}“ gefunden – Namen korrigieren oder Vorschlag antippen.` : "Kein Name erkannt – Karte gerade in den Rahmen legen.");
         if (prefsRef.current.sound) beep(false);
       }
@@ -835,7 +910,15 @@ export function ScanClient({
       }
       if (result.match) accept(result.match);
       else {
+        // Bilderkennung: Treffer mit Bild + Text bzw. eindeutigem Bild übernehmen, sonst als Vorschläge
+        const hits = imageReady() && photo.quad ? await recognizeImage(cardForImage(full, w, h, photo.quad)).catch(() => null) : null;
+        const choice = imageChoice(hits, (n) => printMatchesRead([result.read], [n], 0.6, true));
+        if (choice) {
+          acceptPending(choice.name, photo.info, [], null);
+          return;
+        }
         setManualName(result.read);
+        if (hits?.length) setSuggestions(hits.slice(0, 5).map((x) => x.name));
         setStatus("Nicht erkannt – Namen korrigieren oder Vorschlag antippen.");
       }
     } catch {
@@ -1101,6 +1184,31 @@ export function ScanClient({
     />
   );
 
+  // Bilderkennung: einmal laden (wie bei Kartenscannern üblich), danach vom Gerät
+  const packCard =
+    pack.state === "offer" || pack.state === "error" ? (
+      <div className="rounded-2xl bg-zinc-900 ring-1 ring-inset ring-zinc-800 p-4 space-y-2">
+        <p className="text-sm font-medium text-zinc-100">Bilderkennung laden</p>
+        <p className="text-xs text-zinc-400">
+          Erkennt Karten am Bild, auch wenn der Name nicht lesbar ist (Glanz, Folie, wenig Licht), und bestimmt den Druck, ohne Bilder nachzuladen.
+          Einmalig{pack.mb ? ` ca.\u00a0${pack.mb}\u00a0MB` : ""}, danach auf dem Gerät gespeichert – am besten im WLAN.
+        </p>
+        {pack.state === "error" && <p className="text-xs text-amber-400">Laden hat nicht geklappt – Verbindung prüfen.</p>}
+        <button onClick={downloadPack} className="btn-secondary w-full">
+          {pack.state === "error" ? "Erneut versuchen" : "Jetzt laden"}
+        </button>
+      </div>
+    ) : pack.state === "loading" ? (
+      <div className="space-y-1" aria-live="polite">
+        <div className="h-2 rounded-full bg-zinc-800 overflow-hidden" role="progressbar" aria-valuenow={Math.round(pack.progress * 100)} aria-valuemin={0} aria-valuemax={100}>
+          <div className="h-full bg-indigo-500 transition-all duration-300" style={{ width: `${Math.round(pack.progress * 100)}%` }} />
+        </div>
+        <p className="text-xs text-zinc-400 tabular-nums">Bilderkennung wird vorbereitet … {pack.progress > 0 && pack.progress < 1 ? `${Math.round(pack.progress * 100)} %` : ""}</p>
+      </div>
+    ) : pack.state === "ready" ? (
+      <p className="text-xs text-emerald-400">✓ Bilderkennung aktiv</p>
+    ) : null;
+
   const saveBar = (
     <div className="space-y-2">
       {saving && (
@@ -1155,6 +1263,7 @@ export function ScanClient({
         <input ref={fileRef} type="file" accept="image/*" onChange={scanFromFile} className="hidden" disabled={scanning} />
       </label>
       {cameraError && <p className="text-sm text-amber-400">{cameraError}</p>}
+      {packCard}
       <label className="flex items-start gap-2.5 text-xs text-zinc-400">
         <input
           type="checkbox"

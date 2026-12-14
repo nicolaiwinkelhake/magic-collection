@@ -22,6 +22,25 @@ export type Release = {
 
 export const RELEASES: Release[] = [
   {
+    id: "2026-12-14b",
+    date: "2026-12-14",
+    title: "Scanner erkennt Karten am Bild",
+    items: [
+      {
+        icon: "🖼️",
+        title: "Bilderkennung",
+        text: "Einmal im Scanner „Bilderkennung laden“ (ca. 36 MB, am besten im WLAN): Danach erkennt der Scanner Karten auch am Artwork, wenn der Name nicht lesbar ist – bei Glanz, Folie oder wenig Licht. Bild und gelesener Text werden gegeneinander geprüft, damit keine falsche Karte im Stapel landet.",
+        href: "/scan",
+      },
+      {
+        icon: "⚡",
+        title: "Druck schneller bestimmt",
+        text: "Mit dem Paket vergleicht der Scanner das Kamerabild mit allen Drucken einer Karte, ohne deren Bilder erst zu laden – schneller und auch bei schwachem Netz.",
+        href: "/scan",
+      },
+    ],
+  },
+  {
     id: "2026-12-14",
     date: "2026-12-14",
     title: "Scanner erkennt „The List“ besser",

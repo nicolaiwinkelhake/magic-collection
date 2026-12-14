@@ -48,7 +48,8 @@ const server = http.createServer((req, res) => {
   const url = decodeURIComponent(new URL(req.url, "http://x").pathname);
   if (url === "/") return res.writeHead(200, { "content-type": "text/html" }).end('<script type="module" src="/harness.js"></script>');
   if (url === "/harness.js") return res.writeHead(200, { "content-type": "text/javascript" }).end(js);
-  const file = url.startsWith("/ocr/") ? path.join(repo, "public", url) : path.join(data, url);
+  // public/: Texterkennung, Scanner-Datenpaket und Bildmodell (IMAGE=1)
+  const file = /^\/(ocr|scan-data|ml)\//.test(url) ? path.join(repo, "public", url) : path.join(data, url);
   if (!file.startsWith(repo) && !file.startsWith(data)) return res.writeHead(403).end();
   fs.readFile(file, (err, buf) => (err ? res.writeHead(404).end() : res.writeHead(200, { "content-type": types[path.extname(file)] ?? "application/octet-stream" }).end(buf)));
 });
@@ -70,6 +71,8 @@ const sets = JSON.parse(fs.readFileSync(path.join(data, "sets.json"), "utf8")).d
 const dePath = path.join(repo, "public/data/de-names.json");
 const de = fs.existsSync(dePath) ? JSON.parse(fs.readFileSync(dePath, "utf8")).names : [];
 await page.evaluate(([n, st, d]) => window.bench.init(n, st, d), [names, sets, de]);
+// IMAGE=1: Bilderkennung als Ersatz, wenn der Text nicht reicht (wie in der App mit Datenpaket)
+if (process.env.IMAGE && !(await page.evaluate(() => window.bench.imageInit()))) throw new Error("Scanner-Datenpaket nicht geladen");
 if (throttle > 1) {
   const cdp = await page.context().newCDPSession(page);
   await cdp.send("Emulation.setCPUThrottlingRate", { rate: throttle });
@@ -91,7 +94,7 @@ for (const [cname, cond] of Object.entries(CONDITIONS)) {
     const infoOk = !!r.info && r.info.set === c.set && String(r.info.number) === String(c.number).replace(/^0+/, "").replace(/\D+$/, "");
     // sofort = Wörterbuch sicher; druck = über Set/Nr + Namensabgleich; netz = unscharfe Suche
     const outcome =
-      sureOk === true ? "sofort" : sureOk === false ? "FALSCH" : infoOk && r.printCheck ? "druck" : r.fuzzy ? (norm(r.fuzzy) === want ? "netz" : "FALSCH") : "nichts";
+      sureOk === true ? "sofort" : sureOk === false ? "FALSCH" : infoOk && r.printCheck ? "druck" : r.fuzzy ? (norm(r.fuzzy) === want ? "netz" : "FALSCH") : r.image ? (norm(r.image.name) === want ? "bild" : "FALSCH") : "nichts";
     rows.push({ id: c.id, name: c.name, set: c.set, frame: c.frame, effects: c.effects, border: c.border, full_art: c.full_art, layout: c.layout, outcome, infoOk, ...r });
   }
   all[cname] = rows;
@@ -103,7 +106,7 @@ for (const [cname, cond] of Object.entries(CONDITIONS)) {
     `${"".padEnd(8)} dunkle Karten (${dark.length}): sofort richtig ${pct(dc("sofort"), dark.length)} | falsch ${pct(dc("FALSCH"), dark.length)} | erkannt ${pct(dark.length - dc("nichts"), dark.length)} | Druck gelesen ${pct(dark.filter((r) => r.infoOk).length, dark.length)} | Karte gefunden ${pct(dark.filter((r) => r.cornerErr >= 0 && r.cornerErr < 0.04).length, dark.length)}`,
   );
   console.log(
-    `${cname.padEnd(8)} sofort richtig ${pct(count("sofort"), n).padStart(7)} | falsche Karte ${pct(count("FALSCH"), n).padStart(6)} | über Set/Nr ${pct(count("druck"), n).padStart(6)} | nur per Netz ${pct(count("netz"), n).padStart(6)} | nicht erkannt ${pct(count("nichts"), n).padStart(6)} || Druck gelesen ${pct(rows.filter((r) => r.infoOk).length, n).padStart(6)} | Karte genau gefunden ${pct(rows.filter((r) => r.cornerErr >= 0 && r.cornerErr < 0.04).length, n).padStart(6)} || Zeit bis Name: Median ${Math.round(median(rows.map((r) => r.nameMs)))} ms, P90 ${Math.round(p90(rows.map((r) => r.nameMs)))} ms; bis Druck: Median ${Math.round(median(rows.map((r) => r.totalMs)))} ms`,
+    `${cname.padEnd(8)} sofort richtig ${pct(count("sofort"), n).padStart(7)} | falsche Karte ${pct(count("FALSCH"), n).padStart(6)} | über Set/Nr ${pct(count("druck"), n).padStart(6)} | nur per Netz ${pct(count("netz"), n).padStart(6)} | per Bild ${pct(count("bild"), n).padStart(6)} | nicht erkannt ${pct(count("nichts"), n).padStart(6)} || Druck gelesen ${pct(rows.filter((r) => r.infoOk).length, n).padStart(6)} | Karte genau gefunden ${pct(rows.filter((r) => r.cornerErr >= 0 && r.cornerErr < 0.04).length, n).padStart(6)} || Zeit bis Name: Median ${Math.round(median(rows.map((r) => r.nameMs)))} ms, P90 ${Math.round(p90(rows.map((r) => r.nameMs)))} ms; bis Druck: Median ${Math.round(median(rows.map((r) => r.totalMs)))} ms`,
   );
 }
 fs.writeFileSync(path.join(data, opt("out", "result.json")), JSON.stringify(all));
