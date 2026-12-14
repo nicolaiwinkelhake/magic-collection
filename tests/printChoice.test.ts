@@ -66,3 +66,23 @@ describe("Ersatzwahl ohne eindeutige Infozeile", () => {
     expect(fallbackPrint(p("roe:90:expansion:2010-04-23"), null)).toBeNull();
   });
 });
+
+import { listPair } from "@/lib/printChoice";
+
+describe("The-List-Druck zur erkannten Karte", () => {
+  const p = (id: string, set: string, collectorNumber: string) => ({ id, set, collectorNumber });
+  it("gleicher Aufdruck wie der erkannte Druck", () => {
+    const prints = [p("cmm", "cmm", "33"), p("l1", "plst", "CMM-33"), p("l2", "plst", "C17-40"), p("c17", "c17", "40")];
+    expect(listPair(prints, { id: "cmm", set: "cmm", collectorNumber: "33" })).toEqual({ list: prints[1], orig: prints[0] });
+    expect(listPair(prints, { id: "c17", set: "c17", collectorNumber: "040" })).toEqual({ list: prints[2], orig: prints[3] });
+  });
+  it("anderer Druck vermutet: der einzige The-List-Druck samt Original", () => {
+    const prints = [p("avr", "avr", "12"), p("a25", "a25", "7"), p("l", "plst", "A25-7")];
+    expect(listPair(prints, { id: "avr", set: "avr", collectorNumber: "12" })).toEqual({ list: prints[2], orig: prints[1] });
+  });
+  it("mehrere The-List-Drucke, keiner passt → nichts; ohne The List → nichts", () => {
+    const prints = [p("x", "m19", "1"), p("l1", "plst", "A25-7"), p("l2", "plst", "C17-40")];
+    expect(listPair(prints, { id: "x", set: "m19", collectorNumber: "1" })).toBeNull();
+    expect(listPair([p("x", "m19", "1")], { id: "x" })).toBeNull();
+  });
+});

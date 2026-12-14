@@ -96,3 +96,26 @@ export function fallbackPrint<T extends FallbackCand>(prints: T[], info?: Partia
     .sort((a, b) => (a.releasedAt ?? "9999").localeCompare(b.releasedAt ?? "9999"));
   return primary[0] ?? null;
 }
+
+/**
+ * „The List“ zu einer erkannten Karte (rein): Diese Nachdrucke tragen Set und
+ * Nummer des Originals („CMM-33“). Zuerst der The-List-Druck mit genau dem Set
+ * und der Nummer des erkannten Drucks, sonst der einzige The-List-Druck der
+ * Karte. Dazu das Original, dessen Aufdruck er trägt (falls unter den Drucken).
+ */
+export function listPair<T extends PrintCand>(prints: T[], match: PrintCand): { list: T; orig: T | null } | null {
+  const lists = prints.filter((p) => p.set?.toLowerCase() === "plst");
+  if (!lists.length) return null;
+  const code = (p: T) => p.collectorNumber?.match(/^([a-z0-9]+)-0*(\w+)$/i);
+  const same = match.set && match.collectorNumber
+    ? lists.find((p) => {
+        const c = code(p);
+        return !!c && c[1].toLowerCase() === match.set!.toLowerCase() && normNumber(c[2]) === normNumber(match.collectorNumber);
+      })
+    : undefined;
+  const list = same ?? (lists.length === 1 ? lists[0] : null);
+  if (!list) return null;
+  const c = code(list);
+  const orig = c ? prints.find((p) => p.set?.toLowerCase() === c[1].toLowerCase() && normNumber(p.collectorNumber) === normNumber(c[2])) ?? null : null;
+  return { list, orig };
+}

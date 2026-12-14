@@ -22,6 +22,19 @@ export type Release = {
 
 export const RELEASES: Release[] = [
   {
+    id: "2026-12-14",
+    date: "2026-12-14",
+    title: "Scanner erkennt „The List“ besser",
+    items: [
+      {
+        icon: "📷",
+        title: "The-List-Karten",
+        text: "Der Scanner prüft jetzt bei jeder Karte, ob es sie auch aus „The List“ gibt – auch wenn Set und Nummer unten links nicht lesbar sind. Scannst du mehrere The-List-Karten hintereinander, wählt er bei unklarem Symbol gleich The List. Falsch? Ein Tipp auf „Doch Original?“.",
+        href: "/scan",
+      },
+    ],
+  },
+  {
     id: "2026-12-13",
     date: "2026-12-13",
     title: "Wunschliste beim Tauschen",

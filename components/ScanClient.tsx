@@ -12,11 +12,11 @@ import { DETECT_W, INFO_AREA, NAME_AREA, ocrLines, rectToQuad, regionToCanvas } 
 import { bestGuess, recognizeFrame } from "@/lib/scanRecognize";
 import { buzz } from "@/lib/haptics";
 import { quadBounds } from "@/lib/cardQuad";
-import { listVerdict, readRegion, referenceStrip, type SearchRegion } from "@/lib/listIcon";
+import { listVerdict, readRegion, referenceStrip, type ListVerdict, type SearchRegion } from "@/lib/listIcon";
 import { loadSetPrior, setPriorIfReady } from "@/lib/setPriorClient";
 import { germanIndexIfReady, loadGermanIndex } from "@/lib/germanIndexClient";
 import { type CardHash } from "@/lib/imageHash";
-import { choosePrint, fallbackPrint, narrowPrints } from "@/lib/printChoice";
+import { choosePrint, fallbackPrint, listPair, narrowPrints } from "@/lib/printChoice";
 import { grayOf, hashOf, printHash } from "@/lib/printHashClient";
 import { loadPrints } from "@/components/ui/PrintPicker";
 import { directByName, directExact, directPrint } from "@/lib/scryfallDirect";
@@ -42,6 +42,7 @@ import {
   stackTotals,
   undoLast,
   isRepeatOfLast,
+  listStreak,
   setAlternative,
   swapAlternative,
   unitPrice,
@@ -391,27 +392,37 @@ export function ScanClient({
 
   /**
    * „The List“: Diese Nachdrucke tragen Set-Code und Nummer des Originals (z. B. „MKM 94“).
-   * Gibt es zu Set + Nummer auch den Druck aus The List, vergleicht der Scanner die linke
-   * untere Ecke des Kamerabilds mit beiden Vorlagen. Sicher erkannt → The List übernehmen,
-   * sonst bleibt das Original und der Eintrag bekommt den Umschalter „The List?“.
+   * Gibt es die erkannte Karte auch aus The List, vergleicht der Scanner die linke untere
+   * Ecke des Kamerabilds mit beiden Vorlagen. Ausgangspunkt ist der erkannte Druck – nicht
+   * nur die gelesene Infozeile, die bei The-List-Karten oft unlesbar ist. Sicher erkannt →
+   * The List übernehmen; wird gerade ein Stapel The List gescannt, genügt ein unklarer
+   * Vergleich. Sonst bleibt das Original und der Eintrag bekommt den Umschalter „The List?“.
    */
   async function checkList(key: string, match: ScanMatch, info: CardInfo | null, region: SearchRegion | null) {
-    if (!info?.set || !info.number || !match.set || match.set.toLowerCase() !== info.set.toLowerCase()) return;
+    if (match.set === "plst") return;
     listCheckedRef.current.add(key);
-    const same = (a: string, b: string) => a.split(" // ")[0].toLowerCase() === b.split(" // ")[0].toLowerCase();
     try {
-      const list = await directPrint("plst", `${info.set.toUpperCase()}-${info.number}`, null, [match.name], true);
-      if (!list || !same(list.name, match.name)) return;
-      let take = false;
+      const pair = listPair(await loadPrints(match.name), { ...match, ...(match.exact ? {} : info?.set && info.number ? { set: info.set, collectorNumber: info.number } : {}) });
+      if (!pair) return;
+      const orig = pair.orig ?? match;
+      let verdict: ListVerdict | null = null;
       if (region) {
-        const [lt, ot] = await Promise.all([referenceStrip(list.id, list.imageUrl), referenceStrip(match.id, match.imageUrl)]);
+        const [lt, ot] = await Promise.all([referenceStrip(pair.list.id, pair.list.imageUrl), referenceStrip(orig.id, orig.imageUrl)]);
         if (lt && ot) {
           const v = listVerdict(region, lt, ot);
           scanLog(`list ${match.name} ${v.verdict} ${v.diff.toFixed(2)}`);
-          take = v.verdict === "list";
+          verdict = v.verdict;
         }
       }
-      setStack((s) => setAlternative(s, key, list, take));
+      const streak = listStreak(stackRef.current, key);
+      const take = verdict === "list" || (streak && verdict !== "orig");
+      if (take && verdict !== "list") scanLog(`list_streak ${match.name}`);
+      setStack((s) => {
+        const item = s.find((x) => x.key === key);
+        // inzwischen von Hand geändert → nicht mehr eingreifen
+        if (!item || (item.id !== match.id && item.id !== orig.id)) return s;
+        return setAlternative(s, key, pair.list, take, take ? orig : undefined);
+      });
     } catch {
       // Zugabe – ohne sie bleibt der gelesene Druck
     }

@@ -111,8 +111,19 @@ export function printOf(s: ScanMatch): ScanMatch {
  * Alternativen Druck merken (The List ↔ Original). `take`: gleich übernehmen –
  * der bisherige Druck wird dann zur Alternative.
  */
-export function setAlternative(stack: ScanItem[], key: string, alt: ScanMatch, take: boolean): ScanItem[] {
-  return stack.map((s) => (s.key !== key ? s : take ? { ...s, ...printOf(alt), alt: printOf(s), key: s.key } : { ...s, alt: printOf(alt) }));
+export function setAlternative(stack: ScanItem[], key: string, alt: ScanMatch, take: boolean, back?: ScanMatch): ScanItem[] {
+  // `back`: Originaldruck, dessen Set/Nummer die The-List-Karte trägt (kann vom vermuteten Druck abweichen)
+  return stack.map((s) => (s.key !== key ? s : take ? { ...s, ...printOf(alt), alt: printOf(back ?? s), key: s.key } : { ...s, alt: printOf(alt) }));
+}
+
+/**
+ * Wird gerade ein Stapel „The List“ gescannt? Ja, wenn mindestens zwei der drei
+ * zuletzt fertig erkannten anderen Einträge aus The List sind. Dann reicht schon
+ * ein unklarer Bildvergleich für The List (rein).
+ */
+export function listStreak(stack: ScanItem[], key: string): boolean {
+  const recent = stack.filter((s) => s.key !== key && !s.pending && !s.failed).slice(0, 3);
+  return recent.filter((s) => s.set === "plst").length >= 2;
 }
 
 /** Druck und Alternative tauschen (ein Tipp auf „The List?“ bzw. „Doch Original?“). */
