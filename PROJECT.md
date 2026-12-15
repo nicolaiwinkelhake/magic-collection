@@ -45,6 +45,7 @@ app/
   loans/             Leih-Tracking
   shared/            Von Freunden freigegebene Sammlungen
   friends/           Freundschaftsverwaltung + Freigaben
+  events/            Termine (Liste) + /events/[id] Detail mit Teilnehmern und „Vorbereitung“
   trades/            Reiter Meine Wünsche · Smart Match · Verhandlungen
   stats/             Wertverlauf (gesamt + je Karte)
   api/               Import, Export, Decks, Freunde, Trades, Wunschliste,
@@ -106,6 +107,7 @@ supabase/
   +1 je Kartenänderung). `edit_trade()` nur noch bei `pending` – vereinbarte Trades kann man
   nicht mehr ändern, nur absagen oder durchführen. Karten nur noch aus Sammlungen
   (`buildFromCollections`), die Eingabe per Name ist entfernt.
+- **events** / **event_participants** (Migration 066): Termine (Titel, `starts_at`, Ort, Notiz, `created_by`) und Teilnehmer (`added_by`). Keine RLS-Policies – alles über security-definer-RPCs: `my_events()` (sichtbar für Ersteller, Teilnehmer und Freunde des Erstellers, mit Teilnehmerliste), `create_event` (Ersteller automatisch dabei, weitere nur eigene Freunde), `update_event`/`delete_event` (nur Ersteller), `add_event_participants` (sich selbst = zusagen oder eigene Freunde), `remove_event_participant` (sich selbst, Ersteller oder wer hinzugefügt hat), `event_trades(p_event)` (nur für Teilnehmer: vereinbarte Trades = Status `accepted`, bei denen beide Seiten Teilnehmer sind – Grundlage der „Vorbereitung“). Logik/Anzeige in `lib/events.ts` (Zeitzone Europe/Berlin, getestet).
 - **card_price_history**: globaler Preisverlauf je `(scryfall_id, captured_on)`.
 - **collection_value_history**: Tages-Snapshot des Gesamtwerts je Nutzer; `card_count` (Migration 062) = Exemplare zum Zeitpunkt des Snapshots. `snapshot_collection_value()` rechnet wie `lib/valuation.ts` (Zustand, Foil-Ersatzpreis, Cent-Rundung) mit dem Tagespreis aus `card_price_history`.
 - **card_price_history**: ein Preis je Druck und Tag. Verbindlich ist der nächtliche Lauf (`apply_card_prices` überschreibt); `record_card_price` (Deck-/Karten-Hinzufügen, Preis-Aktualisierung) schreibt nur, wenn für den Tag noch nichts da ist.
@@ -311,6 +313,7 @@ pro Deck (nach Farbidentität und schwächsten Kategorien). Dazu Unit-Tests
 
 ## Änderungsprotokoll (neueste zuerst)
 
+- **2026-12-15** Neuer Bereich **Termine** (`/events`, im „Mehr“-Menü unter „Freunde & Tauschen“): Liste kommender Treffen (Datumskachel, „in 4 Tagen“, Teilnehmer, Chip „Ich bin dabei“/„✓ Dabei“), vergangene aufklappbar; „Neuen Termin anlegen“ (Titel, Tag – Vorschlag nächster Samstag –, Uhrzeit, Ort, Notiz, Teilnehmer-Chips, Standard alle Freunde). Detail `/events/[id]`: zusagen/absagen, Ersteller bearbeitet/löscht, Teilnehmer entfernen (✕) und Freunde hinzufügen. **Vorbereitung**: vereinbarte Trades zwischen Teilnehmern – „Du bringst mit“ (Abhak-Liste, nur auf dem Gerät in `localStorage`), „Du bekommst“, „Deine vereinbarten Trades“ (Link in den Trade) und „Weitere Trades in der Runde“. Migration 066 (angewendet); erster Termin angelegt: „Magic-Treffen“, Sa 19.12.2026 ab 9:00, alle vier aus dem Freundeskreis. Geprüft bei 360/390 px mit Beispieldaten.
 - **2026-12-15** „×2+ Doppelt“ aus Chip-Leiste und Abschnitt „Bestand“ entfernt (überall: Sammlung, Geteilt, Trade-Kartenwahl, Trade-Sammlung). Jetzt Schnellfilter im Reiter „Erweitert“ (`AdvancedSearch`, Prop `dupes`, gesetzt über `Filters dupesFilter`) = Bedingung „Anzahl (alle Drucke) ≥ 2“ (`toggleDupesRule`/`hasDupesRule` in `lib/advancedFilter.ts`, getestet). Aktiv als eigener Chip „×2+ Doppelt ✕“; alte gespeicherte `dupes: true` wirken weiter und lassen sich per Chip entfernen. Geprüft bei 360/390 px.
 - **2026-12-15** `TradeCardPicker`: Zeile ist nicht mehr ein einziger Hinzufügen-Knopf – Bild/Name öffnen den `CardViewer` (blättern durch die angezeigte Liste, mit Wählen/Abwählen als Aktion), rechts `PickStepper`: „+“, nach dem Wählen „✕/− n +“. Neue Prop `onRemove` (TradeView: `setBasketQty` −1). Geprüft bei 360/390 px.
 - **2026-12-15** Trade-Ansicht: neu hinzugefügte, noch nicht gesendete Karten („von dir neu“) öffnen per Tipp auf Bild oder Name den `CardViewer` (werden hinter den Trade-Karten in `viewerCards` angehängt); vorher nur gesendete Karten antippbar. Geprüft bei 360/390 px.
