@@ -22,6 +22,19 @@ export type Release = {
 
 export const RELEASES: Release[] = [
   {
+    id: "2026-12-15m",
+    date: "2026-12-15",
+    title: "Ähnliche Karten lassen sich öffnen",
+    items: [
+      {
+        icon: "🔎",
+        title: "„Ähnliche Karten in deiner Sammlung“ antippen",
+        text: "In der Trade-Wunschübersicht und auf der Wunschliste öffnet ein Tipp auf eine ähnliche Karte jetzt die Kartenansicht mit Bild, Kartentext und Preisen – zum Durchwischen durch alle Vorschläge, samt Grund und ob sie frei in deiner Sammlung ist.",
+        href: "/trades",
+      },
+    ],
+  },
+  {
     id: "2026-12-15l",
     date: "2026-12-15",
     title: "„×2+ Doppelt“ jetzt unter „Erweitert“",
