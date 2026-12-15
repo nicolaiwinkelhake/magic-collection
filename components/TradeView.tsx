@@ -581,6 +581,7 @@ export function TradeView({
           wanted={picker === "give" ? noWish : (c) => wished(c.name)}
           wantedLabel="★ Auf deiner Wunschliste"
           onAdd={(c) => (picker === "give" ? setGive : setReceive)((b) => addToBasket(b, [c]))}
+          onRemove={(c) => (picker === "give" ? setGive : setReceive)((b) => setBasketQty(b, c.id, (b.find((x) => x.card.id === c.id)?.qty ?? 0) - 1))}
           onClose={() => setPicker(null)}
         />
       )}

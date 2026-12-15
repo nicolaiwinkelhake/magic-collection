@@ -14,6 +14,7 @@ import { DEFAULT_FILTERS, filterAndSortCards, isDesc, setCodes } from "@/lib/car
 import type { Basket, BasketCard } from "@/lib/tradeBasket";
 import { haptic } from "@/lib/haptics";
 import { chipCls } from "@/components/ui/FilterKit";
+import { CardViewer, type ViewerCard } from "@/components/ui/CardViewer";
 
 export type PickableCard = BasketCard & {
   scryfall_id: string | null;
@@ -44,6 +45,7 @@ export function TradeCardPicker({
   wanted,
   wantedLabel,
   onAdd,
+  onRemove,
   onClose,
 }: {
   title: string;
@@ -57,12 +59,15 @@ export function TradeCardPicker({
   wanted: (c: PickableCard) => boolean;
   wantedLabel: string;
   onAdd: (c: PickableCard) => void;
+  /** ein Exemplar wieder aus dem Trade nehmen */
+  onRemove: (c: PickableCard) => void;
   onClose: () => void;
 }) {
   const [filters, setFilters] = useState<FilterState>({ ...DEFAULT_FILTERS, sort: "name" });
   const [withDecks, setWithDecks] = useState(false);
   const [onlyWished, setOnlyWished] = useState(false);
   const [limit, setLimit] = useState(PAGE);
+  const [viewing, setViewing] = useState<string | null>(null);
   const pool = useMemo(() => (cards ? (withDecks ? cards : cards.filter(isFree)) : []), [cards, withDecks]);
   const wishedCount = useMemo(() => pool.filter(wanted).length, [pool, wanted]);
   const base = useMemo(() => (onlyWished ? pool.filter(wanted) : pool), [pool, wanted, onlyWished]);
@@ -78,6 +83,23 @@ export function TradeCardPicker({
   const sets = useMemo(() => (cards ? setCodes(cards) : []), [cards]);
   const inTrade = (id: string) => basket.find((b) => b.card.id === id)?.qty ?? 0;
   const total = basket.reduce((n, b) => n + b.qty, 0);
+  const shown = visible.slice(0, limit);
+  const viewerCards: ViewerCard[] = shown.map((c) => ({
+    key: c.id,
+    name: c.name,
+    name_de: c.name_de,
+    image_url: c.image_url,
+    type_line: c.type_line,
+    oracle_text: c.oracle_text,
+    set_code: c.set_code,
+    rarity: c.rarity,
+    price_eur: c.price_eur,
+    price_eur_foil: c.price_eur_foil,
+    foil: c.foil,
+    quantity: c.quantity,
+    scryfall_id: c.scryfall_id,
+  }));
+  const viewIdx = viewing ? shown.findIndex((c) => c.id === viewing) : -1;
 
   return (
     <div className="fixed inset-0 z-[80] flex flex-col bg-zinc-950" role="dialog" aria-modal="true" aria-label={title} onClick={(e) => e.stopPropagation()}>
@@ -151,22 +173,18 @@ export function TradeCardPicker({
           </p>
         )}
         <ul className={`surface divide-y divide-white/5 overflow-hidden ${visible.length ? "" : "hidden"}`}>
-          {visible.slice(0, limit).map((c) => {
+          {shown.map((c) => {
             const n = inTrade(c.id);
             const full = n >= c.quantity;
             const price = c.foil ? c.price_eur_foil ?? c.price_eur : c.price_eur ?? c.price_eur_foil;
             const a = availability(c, owner);
             return (
-              <li key={c.id}>
+              <li key={c.id} className="flex items-center gap-2 pr-3">
                 <button
                   type="button"
-                  disabled={full}
-                  onClick={() => {
-                    onAdd(c);
-                    haptic("tap");
-                  }}
-                  aria-label={`${c.name} in den Trade legen${n ? ` (schon ${n} von ${c.quantity})` : ""}`}
-                  className="w-full flex items-center gap-3 px-3 py-2 text-left hover:bg-white/5 disabled:opacity-60"
+                  onClick={() => setViewing(c.id)}
+                  aria-label={`${c.name} ansehen`}
+                  className="min-w-0 flex-1 flex items-center gap-3 pl-3 py-2 text-left hover:bg-white/5"
                 >
                   <span className="relative shrink-0 w-9 h-[3.2rem] rounded-[4px] overflow-hidden bg-zinc-800">
                     {c.image_url && <Image src={c.image_url} alt="" width={36} height={50} className="w-full h-full object-cover" />}
@@ -181,13 +199,8 @@ export function TradeCardPicker({
                       {c.foil && <span className="text-fuchsia-300"> · Foil</span>} · {c.quantity}× vorhanden
                     </span>
                   </span>
-                  <span
-                    className={`shrink-0 grid place-items-center w-9 h-9 rounded-full text-sm font-semibold ${n ? "bg-indigo-500/25 text-indigo-200" : "bg-indigo-500 text-white"}`}
-                    aria-hidden
-                  >
-                    {full ? "✓" : n ? n : "+"}
-                  </span>
                 </button>
+                <PickStepper card={c} n={n} full={full} onAdd={onAdd} onRemove={onRemove} />
               </li>
             );
           })}
@@ -204,6 +217,60 @@ export function TradeCardPicker({
           Fertig{total ? ` (${total} ${total === 1 ? "Karte" : "Karten"} gewählt)` : ""}
         </button>
       </div>
+      {viewIdx >= 0 && (
+        <CardViewer
+          cards={viewerCards}
+          index={viewIdx}
+          onIndexChange={(i) => setViewing(shown[i]?.id ?? null)}
+          onClose={() => setViewing(null)}
+          actions={(v) => {
+            const c = shown.find((x) => x.id === v.key);
+            if (!c) return null;
+            const n = inTrade(c.id);
+            return (
+              <div className="flex items-center justify-between gap-3">
+                <span className="text-sm text-zinc-300">{n ? `${n} von ${c.quantity} im Trade` : "Noch nicht im Trade"}</span>
+                <PickStepper card={c} n={n} full={n >= c.quantity} onAdd={onAdd} onRemove={onRemove} />
+              </div>
+            );
+          }}
+        />
+      )}
     </div>
+  );
+}
+
+/** „+“ – nach dem Wählen „− n +“, damit man Karten auch wieder abwählen kann */
+function PickStepper({ card, n, full, onAdd, onRemove }: { card: PickableCard; n: number; full: boolean; onAdd: (c: PickableCard) => void; onRemove: (c: PickableCard) => void }) {
+  const add = () => {
+    onAdd(card);
+    haptic("tap");
+  };
+  if (!n)
+    return (
+      <button type="button" onClick={add} aria-label={`${card.name} in den Trade legen`} className="hit relative shrink-0 grid place-items-center w-9 h-9 rounded-full bg-indigo-500 text-white text-sm font-semibold">
+        +
+      </button>
+    );
+  return (
+    <span className="flex shrink-0 items-center gap-1 rounded-full bg-indigo-500/20 p-1">
+      <button
+        type="button"
+        onClick={() => {
+          onRemove(card);
+          haptic("tap");
+        }}
+        aria-label={n === 1 ? `${card.name} abwählen` : `${card.name} weniger`}
+        className="hit relative grid place-items-center w-8 h-8 rounded-full bg-white/10 text-sm"
+      >
+        {n === 1 ? "✕" : "−"}
+      </button>
+      <span className="w-5 text-center text-sm font-semibold tabular-nums text-indigo-100" aria-label={`${n} im Trade`}>
+        {n}
+      </span>
+      <button type="button" onClick={add} disabled={full} aria-label={`${card.name} mehr`} className="hit relative grid place-items-center w-8 h-8 rounded-full bg-white/10 text-sm disabled:opacity-30">
+        +
+      </button>
+    </span>
   );
 }

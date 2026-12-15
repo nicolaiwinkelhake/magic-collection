@@ -311,6 +311,7 @@ pro Deck (nach Farbidentität und schwächsten Kategorien). Dazu Unit-Tests
 
 ## Änderungsprotokoll (neueste zuerst)
 
+- **2026-12-15** `TradeCardPicker`: Zeile ist nicht mehr ein einziger Hinzufügen-Knopf – Bild/Name öffnen den `CardViewer` (blättern durch die angezeigte Liste, mit Wählen/Abwählen als Aktion), rechts `PickStepper`: „+“, nach dem Wählen „✕/− n +“. Neue Prop `onRemove` (TradeView: `setBasketQty` −1). Geprüft bei 360/390 px.
 - **2026-12-15** Trade-Ansicht: neu hinzugefügte, noch nicht gesendete Karten („von dir neu“) öffnen per Tipp auf Bild oder Name den `CardViewer` (werden hinter den Trade-Karten in `viewerCards` angehängt); vorher nur gesendete Karten antippbar. Geprüft bei 360/390 px.
 - **2026-12-15** Neuigkeiten-Eintrag für den Fix „★ Wunschliste immer sichtbar“ nachgetragen; Regel geändert: auch Fehlerkorrekturen bekommen immer einen Eintrag in `lib/releaseNotes.ts` (`CLAUDE.md`).
 - **2026-12-15** Trade-Kartenwahl: Chip „★ Wunschliste“ steht in der Sammlung des Freundes immer da (vorher nur, wenn freie Wunschkarten da waren – sonst unsichtbar). Leer-Hinweis erklärt, ob Wunschkarten nur in Decks/Side Decks stecken („Auch aus Decks“ zeigt sie) oder gar nicht vorhanden sind.
