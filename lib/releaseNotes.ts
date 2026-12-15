@@ -22,7 +22,7 @@ export type Release = {
 
 export const RELEASES: Release[] = [
   {
-    id: "2026-12-15f",
+    id: "2026-12-15g",
     date: "2026-12-15",
     title: "Trades: Smart Match",
     items: [
@@ -31,6 +31,19 @@ export const RELEASES: Release[] = [
         title: "Smart Match",
         text: "Je Freund ein fertiger Tauschvorschlag: Du bekommst Karten von deiner Wunschliste aus der Sammlung deines Gegenübers und gibst Karten, die dort auf der Wunschliste stehen. Zum Tausch angebotene Karten kommen zuerst, nichts aus Decks oder Side Decks – und die Auswahl ist möglichst wertmäßig ausgeglichen. Häkchen anpassen, dann „Als Trade öffnen“.",
         href: "/trades?tab=match",
+      },
+    ],
+  },
+  {
+    id: "2026-12-15f",
+    date: "2026-12-15",
+    title: "Ersatz für Wünsche aus deiner Sammlung",
+    items: [
+      {
+        icon: "🔁",
+        title: "Ähnliche Karten in deiner Sammlung",
+        text: "Unter jedem Wunsch – in „Meine Wünsche“ bei den Trades und im Kartendetail der Wunschliste – zeigt dir „Ähnliche Karten in deiner Sammlung“, was du schon hast und was ihn ersetzen könnte – mit Begründung wie „Auch ein Counterspell für 2 Mana“, passend zu den Farben des Wunsches. Dazu steht, ob die Karte frei ist oder schon in einem Deck liegt. In der Listenansicht der Wunschliste siehst du die Zahl direkt an der Karte.",
+        href: "/trades?tab=wishes",
       },
     ],
   },
