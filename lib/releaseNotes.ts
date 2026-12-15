@@ -22,7 +22,7 @@ export type Release = {
 
 export const RELEASES: Release[] = [
   {
-    id: "2026-12-15g",
+    id: "2026-12-15h",
     date: "2026-12-15",
     title: "Filter beim Karten-Wählen im Trade",
     items: [
@@ -31,6 +31,19 @@ export const RELEASES: Release[] = [
         title: "Filtern wie in der Sammlung",
         text: "Wählst du im Trade Karten aus deiner oder der Sammlung deines Freundes, hast du jetzt dieselbe Suche und dieselben Filter wie in der Sammlung – Farben, Typ, Seltenheit, Preis, Sortierung. Mit dem Kurzfilter „★ Wunschliste“ siehst du auf einen Tipp nur die Karten, die du dir wünschst.",
         href: "/trades",
+      },
+    ],
+  },
+  {
+    id: "2026-12-15g",
+    date: "2026-12-15",
+    title: "Trades: Smart Match",
+    items: [
+      {
+        icon: "✨",
+        title: "Smart Match",
+        text: "Je Freund ein fertiger Tauschvorschlag: Du bekommst Karten von deiner Wunschliste aus der Sammlung deines Gegenübers und gibst Karten, die dort auf der Wunschliste stehen. Zum Tausch angebotene Karten kommen zuerst, nichts aus Decks oder Side Decks – und die Auswahl ist möglichst wertmäßig ausgeglichen. Häkchen anpassen, dann „Als Trade öffnen“.",
+        href: "/trades?tab=match",
       },
     ],
   },

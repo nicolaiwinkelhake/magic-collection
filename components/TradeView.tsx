@@ -87,6 +87,7 @@ export function TradeView({
   partner,
   trade,
   initialReceive,
+  initialGive,
   onClose,
   onRespond,
   onSaved,
@@ -96,6 +97,8 @@ export function TradeView({
   /** null = neuer Trade */
   trade: TradeRecord | null;
   initialReceive?: Basket;
+  /** Vorbefüllung für einen neuen Trade (z. B. aus Smart Match) */
+  initialGive?: Basket;
   onClose: () => void;
   onRespond: (id: string, action: Action) => Promise<boolean>;
   onSaved: (msg: string) => void;
@@ -109,7 +112,7 @@ export function TradeView({
 
   // vorgemerkte Änderungen (erst mit „senden“ wirksam)
   const [removed, setRemoved] = useState<Set<string>>(new Set());
-  const [give, setGive] = useState<Basket>([]);
+  const [give, setGive] = useState<Basket>(initialGive ?? []);
   const [receive, setReceive] = useState<Basket>(initialReceive ?? []);
   const [name, setName] = useState(trade?.name ?? "");
   const [note, setNote] = useState(trade?.note ?? "");
