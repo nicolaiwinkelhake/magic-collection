@@ -160,12 +160,17 @@ export function TradesClient({
               role="tab"
               aria-selected={on}
               onClick={() => switchTab(t.key)}
-              className={`min-h-11 rounded-lg px-1 py-1.5 text-sm font-medium leading-tight text-center transition flex items-center justify-center gap-1 ${
+              className={`relative min-w-0 min-h-11 rounded-lg px-1 py-1.5 text-sm font-medium leading-tight text-center transition flex items-center justify-center ${
                 on ? "bg-indigo-500/25 text-white ring-1 ring-inset ring-indigo-400/50" : "text-zinc-300 hover:bg-white/5"
               }`}
             >
-              <span>{t.label}</span>
-              {due > 0 && <span className="shrink-0 rounded-full bg-rose-500 px-1.5 text-[11px] font-bold text-white tabular-nums">{due}</span>}
+              {/* lange Wörter („Verhandlungen“) trennen statt über den Rand laufen; Zahl als Abzeichen in der Ecke */}
+              <span className="min-w-0 max-w-full hyphens-auto break-words">{t.label}</span>
+              {due > 0 && (
+                <span className="absolute -right-1 -top-1.5 rounded-full bg-rose-500 px-1.5 text-[11px] font-bold leading-4 text-white tabular-nums" aria-label={`${due} warten auf dich`}>
+                  {due}
+                </span>
+              )}
             </button>
           );
         })}
