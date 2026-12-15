@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { hashBytes, imageChoice, lead, makePack, packHash, parsePart, searchArts, uuidFromBytes, uuidToBytes, type PackMeta } from "@/lib/scanPack";
+import { STRIP_H, STRIP_W } from "@/lib/listIcon";
+import { STRIP_N, hashBytes, imageChoice, lead, makePack, packHash, packStrip, parsePart, quantizeStrip, searchArts, uuidFromBytes, uuidToBytes, type PackMeta } from "@/lib/scanPack";
 
 const ID1 = "0000579f-7b35-4ed3-b44c-db2a538066fe";
 const ID2 = "ffa6ba0c-8f3a-4b1f-9c3b-8b0f5e3d2a11";
@@ -54,6 +55,45 @@ describe("Scanner-Datenpaket", () => {
     expect(hits.map((h) => h.name)).toEqual(["Sol Ring", "Arcane Signet", "Opt"]);
     expect(hits[0].score).toBeCloseTo(1, 1);
     expect(lead(hits)).toBeCloseTo(1 - 0.707, 1);
+  });
+});
+
+describe("Ecken-Vorlagen „The List“ im Paket", () => {
+  const strip = (k: number) => {
+    const v = Float32Array.from({ length: STRIP_N }, (_, i) => Math.sin(i * k) - Math.sin(i * k) / 2);
+    const n = Math.hypot(...v);
+    return v.map((x) => x / n);
+  };
+  const listBin = (items: Array<[string, Float32Array]>) => {
+    const out = new Uint8Array(4 + items.length * (16 + 4 + STRIP_N));
+    new DataView(out.buffer).setUint32(0, items.length, true);
+    items.forEach(([id, v], i) => {
+      uuidToBytes(id, out, 4 + i * 16);
+      out.set(quantizeStrip(v), 4 + items.length * 16 + i * (4 + STRIP_N));
+    });
+    return out.buffer;
+  };
+  it("passt zur Größe der Vorlagen in lib/listIcon.ts", () => expect(STRIP_N).toBe(STRIP_W * STRIP_H));
+  it("liefert die Vorlage eines Drucks fast unverändert zurück", () => {
+    const meta: PackMeta = { version: "t", dims: 4, arts: 0, prints: 0, names: [], artName: [] };
+    const a = strip(0.3);
+    const b = strip(1.7);
+    const pack = makePack([parsePart(meta, new ArrayBuffer(0), new ArrayBuffer(0), listBin([[ID1, a], [ID2, b]]))]);
+    const got = packStrip(pack, ID2)!;
+    let dot = 0;
+    for (let i = 0; i < STRIP_N; i++) dot += got[i] * b[i];
+    expect(dot).toBeGreaterThan(0.999);
+    expect(packStrip(pack, "nicht-da")).toBeNull();
+    expect(packStrip(null, ID1)).toBeNull();
+  });
+  it("ohne list.bin keine Vorlagen", () => {
+    expect(packStrip(makePack([build([[1, 0, 0, 0]], ["Opt"], [0], [{ id: ID1, art: 0, bits: bits(3) }])]), ID1)).toBeNull();
+  });
+  it("prüft die Größe von list.bin", () => {
+    const meta: PackMeta = { version: "t", dims: 4, arts: 0, prints: 0, names: [], artName: [] };
+    const bad = new Uint8Array(30);
+    new DataView(bad.buffer).setUint32(0, 2, true);
+    expect(() => parsePart(meta, new ArrayBuffer(0), new ArrayBuffer(0), bad.buffer)).toThrow();
   });
 });
 

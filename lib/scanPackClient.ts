@@ -83,6 +83,15 @@ async function fetchCached(url: string, onBytes: (n: number) => void, optional =
   return copy;
 }
 
+/** gzip-Datei entpacken (falls der Browser das nicht schon beim Laden getan hat) */
+async function gunzip(res: Response): Promise<ArrayBuffer | null> {
+  const buf = await res.arrayBuffer();
+  const u8 = new Uint8Array(buf, 0, 2);
+  if (u8[0] !== 0x1f || u8[1] !== 0x8b) return buf;
+  if (typeof DecompressionStream === "undefined") return null;
+  return new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer();
+}
+
 /** Liegt das Paket schon im Gerätespeicher? (dann ohne Rückfrage laden) */
 export async function packCached(): Promise<boolean> {
   try {
@@ -160,11 +169,15 @@ export function loadScanPack(onProgress?: (p: number) => void): Promise<boolean>
         const metaRes = await fetchCached(`${BASE}/${name}/meta.json${v}`, tick, name !== "base");
         if (!metaRes) continue;
         const meta = (await metaRes.json()) as PackMeta;
-        const [arts, prints] = await Promise.all([
+        const [arts, prints, list] = await Promise.all([
           fetchCached(`${BASE}/${name}/arts.bin${v}`, tick).then((r) => r!.arrayBuffer()),
           fetchCached(`${BASE}/${name}/prints.bin${v}`, tick).then((r) => r!.arrayBuffer()),
+          // Ecken-Vorlagen für „The List“ – kamen später dazu, fehlen evtl.; ohne sie lädt der Scanner Bilder
+          fetchCached(`${BASE}/${name}/list.bin.gz${v}`, tick, true)
+            .then((r) => (r ? gunzip(r) : null))
+            .catch(() => null),
         ]);
-        parts.push(parsePart(meta, arts, prints));
+        parts.push(parsePart(meta, arts, prints, list));
       }
       const projMeta = (await (await fetchCached(`${BASE}/proj.json`, tick))!.json()) as { inDim: number; regions: number; c: number; dims: number };
       const proj = parseProj(await (await fetchCached(`${BASE}/proj.bin`, tick))!.arrayBuffer(), projMeta);
