@@ -54,7 +54,7 @@ import { PageHeader } from "@/components/ui/PageHeader";
 import { CardSearch } from "@/components/CardSearch";
 import { cardCrop, printInfo, rememberAttempt, reportScan, type Attempt, type ReportKind } from "@/lib/scanReports";
 import { imageChoice, packStrip, type ArtHit } from "@/lib/scanPack";
-import { playScanTone, releaseScanSound, toneForPrice, toneRank, unlockScanSound, type ScanTone } from "@/lib/scanSound";
+import { playScanTone, preloadScanSound, releaseScanSound, toneForPrice, toneRank, unlockScanSound, type ScanTone } from "@/lib/scanSound";
 import { cardForImage, imageReady, loadScanPack, packCached, packIfReady, packSizeMb, recognizeImage } from "@/lib/scanPackClient";
 import { printMatchesRead } from "@/lib/scryfallDirect";
 
@@ -223,6 +223,7 @@ export function ScanClient({
   const pendingToneRef = useRef(new Map<string, { played: ScanTone | null; timer: number }>());
   // Seite verlassen: Tonausgabe wieder normal (Lautlos-Schalter gilt), offene Töne verwerfen
   useEffect(() => {
+    preloadScanSound();
     const tones = pendingToneRef.current;
     return () => {
       tones.forEach((e) => window.clearTimeout(e.timer));
