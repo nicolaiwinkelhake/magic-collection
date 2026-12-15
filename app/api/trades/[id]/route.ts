@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { notify } from "@/lib/push";
 import { messages, nameOf } from "@/lib/pushMessages";
-import { buildFromCollections, buildFromText } from "@/lib/tradeItemsServer";
+import { buildFromCollections } from "@/lib/tradeItemsServer";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -21,7 +21,7 @@ export async function POST(
 
   // "accept" (optional itemIds: nur diese Karten; Einigung, keine Kartenbewegung)
   // | "complete" (Karten umbuchen) | "edit" (name, note, removeItemIds,
-  // giveCards/receiveCards [{id, quantity}], giveText/receiveText) | "decline" (offen: ablehnen/zurückziehen,
+  // giveCards/receiveCards [{id, quantity}] – nur aus Sammlungen) | "decline" (offen: ablehnen/zurückziehen,
   // angenommen: absagen) | "remove_item" (itemId) | "delete" (abgelehnt/zurückgezogen:
   // für sich löschen; haben beide gelöscht, wird der Trade entfernt)
   const body = await request.json().catch(() => ({}));
@@ -56,8 +56,7 @@ export async function POST(
     const other = t.proposer_id === user.id ? t.partner_id : t.proposer_id;
     const fromCols = await buildFromCollections(supabase, user.id, other, body.giveCards, body.receiveCards);
     if ("error" in fromCols) return NextResponse.json({ error: fromCols.error }, { status: fromCols.status });
-    const fromText = await buildFromText(body.giveText, body.receiveText, user.id, other);
-    const add = [...fromCols.items, ...fromText.items].map((i) => ({
+    const add = fromCols.items.map((i) => ({
       from_user_id: i.from_user_id,
       scryfall_id: i.scryfall_id,
       name: i.name,
@@ -76,7 +75,7 @@ export async function POST(
     });
     if (error) return NextResponse.json({ error: error.message }, { status: 400 });
     if (notifyId) await notify([notifyId as string], messages.tradeEdited(nameOf(user.email)));
-    return NextResponse.json({ status: "pending", changed: !!notifyId, notFound: fromText.notFound });
+    return NextResponse.json({ status: "pending", changed: !!notifyId });
   }
 
   if (action === "complete") {

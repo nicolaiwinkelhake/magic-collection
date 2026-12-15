@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
-import { buildFromCollections, buildFromText, UUID, type TradeItemRow } from "@/lib/tradeItemsServer";
+import { buildFromCollections, UUID, type TradeItemRow } from "@/lib/tradeItemsServer";
 import { notify } from "@/lib/push";
 import { messages, nameOf } from "@/lib/pushMessages";
 
@@ -15,31 +15,14 @@ export async function POST(request: Request) {
   }
 
   const body = await request.json().catch(() => ({}));
-  const { partnerEmail, give, receive, note } = body;
+  const { note } = body;
 
-  // Direkt aus Sammlungen (geteilte Sammlung → "Trade anfragen"):
-  // { partnerId, receiveCards: [{id, quantity}], giveCards: [{id, quantity}], note }
-  const structured = Array.isArray(body.receiveCards) || Array.isArray(body.giveCards);
-
-  // Partner auflösen
-  let partnerId: string;
-  if (structured) {
-    if (typeof body.partnerId !== "string" || !UUID.test(body.partnerId)) {
-      return NextResponse.json({ error: "Handelspartner fehlt" }, { status: 400 });
-    }
-    partnerId = body.partnerId;
-  } else {
-    const { data: found } = await supabase.rpc("find_user_by_email", {
-      search_email: (partnerEmail ?? "").trim(),
-    });
-    if (!found?.length) {
-      return NextResponse.json(
-        { error: "Kein Nutzer mit dieser E-Mail gefunden" },
-        { status: 404 }
-      );
-    }
-    partnerId = found[0].id;
+  // Nur Karten aus Sammlungen: { partnerId, receiveCards: [{id, quantity}],
+  // giveCards: [{id, quantity}], name?, note? }
+  if (typeof body.partnerId !== "string" || !UUID.test(body.partnerId)) {
+    return NextResponse.json({ error: "Handelspartner fehlt" }, { status: 400 });
   }
+  const partnerId: string = body.partnerId;
 
   if (partnerId === user.id) {
     return NextResponse.json(
@@ -66,21 +49,10 @@ export async function POST(request: Request) {
   }
 
   const name = typeof body.name === "string" ? body.name.trim().slice(0, 80) : "";
-  const items: TradeItemRow[] = [];
-  if (structured) {
-    const built = await buildFromCollections(supabase, user.id, partnerId, body.giveCards, body.receiveCards);
-    if ("error" in built) return NextResponse.json({ error: built.error }, { status: built.status });
-    items.push(...built.items);
-  }
-  const text = await buildFromText(give, receive, user.id, partnerId);
-  items.push(...text.items);
-  if (!items.length) {
-    return NextResponse.json(
-      { error: text.notFound.length ? `Keine Karten gefunden: ${text.notFound.join(", ")}` : "Mindestens eine Karte angeben" },
-      { status: 400 }
-    );
-  }
-  return insertTrade(supabase, user.id, partnerId, note, name, items, text.notFound, user.email);
+  const built = await buildFromCollections(supabase, user.id, partnerId, body.giveCards, body.receiveCards);
+  if ("error" in built) return NextResponse.json({ error: built.error }, { status: built.status });
+  if (!built.items.length) return NextResponse.json({ error: "Mindestens eine Karte wählen" }, { status: 400 });
+  return insertTrade(supabase, user.id, partnerId, note, name, built.items, user.email);
 }
 
 type Supabase = ReturnType<typeof createClient>;
@@ -94,7 +66,6 @@ async function insertTrade(
   note: unknown,
   name: string,
   items: TradeItemRow[],
-  notFound: string[],
   fromEmail?: string,
 ) {
   const { data: trade, error: tradeError } = await supabase
@@ -125,6 +96,6 @@ async function insertTrade(
   const count = (from: string) => items.filter((i) => i.from_user_id === from).reduce((n, i) => n + i.quantity, 0);
   await notify([partnerId], messages.tradeRequest(nameOf(fromEmail), count(userId), count(partnerId)));
 
-  return NextResponse.json({ tradeId: trade.id, notFound });
+  return NextResponse.json({ tradeId: trade.id });
 }
 

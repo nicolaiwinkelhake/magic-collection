@@ -5,7 +5,7 @@ export type GroupableTrade = { status: string; partner_id: string; awaiting_id?:
 export const TRADE_BUCKETS: { key: TradeBucket; label: string; empty: string }[] = [
   { key: "me", label: "Warten auf dich", empty: "Kein Trade wartet auf deine Zustimmung." },
   { key: "partner", label: "Beim Partner", empty: "Kein Trade wartet auf deine Freunde." },
-  { key: "agreed", label: "Vereinbart", empty: "Keine vereinbarten Trades – nach dem Tausch hier „Durchführen“." },
+  { key: "agreed", label: "Vereinbart", empty: "Keine vereinbarten Trades – nach dem Tausch dort „Getauscht“ tippen." },
   { key: "done", label: "Erledigt", empty: "Noch keine abgeschlossenen Trades." },
 ];
 
