@@ -24,6 +24,9 @@ export type PackPart = {
   printIds: string[];
   printArt: Uint32Array;
   hashes: Uint8Array; // 24 Byte je Druck
+  /** Ecken-Vorlagen (The List und Originale): ID → Byte-Versatz in stripData */
+  strips?: Map<string, number>;
+  stripData?: Uint8Array;
 };
 
 export type Pack = {
@@ -31,6 +34,45 @@ export type Pack = {
   /** Scryfall-ID → [Teil, Druck-Index] */
   byId: Map<string, [number, number]>;
 };
+
+/** Werte je Ecken-Vorlage = STRIP_W × STRIP_H aus lib/listIcon.ts (Test prüft das; kein Import wegen Ringbezug) */
+export const STRIP_N = 20 * 40;
+const STRIP_BYTES = 4 + STRIP_N;
+
+/** Ecken-Vorlage (mittelwertfrei, Länge 1) → Skala + Int8 (für das Bauskript; rein) */
+export function quantizeStrip(v: Float32Array): Uint8Array {
+  let max = 0;
+  for (let i = 0; i < v.length; i++) max = Math.max(max, Math.abs(v[i]));
+  const scale = max / 127 || 1;
+  const out = new Uint8Array(4 + v.length);
+  new DataView(out.buffer).setFloat32(0, scale, true);
+  for (let i = 0; i < v.length; i++) out[4 + i] = Math.round(v[i] / scale) & 0xff;
+  return out;
+}
+
+/** list.bin lesen (rein) */
+export function parseStrips(buf: ArrayBuffer): { strips: Map<string, number>; stripData: Uint8Array } {
+  const n = new DataView(buf).getUint32(0, true);
+  if (buf.byteLength !== 4 + n * (16 + STRIP_BYTES)) throw new Error("list.bin passt nicht");
+  const u8 = new Uint8Array(buf);
+  const strips = new Map<string, number>();
+  for (let i = 0; i < n; i++) strips.set(uuidFromBytes(u8, 4 + i * 16), i * STRIP_BYTES);
+  return { strips, stripData: new Uint8Array(buf, 4 + n * 16) };
+}
+
+/** Ecken-Vorlage eines Drucks aus dem Paket (wie listIcon.readStrip), sonst null */
+export function packStrip(pack: Pack | null, id: string): Float32Array | null {
+  for (const p of pack?.parts ?? []) {
+    const off = p.strips?.get(id);
+    if (off === undefined || !p.stripData) continue;
+    const d = p.stripData;
+    const scale = new DataView(d.buffer, d.byteOffset + off, 4).getFloat32(0, true);
+    const out = new Float32Array(STRIP_N);
+    for (let i = 0; i < STRIP_N; i++) out[i] = ((d[off + 4 + i] << 24) >> 24) * scale;
+    return out;
+  }
+  return null;
+}
 
 const hex = (b: number) => b.toString(16).padStart(2, "0");
 
@@ -49,7 +91,7 @@ export function uuidToBytes(id: string, out: Uint8Array, off: number) {
 }
 
 /** Paket-Teil aus den drei Dateien (rein) */
-export function parsePart(meta: PackMeta, arts: ArrayBuffer, prints: ArrayBuffer): PackPart {
+export function parsePart(meta: PackMeta, arts: ArrayBuffer, prints: ArrayBuffer, list: ArrayBuffer | null = null): PackPart {
   const { dims, arts: n, prints: m } = meta;
   if (arts.byteLength !== n * dims + n * 4) throw new Error("arts.bin passt nicht zu meta.json");
   if (prints.byteLength !== m * (16 + 4 + 24)) throw new Error("prints.bin passt nicht zu meta.json");
@@ -66,6 +108,7 @@ export function parsePart(meta: PackMeta, arts: ArrayBuffer, prints: ArrayBuffer
     printIds,
     printArt: new Uint32Array(prints.slice(m * 16, m * 20)),
     hashes: new Uint8Array(prints, m * 20, m * 24),
+    ...(list ? parseStrips(list) : {}),
   };
 }
 

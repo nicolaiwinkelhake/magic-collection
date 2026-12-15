@@ -10,10 +10,18 @@ const repo = path.resolve(here, "../..");
 const req = createRequire(path.join(repo, "package.json"));
 
 /** ids → { id: hex (24 Byte) | null }, Bilder unter imgDir/<id>.jpg */
-export async function computeHashes(ids, imgDir, onProgress = () => {}) {
+export function computeHashes(ids, imgDir, onProgress = () => {}) {
+  return inBrowser("hash-entry.ts", "hashMany", ids, imgDir, onProgress);
+}
+
+/**
+ * App-Code im Browser auf die Kartenbilder anwenden: `entry` setzt window[fn](ids) → Werte
+ * (Bilder unter imgDir/<id>.jpg, im Browser unter /<id>.jpg).
+ */
+export async function inBrowser(entry, fn, ids, imgDir, onProgress = () => {}) {
   const { chromium } = req("playwright");
   const { build } = req("esbuild");
-  const bundle = await build({ entryPoints: [path.join(here, "hash-entry.ts")], bundle: true, write: false, format: "esm", platform: "browser", alias: { "@": repo }, logLevel: "error" });
+  const bundle = await build({ entryPoints: [path.join(here, entry)], bundle: true, write: false, format: "esm", platform: "browser", alias: { "@": repo }, logLevel: "error" });
   const js = bundle.outputFiles[0].text;
   const server = http.createServer((rq, res) => {
     const url = decodeURIComponent(new URL(rq.url, "http://x").pathname);
@@ -25,12 +33,13 @@ export async function computeHashes(ids, imgDir, onProgress = () => {}) {
   const browser = await chromium.launch();
   try {
     const page = await browser.newPage();
+    page.on("pageerror", (e) => console.error("Seite:", e.message));
     await page.goto(`http://localhost:${server.address().port}/`);
-    await page.waitForFunction(() => window.hashMany);
+    await page.waitForFunction((f) => window[f], fn);
     const out = {};
     for (let i = 0; i < ids.length; i += 200) {
       const part = ids.slice(i, i + 200);
-      const hs = await page.evaluate((x) => window.hashMany(x), part);
+      const hs = await page.evaluate(([f, x]) => window[f](x), [fn, part]);
       part.forEach((id, k) => (out[id] = hs[k]));
       onProgress(Math.min(i + 200, ids.length), ids.length);
     }

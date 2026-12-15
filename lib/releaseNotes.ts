@@ -22,6 +22,19 @@ export type Release = {
 
 export const RELEASES: Release[] = [
   {
+    id: "2026-12-15",
+    date: "2026-12-15",
+    title: "The List sofort erkannt",
+    items: [
+      {
+        icon: "📷",
+        title: "The-List-Symbol aus dem Datenpaket",
+        text: "Das Datenpaket der Bilderkennung enthält jetzt die Ecke unten links aller The-List-Karten und ihrer Originale. Der Scanner entscheidet anhand des kleinen Symbols sofort und auch ohne Netz, ob eine Karte aus „The List“ stammt – auch wenn sie nur am Bild erkannt wurde. Wer das Paket schon hat, bekommt den Zusatz (ca. 6 MB) beim nächsten Start des Scanners automatisch.",
+        href: "/scan",
+      },
+    ],
+  },
+  {
     id: "2026-12-14b",
     date: "2026-12-14",
     title: "Scanner erkennt Karten am Bild",
@@ -29,7 +42,7 @@ export const RELEASES: Release[] = [
       {
         icon: "🖼️",
         title: "Bilderkennung",
-        text: "Beim Öffnen des Scanners wird die Bilderkennung einmalig angeboten (ca. 36 MB, am besten im WLAN) – scannen geht schon, während sie lädt. Danach erkennt der Scanner Karten auch am Artwork, wenn der Name nicht lesbar ist – bei Glanz, Folie oder wenig Licht. Bild und gelesener Text werden gegeneinander geprüft, damit keine falsche Karte im Stapel landet.",
+        text: "Beim Öffnen des Scanners wird die Bilderkennung einmalig angeboten (ca. 41 MB, am besten im WLAN) – scannen geht schon, während sie lädt. Danach erkennt der Scanner Karten auch am Artwork, wenn der Name nicht lesbar ist – bei Glanz, Folie oder wenig Licht. Bild und gelesener Text werden gegeneinander geprüft, damit keine falsche Karte im Stapel landet.",
         href: "/scan",
       },
       {

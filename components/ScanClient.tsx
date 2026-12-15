@@ -53,7 +53,7 @@ import {
 import { PageHeader } from "@/components/ui/PageHeader";
 import { CardSearch } from "@/components/CardSearch";
 import { cardCrop, printInfo, rememberAttempt, reportScan, type Attempt, type ReportKind } from "@/lib/scanReports";
-import { imageChoice, type ArtHit } from "@/lib/scanPack";
+import { imageChoice, packStrip, type ArtHit } from "@/lib/scanPack";
 import { cardForImage, imageReady, loadScanPack, packCached, packIfReady, packSizeMb, recognizeImage } from "@/lib/scanPackClient";
 import { printMatchesRead } from "@/lib/scryfallDirect";
 
@@ -442,7 +442,9 @@ export function ScanClient({
       const orig = pair.orig ?? match;
       let verdict: ListVerdict | null = null;
       if (region) {
-        const [lt, ot] = await Promise.all([referenceStrip(pair.list.id, pair.list.imageUrl), referenceStrip(orig.id, orig.imageUrl)]);
+        // Vorlagen aus dem Datenpaket (sofort, offline), sonst aus den Kartenbildern
+        const strip = (p: { id: string; imageUrl: string | null }) => packStrip(packIfReady(), p.id) ?? referenceStrip(p.id, p.imageUrl);
+        const [lt, ot] = await Promise.all([strip(pair.list), strip(orig)]);
         if (lt && ot) {
           const v = listVerdict(region, lt, ot);
           scanLog(`list ${match.name} ${v.verdict} ${v.diff.toFixed(2)}`);
