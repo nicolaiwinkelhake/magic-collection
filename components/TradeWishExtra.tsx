@@ -1,10 +1,11 @@
 "use client";
 
-// Platz unter jeder Wunsch-Zeile im Reiter „Meine Wünsche“ (Trades).
-// Hier kommen „Ähnliche Karten in deiner Sammlung“ hin (Trade-Umbau, Schritt 4).
-// Bis dahin bleibt der Platz leer.
+// Platz unter jeder Wunsch-Zeile im Reiter „Meine Wünsche“ (Trades):
+// „Ähnliche Karten in deiner Sammlung (N)“ – was du schon hast und den Wunsch
+// ersetzen könnte (Trade-Umbau, Schritt 4). Ohne Treffer bleibt der Platz leer.
 import type { WishRow } from "@/lib/wishOffers";
+import { SimilarCards } from "@/components/SimilarCards";
 
-export function TradeWishExtra(_props: { wish: WishRow }) {
-  return null;
+export function TradeWishExtra({ wish }: { wish: WishRow }) {
+  return <SimilarCards wishName={wish.name} />;
 }

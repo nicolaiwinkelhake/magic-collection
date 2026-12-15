@@ -22,6 +22,19 @@ export type Release = {
 
 export const RELEASES: Release[] = [
   {
+    id: "2026-12-15f",
+    date: "2026-12-15",
+    title: "Ersatz für Wünsche aus deiner Sammlung",
+    items: [
+      {
+        icon: "🔁",
+        title: "Ähnliche Karten in deiner Sammlung",
+        text: "Unter jedem Wunsch – in „Meine Wünsche“ bei den Trades und im Kartendetail der Wunschliste – zeigt dir „Ähnliche Karten in deiner Sammlung“, was du schon hast und was ihn ersetzen könnte – mit Begründung wie „Auch ein Counterspell für 2 Mana“, passend zu den Farben des Wunsches. Dazu steht, ob die Karte frei ist oder schon in einem Deck liegt. In der Listenansicht der Wunschliste siehst du die Zahl direkt an der Karte.",
+        href: "/trades?tab=wishes",
+      },
+    ],
+  },
+  {
     id: "2026-12-15e",
     date: "2026-12-15",
     title: "Trades: von deinen Wünschen aus",
