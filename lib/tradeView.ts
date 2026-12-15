@@ -88,6 +88,10 @@ export function availability(c: { for_trade?: boolean | null; inDecks?: number; 
   return { text: mine ? "Nicht zum Tausch angeboten – steckt aber in keinem Deck" : "Nicht zum Tausch angeboten – nur auf Nachfrage", tone: "ask" };
 }
 
+/** Spalten der eigenen Sammlung für Trade-Auswahl, Smart Match und Filter */
+export const PICK_COLS =
+  "id, scryfall_id, name, name_de, image_url, foil, quantity, price_eur, price_eur_foil, set_code, for_trade, rarity, type_line, colors, color_identity, cmc, oracle_text, created_at";
+
 export type PickCard = { id: string; name: string; for_trade?: boolean | null; quantity: number; inDecks?: number };
 
 /**

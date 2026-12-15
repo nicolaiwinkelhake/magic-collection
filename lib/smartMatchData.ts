@@ -8,8 +8,9 @@ import { selectAll } from "@/lib/supabase/selectAll";
 import { copiesInDecks, deckUsage, fromUsageRows, loadDeckUsageRows } from "@/lib/deckUsage";
 import { rankFriends, smartMatch, type MatchSuggestion, type MatchWish } from "@/lib/smartMatch";
 import type { PickableCard } from "@/components/TradeCardPicker";
+import { PICK_COLS } from "@/lib/tradeView";
 
-const COLS = "id, scryfall_id, name, name_de, image_url, foil, quantity, price_eur, price_eur_foil, set_code, for_trade";
+const COLS = PICK_COLS;
 
 export type FriendMatch = {
   friend: { id: string; name: string };
