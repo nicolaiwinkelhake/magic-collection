@@ -22,6 +22,19 @@ export type Release = {
 
 export const RELEASES: Release[] = [
   {
+    id: "2026-12-15j",
+    date: "2026-12-15",
+    title: "Neue Karten im Trade ansehen",
+    items: [
+      {
+        icon: "🔍",
+        title: "Antippen zeigt die Karte",
+        text: "Karten, die du gerade neu in einen Trade gelegt hast („von dir neu“), lassen sich jetzt wie alle anderen antippen – Bild oder Name öffnet die Kartenansicht mit Text und Preisen.",
+        href: "/trades",
+      },
+    ],
+  },
+  {
     id: "2026-12-15i",
     date: "2026-12-15",
     title: "Wunschliste-Filter im Trade immer da",

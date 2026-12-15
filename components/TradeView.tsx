@@ -252,6 +252,21 @@ export function TradeView({
     price_eur_foil: i.foil ? i.price : null,
     scryfall_id: i.scryfall_id ?? null,
   }));
+  // neu hinzugefügte Karten (noch nicht gesendet) hinten anhängen
+  const newCards = [...receive, ...give];
+  for (const b of newCards) {
+    viewerCards.push({
+      key: `new-${b.card.id}`,
+      name: b.card.name,
+      image_url: b.card.image_url,
+      foil: b.card.foil,
+      quantity: b.qty,
+      price_eur: b.card.price_eur,
+      price_eur_foil: b.card.price_eur_foil,
+      scryfall_id: (b.card as PickableCard).scryfall_id ?? null,
+    });
+  }
+  const viewNew = (id: string) => setViewing(items.length + newCards.findIndex((b) => b.card.id === id));
 
   const side = (mineSide: boolean) => {
     const list = items.filter((i) => (i.from_user_id === me) === mineSide);
@@ -337,12 +352,14 @@ export function TradeView({
             const w = why(b.card.name);
             return (
               <li key={b.card.id} className="flex items-start gap-3 px-1 py-2">
-                <Thumb url={b.card.image_url} foil={b.card.foil} />
+                <button type="button" onClick={() => viewNew(b.card.id)} aria-label={`${b.card.name} ansehen`} className="flex shrink-0 rounded-[4px]">
+                  <Thumb url={b.card.image_url} foil={b.card.foil} />
+                </button>
                 <span className="min-w-0 flex-1">
-                  <span className="block text-sm font-medium">
+                  <button type="button" onClick={() => viewNew(b.card.id)} className="block text-left text-sm font-medium hover:underline">
                     {b.card.name}
                     <span className="ml-1.5 whitespace-nowrap rounded-full bg-indigo-500/20 px-1.5 text-[11px] font-semibold text-indigo-200">von dir neu</span>
-                  </span>
+                  </button>
                   {w && <span className="block text-xs text-zinc-200">{w}</span>}
                   <span className={`block text-xs ${TONE_CLS[a.tone]}`}>{a.text}</span>
                   <span className="mt-1 flex items-center justify-between gap-2">

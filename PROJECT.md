@@ -311,6 +311,7 @@ pro Deck (nach Farbidentität und schwächsten Kategorien). Dazu Unit-Tests
 
 ## Änderungsprotokoll (neueste zuerst)
 
+- **2026-12-15** Trade-Ansicht: neu hinzugefügte, noch nicht gesendete Karten („von dir neu“) öffnen per Tipp auf Bild oder Name den `CardViewer` (werden hinter den Trade-Karten in `viewerCards` angehängt); vorher nur gesendete Karten antippbar. Geprüft bei 360/390 px.
 - **2026-12-15** Neuigkeiten-Eintrag für den Fix „★ Wunschliste immer sichtbar“ nachgetragen; Regel geändert: auch Fehlerkorrekturen bekommen immer einen Eintrag in `lib/releaseNotes.ts` (`CLAUDE.md`).
 - **2026-12-15** Trade-Kartenwahl: Chip „★ Wunschliste“ steht in der Sammlung des Freundes immer da (vorher nur, wenn freie Wunschkarten da waren – sonst unsichtbar). Leer-Hinweis erklärt, ob Wunschkarten nur in Decks/Side Decks stecken („Auch aus Decks“ zeigt sie) oder gar nicht vorhanden sind.
 - **2026-12-15** Trades-Reiter: „Verhandlungen“ samt Zahl lief auf dem iPhone (größere Schrift) rechts über den Reiter hinaus. Beschriftungen trennen jetzt (`hyphens-auto`, zweizeilig), die Zahl „wartet auf dich“ sitzt als Abzeichen oben rechts in der Ecke (`TradesClient`). Geprüft bei 360/390 px, auch mit 20–22 px Grundschrift.
