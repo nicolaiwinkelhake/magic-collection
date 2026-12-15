@@ -8,7 +8,10 @@ import Link from "next/link";
 import Image from "next/image";
 import { formatEur, formatDate } from "@/lib/format";
 import { PageHeader } from "@/components/ui/PageHeader";
-import { basketCount, basketValue, loadDrafts, saveDrafts, withDraft, type TradeDrafts } from "@/lib/tradeBasket";
+import { addToBasket, loadDrafts, saveDrafts, setBasketQty, withDraft, type Basket, type TradeDrafts } from "@/lib/tradeBasket";
+import type { WishOffer } from "@/lib/wishOffers";
+import { TradeWishesTab } from "@/components/TradeWishesTab";
+import { TradeSmartMatchTab } from "@/components/TradeSmartMatchTab";
 import { confirmDialog } from "@/lib/dialogs";
 import { haptic } from "@/lib/haptics";
 import { changeLines, tradeStage } from "@/lib/tradeView";
@@ -20,6 +23,13 @@ type Trade = TradeRecord & {
   partner_email: string;
   i_am_proposer: boolean;
 };
+
+type TradesTab = "wishes" | "match" | "deals";
+const TABS: { key: TradesTab; label: string }[] = [
+  { key: "wishes", label: "Meine Wünsche" },
+  { key: "match", label: "Smart Match" },
+  { key: "deals", label: "Verhandlungen" },
+];
 
 type TradeAction = "accept" | "complete" | "decline" | "delete";
 
@@ -37,19 +47,66 @@ export function TradesClient({
   const router = useRouter();
   const groups = useMemo(() => groupTrades(trades, currentUserId), [trades, currentUserId]);
   const [bucket, setBucket] = useState<TradeBucket>(() => defaultBucket(groups));
-  // Offene Ansicht: bestehender Trade (id) oder neuer Trade mit einem Freund
-  const [open, setOpen] = useState<{ id: string } | { partner: { id: string; name: string } } | null>(null);
+  const [tab, setTab] = useState<TradesTab>(() => (groups.me.length ? "deals" : "wishes"));
+  // Offene Ansicht: bestehender Trade (id) oder neuer Trade mit einem Freund (ggf. vorbefüllt)
+  const [open, setOpen] = useState<{ id: string } | { partner: { id: string; name: string }; receive?: Basket } | null>(null);
+  // Entwürfe je Freund (im Browser gemerkt, gemeinsam mit „Geteilt“)
+  const [drafts, setDraftsState] = useState<TradeDrafts>({});
+  useEffect(() => setDraftsState(loadDrafts()), []);
+  const setDrafts = (next: TradeDrafts) => {
+    saveDrafts(next);
+    setDraftsState(next);
+  };
   const friendList = friends.map((f) => ({ id: f.id, name: short(f.email) }));
   const partnerOf = (t: Trade) => ({
     id: t.proposer_id === currentUserId ? t.partner_id : t.proposer_id,
     name: short(t.proposer_id === currentUserId ? t.partner_email : t.proposer_email),
   });
 
-  // Link aus einer Mitteilung o. Ä.: /trades?open=<id>
+  // Link aus einer Mitteilung o. Ä.: /trades?open=<id> bzw. /trades?tab=wishes|match|deals
   useEffect(() => {
-    const id = new URLSearchParams(window.location.search).get("open");
-    if (id && trades.some((t) => t.id === id)) setOpen({ id });
+    const q = new URLSearchParams(window.location.search);
+    const id = q.get("open");
+    const t = q.get("tab");
+    if (t && TABS.some((x) => x.key === t)) setTab(t as TradesTab);
+    if (id && trades.some((t) => t.id === id)) {
+      setTab("deals");
+      setOpen({ id });
+    }
   }, [trades]);
+
+  function switchTab(t: TradesTab) {
+    setTab(t);
+    try {
+      const url = new URL(window.location.href);
+      url.searchParams.set("tab", t);
+      url.searchParams.delete("open");
+      window.history.replaceState(null, "", url.toString());
+    } catch {
+      // egal – nur die Adresse
+    }
+  }
+
+  function toggleOffer(o: WishOffer) {
+    const d = drafts[o.friend.id];
+    const basket = d?.basket ?? [];
+    const has = basket.some((b) => b.card.id === o.card.id);
+    const next = has ? setBasketQty(basket, o.card.id, 0) : addToBasket(basket, [o.card]);
+    haptic("tap");
+    setDrafts(withDraft(drafts, o.friend.id, o.friend.name, next, new Date().toISOString()));
+  }
+
+  function openDraft(id: string) {
+    const d = drafts[id];
+    if (d) setOpen({ partner: { id, name: d.name }, receive: d.basket });
+  }
+
+  async function discardDraft(id: string) {
+    const d = drafts[id];
+    if (!d) return;
+    if (!(await confirmDialog({ title: `Entwurf mit ${d.name} verwerfen?`, confirmLabel: "Verwerfen", danger: true }))) return;
+    setDrafts(withDraft(drafts, id, d.name, [], new Date().toISOString()));
+  }
 
   async function respond(id: string, action: TradeAction): Promise<boolean> {
     const res = await fetch(`/api/trades/${id}`, {
@@ -70,6 +127,7 @@ export function TradesClient({
     } else if (action === "accept") {
       showToast("Vereinbart – nach dem Tausch „Getauscht“ tippen");
       setBucket("agreed");
+      setTab("deals");
     } else if (action === "complete") {
       showToast("Getauscht – Karten umgebucht");
       setBucket("done");
@@ -90,62 +148,96 @@ export function TradesClient({
   return (
     <main className="page max-w-3xl">
       <PageHeader title="Trades" subtitle="Karten mit Freunden tauschen" />
-      <TradeDraftList />
-
-      {/* Neuer Trade */}
-      <div className="surface p-4">
-        {friends.length === 0 ? (
-          <p className="text-sm text-zinc-400">
-            Du brauchst zuerst einen bestätigten Freund.{" "}
-            <Link href="/friends" className="text-indigo-400 hover:underline">
-              Freund hinzufügen
-            </Link>
-          </p>
-        ) : (
-          <button onClick={() => void startNew()} className="w-full flex items-center gap-3 text-left font-medium">
-            <span className="grid place-items-center w-8 h-8 rounded-full bg-gradient-to-br from-indigo-400 to-indigo-600 shadow-glow text-lg leading-none" aria-hidden>
-              +
-            </span>
-            <span className="flex-1">Neuen Trade erstellen</span>
-            <span className="text-zinc-500" aria-hidden>
-              ›
-            </span>
-          </button>
-        )}
+      {/* Reiter: Wünsche · Smart Match · Verhandlungen */}
+      <div className="grid grid-cols-3 gap-1 rounded-xl bg-white/5 p-1" role="tablist" aria-label="Trades">
+        {TABS.map((t) => {
+          const on = tab === t.key;
+          const due = t.key === "deals" ? groups.me.length : 0;
+          return (
+            <button
+              key={t.key}
+              type="button"
+              role="tab"
+              aria-selected={on}
+              onClick={() => switchTab(t.key)}
+              className={`min-h-11 rounded-lg px-1 py-1.5 text-sm font-medium leading-tight text-center transition flex items-center justify-center gap-1 ${
+                on ? "bg-indigo-500/25 text-white ring-1 ring-inset ring-indigo-400/50" : "text-zinc-300 hover:bg-white/5"
+              }`}
+            >
+              <span>{t.label}</span>
+              {due > 0 && <span className="shrink-0 rounded-full bg-rose-500 px-1.5 text-[11px] font-bold text-white tabular-nums">{due}</span>}
+            </button>
+          );
+        })}
       </div>
 
-      {/* Trades nach Status */}
-      <section className="space-y-3" aria-label="Deine Trades">
-        {trades.length === 0 ? (
-          <p className="text-zinc-400 text-sm">Noch keine Trades.</p>
+      {tab === "wishes" &&
+        (friends.length === 0 ? (
+          <NoFriends />
         ) : (
-          <>
-            <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap" role="tablist" aria-label="Trades nach Status">
-              {TRADE_BUCKETS.map((b) => {
-                const n = groups[b.key].length;
-                const on = bucket === b.key;
-                return (
-                  <button key={b.key} type="button" role="tab" aria-selected={on} onClick={() => setBucket(b.key)} className={`chip justify-center ${on ? "chip-active" : ""}`}>
-                    {b.label}
-                    <span className={`tabular-nums ${b.key === "me" && n > 0 ? "rounded-full bg-rose-500 px-1.5 text-[11px] font-bold text-white" : "text-zinc-400"}`}>{n}</span>
-                  </button>
-                );
-              })}
-            </div>
-            {groups[bucket].length === 0 ? (
-              <p className="surface p-4 text-sm text-zinc-400">{TRADE_BUCKETS.find((b) => b.key === bucket)?.empty}</p>
-            ) : (
-              <ul className="space-y-2" role="tabpanel">
-                {groups[bucket].map((t) => (
-                  <li key={t.id}>
-                    <TradeRow trade={t} me={currentUserId} partner={partnerOf(t).name} onOpen={() => setOpen({ id: t.id })} />
-                  </li>
-                ))}
-              </ul>
-            )}
-          </>
-        )}
-      </section>
+          <TradeWishesTab friends={friendList} drafts={drafts} onToggle={toggleOffer} onOpenDraft={openDraft} onDiscardDraft={(id) => void discardDraft(id)} />
+        ))}
+
+      {tab === "match" &&
+        (friends.length === 0 ? (
+          <NoFriends />
+        ) : (
+          <TradeSmartMatchTab currentUserId={currentUserId} friends={friendList} onOpenTrade={(partner, receive) => setOpen({ partner, receive })} />
+        ))}
+
+      {tab === "deals" && (
+        <div className="space-y-4" role="tabpanel">
+        {/* Neuer Trade */}
+        <div className="surface p-4">
+          {friends.length === 0 ? (
+            <NoFriendsText />
+          ) : (
+            <button onClick={() => void startNew()} className="w-full flex items-center gap-3 text-left font-medium">
+              <span className="grid place-items-center w-8 h-8 rounded-full bg-gradient-to-br from-indigo-400 to-indigo-600 shadow-glow text-lg leading-none" aria-hidden>
+                +
+              </span>
+              <span className="flex-1">Neuen Trade erstellen</span>
+              <span className="text-zinc-500" aria-hidden>
+                ›
+              </span>
+            </button>
+          )}
+        </div>
+
+        {/* Trades nach Status */}
+        <section className="space-y-3" aria-label="Deine Trades">
+          {trades.length === 0 ? (
+            <p className="text-zinc-400 text-sm">Noch keine Trades.</p>
+          ) : (
+            <>
+              <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap" role="tablist" aria-label="Trades nach Status">
+                {TRADE_BUCKETS.map((b) => {
+                  const n = groups[b.key].length;
+                  const on = bucket === b.key;
+                  return (
+                    <button key={b.key} type="button" role="tab" aria-selected={on} onClick={() => setBucket(b.key)} className={`chip justify-center ${on ? "chip-active" : ""}`}>
+                      {b.label}
+                      <span className={`tabular-nums ${b.key === "me" && n > 0 ? "rounded-full bg-rose-500 px-1.5 text-[11px] font-bold text-white" : "text-zinc-400"}`}>{n}</span>
+                    </button>
+                  );
+                })}
+              </div>
+              {groups[bucket].length === 0 ? (
+                <p className="surface p-4 text-sm text-zinc-400">{TRADE_BUCKETS.find((b) => b.key === bucket)?.empty}</p>
+              ) : (
+                <ul className="space-y-2" role="tabpanel">
+                  {groups[bucket].map((t) => (
+                    <li key={t.id}>
+                      <TradeRow trade={t} me={currentUserId} partner={partnerOf(t).name} onOpen={() => setOpen({ id: t.id })} />
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </>
+          )}
+        </section>
+        </div>
+      )}
 
       {open && viewPartner && (open && "partner" in open ? true : !!current) && (
         <TradeView
@@ -153,11 +245,15 @@ export function TradesClient({
           currentUserId={currentUserId}
           partner={viewPartner}
           trade={current}
+          initialReceive={"partner" in open ? open.receive : undefined}
           onClose={() => setOpen(null)}
           onRespond={respond}
           onSaved={(msg) => {
             showToast(msg);
+            // neuer Trade aus einem Entwurf abgeschickt → Entwurf erledigt
+            if ("partner" in open && drafts[open.partner.id]) setDrafts(withDraft(drafts, open.partner.id, open.partner.name, [], new Date().toISOString()));
             setOpen(null);
+            setTab("deals");
             setBucket("partner");
             router.refresh();
           }}
@@ -208,50 +304,21 @@ function TradeRow({ trade, me, partner, onOpen }: { trade: Trade; me: string; pa
   );
 }
 
-/**
- * Angefangene Trades: Karten, die in „Geteilt“ für einen Trade angefragt,
- * aber noch nicht abgeschickt wurden (im Browser gemerkt).
- */
-function TradeDraftList() {
-  const [drafts, setDrafts] = useState<TradeDrafts>({});
-  useEffect(() => setDrafts(loadDrafts()), []);
-  const entries = Object.entries(drafts).sort((a, b) => b[1].updated.localeCompare(a[1].updated));
-  if (!entries.length) return null;
-
-  const discard = async (id: string) => {
-    if (!(await confirmDialog({ title: `Angefangenen Trade mit ${drafts[id].name} verwerfen?`, confirmLabel: "Verwerfen", danger: true }))) return;
-    const next = withDraft(drafts, id, drafts[id].name, [], new Date().toISOString());
-    saveDrafts(next);
-    setDrafts(next);
-  };
-
+function NoFriendsText() {
   return (
-    <section className="space-y-2" aria-labelledby="drafts-title">
-      <h2 id="drafts-title" className="font-medium text-zinc-300">
-        Noch nicht abgeschickt
-      </h2>
-      {entries.map(([id, d]) => {
-        const n = basketCount(d.basket);
-        return (
-          <div key={id} className="surface p-3 flex items-center gap-3 ring-1 ring-inset ring-amber-400/30">
-            <span className="text-xl" aria-hidden>
-              🔁
-            </span>
-            <div className="min-w-0 flex-1">
-              <p className="text-sm font-semibold truncate">Trade mit {d.name}</p>
-              <p className="text-xs text-zinc-400 truncate">
-                {n} {n === 1 ? "Karte" : "Karten"} · {formatEur(basketValue(d.basket))} · {d.basket.map((b) => b.card.name).join(", ")}
-              </p>
-            </div>
-            <button onClick={() => discard(id)} aria-label={`Trade mit ${d.name} verwerfen`} className="shrink-0 w-9 h-9 rounded-full bg-white/5 text-zinc-400 hover:text-white">
-              ✕
-            </button>
-            <Link href={`/shared?trade=${encodeURIComponent(id)}`} className="btn-primary shrink-0 h-9 px-3 text-sm">
-              Weiter ›
-            </Link>
-          </div>
-        );
-      })}
-    </section>
+    <p className="text-sm text-zinc-400">
+      Du brauchst zuerst einen bestätigten Freund.{" "}
+      <Link href="/friends" className="text-indigo-400 hover:underline">
+        Freund hinzufügen
+      </Link>
+    </p>
+  );
+}
+
+function NoFriends() {
+  return (
+    <div className="surface p-4">
+      <NoFriendsText />
+    </div>
   );
 }
