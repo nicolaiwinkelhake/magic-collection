@@ -22,6 +22,19 @@ export type Release = {
 
 export const RELEASES: Release[] = [
   {
+    id: "2026-12-15b",
+    date: "2026-12-15",
+    title: "Scanner klingt nach Kartenwert",
+    items: [
+      {
+        icon: "🎰",
+        title: "Ton je nach Preis",
+        text: "Beim Scannen rastet eine Walze ein, danach steigen Töne auf: unter 1 € zwei, ab 1 € ein Dreiklang, ab 5 € ein ganzer Lauf. Nicht erkannt: Töne abwärts. Der Ton kommt auch, wenn das iPhone auf lautlos steht. Abschalten mit „Ton“ im Scanner.",
+        href: "/scan",
+      },
+    ],
+  },
+  {
     id: "2026-12-15",
     date: "2026-12-15",
     title: "The List sofort erkannt",
