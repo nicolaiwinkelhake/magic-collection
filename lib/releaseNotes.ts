@@ -22,6 +22,25 @@ export type Release = {
 
 export const RELEASES: Release[] = [
   {
+    id: "2026-12-15d",
+    date: "2026-12-15",
+    title: "Trades: neu verhandeln",
+    items: [
+      {
+        icon: "🤝",
+        title: "Ein Trade, eine Ansicht",
+        text: "Ein Tipp auf einen Trade öffnet ihn ganz: oben der Stand (Entwurf → Verhandlung → Vereinbart → Getauscht), darunter, was dein Freund zuletzt geändert hat, die Wertbilanz und beide Kartenlisten. Bis zur Vereinbarung könnt ihr beide Karten entfernen und hinzufügen und als Gegenangebot zurückschicken. Ist der Trade vereinbart, geht nur noch Absagen oder „Getauscht“.",
+        href: "/trades",
+      },
+      {
+        icon: "🃏",
+        title: "Nur echte Karten",
+        text: "Karten kommen nur noch aus den Sammlungen – deine Wünsche stehen oben, Karten aus Decks und Side Decks sind ausgeblendet. Statt Kürzeln steht da, ob eine Karte zum Tausch angeboten ist oder nur auf Nachfrage.",
+        href: "/trades",
+      },
+    ],
+  },
+  {
     id: "2026-12-15c",
     date: "2026-12-15",
     title: "Farblos kombinierbar",

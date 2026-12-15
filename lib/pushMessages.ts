@@ -57,7 +57,7 @@ export const messages = {
   tradeAccepted: (by: string): PushMessage => ({
     kind: "trades",
     title: "Trade angenommen 🎉",
-    body: `${by} hat den Trade angenommen. Nach dem Tausch auf „Durchführen“ tippen.`,
+    body: `${by} hat dem Trade zugestimmt – ihr seid euch einig. Nach dem Tausch auf „Getauscht“ tippen.`,
     url: "/trades",
   }),
   tradeEdited: (by: string): PushMessage => ({

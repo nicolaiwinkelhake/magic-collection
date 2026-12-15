@@ -1,9 +1,8 @@
-// Trade-Positionen bauen (Server): aus Sammlungseinträgen (eigene Karten bzw.
-// geteilte Sammlung des Partners) oder aus Textlisten („2x Sol Ring“).
+// Trade-Positionen bauen (Server): nur aus Sammlungseinträgen (eigene Karten
+// bzw. geteilte Sammlung des Partners) – Karten per Name gibt es nicht mehr,
+// ein Trade enthält nur Karten, die wirklich in einer Sammlung liegen.
 // Genutzt beim Anlegen (/api/trades) und Bearbeiten (/api/trades/[id]).
 import type { createClient } from "@/lib/supabase/server";
-import { fetchCardByName, getPrices, sleep } from "@/lib/scryfall";
-import { parseDeckList } from "@/lib/parseDeckList";
 
 export const UUID = /^[0-9a-f-]{36}$/i;
 
@@ -92,44 +91,4 @@ export async function buildFromCollections(
     return { error: "Einige Karten sind nicht (mehr) in der Sammlung – bitte neu laden.", status: 409 };
   }
   return { items };
-}
-
-// Positionen aus Textlisten: eine Karte pro Zeile, per Scryfall aufgelöst.
-export async function buildFromText(
-  giveText: unknown,
-  receiveText: unknown,
-  giverId: string,
-  otherId: string,
-): Promise<{ items: TradeItemRow[]; notFound: string[] }> {
-  const giveEntries = parseDeckList(typeof giveText === "string" ? giveText : "");
-  const receiveEntries = parseDeckList(typeof receiveText === "string" ? receiveText : "");
-  const allNames = Array.from(new Set([...giveEntries, ...receiveEntries].map((e) => e.name)));
-  const resolved = new Map<string, Awaited<ReturnType<typeof fetchCardByName>>>();
-  for (const name of allNames) {
-    resolved.set(name, await fetchCardByName(name));
-    await sleep(100);
-  }
-  const notFound: string[] = [];
-  const build = (entries: ReturnType<typeof parseDeckList>, from: string) => {
-    const out: TradeItemRow[] = [];
-    for (const e of entries) {
-      const r = resolved.get(e.name);
-      if (!r?.card) {
-        if (!notFound.includes(e.name)) notFound.push(e.name);
-        continue;
-      }
-      const { eur, eurFoil } = getPrices(r.card);
-      out.push({
-        from_user_id: from,
-        scryfall_id: r.card.id,
-        name: r.card.name,
-        image_url: r.imageUrl,
-        foil: e.foil,
-        quantity: e.quantity,
-        price_eur_at_trade: e.foil ? eurFoil ?? eur : eur ?? eurFoil,
-      });
-    }
-    return out;
-  };
-  return { items: [...build(giveEntries, giverId), ...build(receiveEntries, otherId)], notFound };
 }
