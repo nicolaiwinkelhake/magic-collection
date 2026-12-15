@@ -9,6 +9,8 @@ import Image from "next/image";
 import { formatEur } from "@/lib/format";
 import { CardViewer, viewerButton } from "@/components/ui/CardViewer";
 import { DeckChips, DeckMark, usesShort } from "@/components/ui/DeckMark";
+import { SimilarCards } from "@/components/SimilarCards";
+import { similarFor, useSimilarCards } from "@/lib/useSimilarCards";
 import type { DeckUse } from "@/lib/deckUsage";
 import { cardKey } from "@/lib/wishlistMatch";
 import { ImportForm } from "@/components/ImportForm";
@@ -326,6 +328,8 @@ export function WishlistClient({
   const onTile = (item: WishItem) =>
     selectMode ? setSelected((sel) => toggle(sel, item.id)) : setViewIndex(items.indexOf(item));
   const friendNames = (item: WishItem) => (ownership[item.name] ?? []).map((e) => e.split("@")[0]);
+  // Ersatz aus der eigenen Sammlung (lib/similarCards.ts)
+  const similar = useSimilarCards();
 
   // Darstellung wie CardGrid: Liste, Bilder mit Infozeile oder nur Bilder
   const renderItems = (list: WishItem[]) =>
@@ -368,6 +372,9 @@ export function WishlistClient({
                     {friendUses(item.name).length > 0 && <DeckMark uses={friendUses(item.name)} prefix="Bei Freunden in" friend />}
                     {myUses(item.name).length > 0 && (
                       <span className={`${myUses(item.name).every((u) => u.test) ? "text-amber-300" : "text-indigo-300"} truncate`}>· für {usesShort(myUses(item.name))}</span>
+                    )}
+                    {similarFor(similar, item.name).length > 0 && (
+                      <span className="text-sky-300 truncate">· {similarFor(similar, item.name).length} ähnliche bei dir</span>
                     )}
                     {st?.requested.length ? <span className="text-amber-300 shrink-0">· ⇄ angefragt</span> : null}
                     {st?.declined.length ? <span className="text-rose-300 shrink-0">· ✕ abgelehnt</span> : null}
@@ -640,6 +647,7 @@ export function WishlistClient({
                 {st?.declined.map((d) => (
                   <p key={d.who} className="text-sm text-rose-300">✕ Trade-Anfrage von {d.who} abgelehnt{fmt(d.at)}</p>
                 ))}
+                <SimilarCards wishName={c.name} />
               </>
             );
           }}
