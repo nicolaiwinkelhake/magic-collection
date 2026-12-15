@@ -38,6 +38,8 @@ export const RELEASES: Release[] = [
         text: "Karten kommen nur noch aus den Sammlungen – deine Wünsche stehen oben, Karten aus Decks und Side Decks sind ausgeblendet. Statt Kürzeln steht da, ob eine Karte zum Tausch angeboten ist oder nur auf Nachfrage.",
         href: "/trades",
       },
+    ],
+  },
   {
     id: "2026-12-15c",
     date: "2026-12-15",
