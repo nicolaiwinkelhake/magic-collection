@@ -1,8 +1,8 @@
 "use client";
 
 // Reiter „Smart Match“: je Freund ein Vorschlag – du bekommst Karten von
-// deiner Wunschliste, die er hat, er bekommt Karten von seiner Wunschliste,
-// die du hast. Tauschkarten zuerst, nichts aus Decks oder Side Decks,
+// deiner Wunschliste aus dessen Sammlung, der Freund bekommt Karten von
+// dessen Wunschliste, die du hast. Tauschkarten zuerst, nichts aus Decks oder Side Decks,
 // wertmäßig ausgeglichen vorausgewählt. „Als Trade öffnen“ öffnet die
 // Trade-Ansicht mit dieser Auswahl als neuen Trade.
 import { useEffect, useMemo, useState } from "react";
