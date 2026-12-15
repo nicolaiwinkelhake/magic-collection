@@ -80,10 +80,21 @@ function nearNumber(read: string, n: string): boolean {
  * 1. teilweise gelesene Nummer (mind. 2 Ziffern), passt zu genau einem Druck
  *    bis auf eine Ziffer – oder sie ist die Ziffernfolge eines Set-Kürzels ("22" → J22)
  * 2. sonst der älteste Druck aus einer regulären Erweiterung bzw. einem Grundset
+ * Mit Kamerabild nur unter den Drucken, die ihm ähnlich sehen (gleiches Artwork,
+ * gleicher Rahmen) – sonst gewann z. B. „Legends“ mit ganz anderem Bild gegen den
+ * Masters-25-Druck, den das Foto zeigt. Bleiben dann nur Nachdrucke ohne reguläre
+ * Erweiterung, der älteste davon (The List zuletzt – das entscheidet die Symbolprüfung).
  * Liefert null, wenn nichts davon greift (dann bleibt der vermutete Druck).
  */
-export function fallbackPrint<T extends FallbackCand>(prints: T[], info?: PartialInfo | null): T | null {
+export function fallbackPrint<T extends FallbackCand>(prints: T[], info?: PartialInfo | null, camHash?: CardHash | null): T | null {
   if (prints.length < 2) return null;
+  const look = camHash ? lookAlike(prints, camHash) : null;
+  if (look) {
+    const pick = fallbackPrint(look, info);
+    if (pick) return pick;
+    const byAge = [...look].sort((a, b) => Number(a.set === "plst") - Number(b.set === "plst") || (a.releasedAt ?? "9999").localeCompare(b.releasedAt ?? "9999"));
+    return byAge[0] ?? null;
+  }
   const read = normNumber(info?.number);
   if (read.length >= 2) {
     const near = prints.filter((p) => nearNumber(read, normNumber(p.collectorNumber)));
@@ -95,6 +106,21 @@ export function fallbackPrint<T extends FallbackCand>(prints: T[], info?: Partia
     .filter((p) => p.setType && PRIMARY_SET_TYPES.has(p.setType))
     .sort((a, b) => (a.releasedAt ?? "9999").localeCompare(b.releasedAt ?? "9999"));
   return primary[0] ?? null;
+}
+
+/** Abstand (Bits), bis zu dem ein Druck dem besten noch „gleich aussieht“ */
+export const LOOK_ALIKE = 12;
+
+/**
+ * Drucke, die dem Kamerabild am ähnlichsten sehen: höchstens LOOK_ALIKE Bits schlechter
+ * als der beste. null, wenn das Bild nichts taugt (bester zu weit weg, zu wenige Fingerabdrücke).
+ */
+function lookAlike<T extends PrintCand>(prints: T[], camHash: CardHash): T[] | null {
+  const scored = prints.filter((p) => p.hash).map((p) => ({ p, d: hamming(camHash, p.hash!) }));
+  if (scored.length < 2 || scored.length < prints.length / 2) return null;
+  const best = Math.min(...scored.map((s) => s.d));
+  if (best > 72) return null;
+  return scored.filter((s) => s.d <= best + LOOK_ALIKE).map((s) => s.p);
 }
 
 /**
