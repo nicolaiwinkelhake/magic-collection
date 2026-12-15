@@ -67,6 +67,7 @@ export function TradeCardPicker({
   const wishedCount = useMemo(() => pool.filter(wanted).length, [pool, wanted]);
   const base = useMemo(() => (onlyWished ? pool.filter(wanted) : pool), [pool, wanted, onlyWished]);
   const hiddenInDecks = useMemo(() => (cards ? cards.filter((c) => !isFree(c)).length : 0), [cards]);
+  const wishedInDecks = useMemo(() => (cards && !withDecks ? cards.filter((c) => !isFree(c) && wanted(c)).length : 0), [cards, wanted, withDecks]);
   // Standard-Sortierung (Name): Wünsche und Tauschangebote oben; eine andere
   // Sortierung im Filter gilt dagegen für die ganze Liste.
   const visible = useMemo(() => {
@@ -106,7 +107,7 @@ export function TradeCardPicker({
           count={cards ? { shown: visible.length, total: pool.length } : undefined}
           extraChips={
             <>
-              {owner && wishedCount > 0 && (
+              {owner && (
                 <button
                   type="button"
                   onClick={() => {
@@ -140,8 +141,16 @@ export function TradeCardPicker({
         {hiddenInDecks > 0 && !withDecks && <p className="text-xs text-zinc-400">{hiddenInDecks} ausgeblendet, weil sie in Decks oder Side Decks stecken</p>}
         {!cards && !failed && <p className="text-sm text-zinc-400">Lade Sammlung …</p>}
         {failed && <p className="text-sm text-amber-300">{owner ? `${owner} teilt die Sammlung nicht mit dir – ohne Freigabe kannst du keine Karten von ${owner} wählen.` : "Deine Sammlung konnte nicht geladen werden."}</p>}
-        {cards && visible.length === 0 && <p className="text-sm text-zinc-400">Keine passende Karte.</p>}
-        <ul className="surface divide-y divide-white/5 overflow-hidden">
+        {cards && visible.length === 0 && (
+          <p className="text-sm text-zinc-400">
+            {onlyWished && wishedCount === 0
+              ? wishedInDecks > 0
+                ? `${owner} hat ${wishedInDecks === 1 ? "eine Karte" : `${wishedInDecks} Karten`} von deiner Wunschliste nur in Decks oder Side Decks – „Auch aus Decks“ zeigt sie.`
+                : `${owner} hat keine Karte von deiner Wunschliste.`
+              : "Keine passende Karte."}
+          </p>
+        )}
+        <ul className={`surface divide-y divide-white/5 overflow-hidden ${visible.length ? "" : "hidden"}`}>
           {visible.slice(0, limit).map((c) => {
             const n = inTrade(c.id);
             const full = n >= c.quantity;
