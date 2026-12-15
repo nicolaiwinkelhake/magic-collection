@@ -71,7 +71,7 @@ supabase/
   Preis-Fallback überall: Normal → Foil (Foil-only-Drucke) bzw. Foil → Normal.
   `for_trade` (Migration 052): Eintrag zum Tauschen freigegeben (⇄-Marke, Filter „⇄ Tausch“,
   auch in der geteilten Sammlung über `shared_collection`). `color_identity` (Migration 057):
-  Farbidentität aus dem Katalog, per Trigger bei Insert/anderem Druck gefüllt (aktuell von keinem Filter genutzt, Modus „Farbidentität“ seit 058 ersetzt).
+  Farbidentität aus dem Katalog, per Trigger bei Insert/anderem Druck gefüllt (genutzt von „Innerhalb von“ – in der Sammlung clientseitig, im Katalog seit Migration 063).
 - **folders** / **folder_entries**: Ordner als Tags (eine Karte in mehreren Ordnern).
 - **wishlist**: Wunschliste (eigene, RLS), Ordner wie Sammlung.
 - **saved_searches** (Migration 061): gespeicherte Suchen je Bereich (`scope` collection/wishlist/shared), `filters` jsonb = Filterzustand inkl. Sortierung und erweiterter Bedingungen; nur Besitzer (RLS).
@@ -101,7 +101,7 @@ supabase/
   (wer zustimmen muss – anfangs der Partner; nach `edit_trade()` mit Kartenänderung die andere Seite,
   Status wieder `pending`). accept/decline richten sich nach `awaiting_id`. `from_user_id`
   je Position bestimmt die Richtung. Preis zum Trade-Zeitpunkt wird festgehalten.
-  Migration 063: `last_change` (jsonb `{by, at, added[], removed[]}` – letzte Kartenänderung
+  Migration 064: `last_change` (jsonb `{by, at, added[], removed[]}` – letzte Kartenänderung
   aus `edit_trade()`, für „X hat geändert“ und die Markierung „neu“) und `rounds` (Runden,
   +1 je Kartenänderung). `edit_trade()` nur noch bei `pending` – vereinbarte Trades kann man
   nicht mehr ändern, nur absagen oder durchführen. Karten nur noch aus Sammlungen
@@ -140,6 +140,9 @@ supabase/
 9. **Filter mit Dynamics-Operatoren**: Farben „Enthält“ (Standard) · „Ist gleich“ ·
    „Ist ungleich“ · „Enthält nicht“ · „Innerhalb von“ (Farbidentität). Der Katalog
    bietet nur, was die RPC `catalog_browse` kann (`CATALOG_COLOR_MODES`).
+   „Farblos“ (C) ist mit Farben kombinierbar: Enthält/Ist gleich/Innerhalb von =
+   „farblos ODER passt zu den übrigen Farben“, Enthält nicht/Ist ungleich =
+   „nicht farblos UND passt“ (`colorTest`, RPC seit Migration 063).
    Reiter „Erweitert“ (`lib/advancedFilter.ts`, `components/AdvancedSearch.tsx`):
    Bedingungen Feld · Operator · Wert, alle per UND plus eine ODER-Gruppe; gilt
    zusätzlich zu „Einfach“, rein clientseitig (nicht im Katalog). Die Sortierung
@@ -304,7 +307,8 @@ pro Deck (nach Farbidentität und schwächsten Kategorien). Dazu Unit-Tests
 
 ## Änderungsprotokoll (neueste zuerst)
 
-- **2026-12-15** Trades, Schritt 1 – neue Trade-Ansicht (`components/TradeView.tsx`, Logik `lib/tradeView.ts` mit Tests): ein Trade öffnet sich ganz statt als Karte mit Knöpfen plus separatem Bearbeiten-Fenster. Statusleiste Entwurf → Verhandlung → Vereinbart → Getauscht, Hinweis „X hat geändert – du bist dran“ mit den Änderungen (+/−) aus `trades.last_change`, Bilanz-Balken, beide Kartenlisten. Bis zur Vereinbarung ändern beide: ✕/↺ an Karten, neue Karten über `TradeCardPicker` (Liste statt Raster: Wunschliste oben, dann zum Tausch angeboten; Karten, die ganz in Decks/Side Decks stecken, ausgeblendet mit Schalter). Von der anderen Seite entfernte Karten bleiben durchgestrichen sichtbar und lassen sich zurückholen. Knöpfe je Stand: senden / Gegenangebot senden / So vereinbaren / Ablehnen / Zurückziehen / Absagen / Getauscht ✓. Sprechende Verfügbarkeit („Mara bietet sie zum Tausch an“, „Nicht zum Tausch angeboten – nur auf Nachfrage“, „Steckt in deinem Deck“). Liste der Trades als kompakte Zeilen; `/trades?open=<id>` öffnet direkt. Entfernt: `TradeEditor`, Teilannahme per Häkchen, Karten per Name (`buildFromText`, `partnerEmail`). Migration 063 (`last_change`, `rounds`, `edit_trade` nur bei `pending`). Geprüft bei 360/390 px mit Beispieldaten.
+- **2026-12-15** Trades, Schritt 1 – neue Trade-Ansicht (`components/TradeView.tsx`, Logik `lib/tradeView.ts` mit Tests): ein Trade öffnet sich ganz statt als Karte mit Knöpfen plus separatem Bearbeiten-Fenster. Statusleiste Entwurf → Verhandlung → Vereinbart → Getauscht, Hinweis „X hat geändert – du bist dran“ mit den Änderungen (+/−) aus `trades.last_change`, Bilanz-Balken, beide Kartenlisten. Bis zur Vereinbarung ändern beide: ✕/↺ an Karten, neue Karten über `TradeCardPicker` (Liste statt Raster: Wunschliste oben, dann zum Tausch angeboten; Karten, die ganz in Decks/Side Decks stecken, ausgeblendet mit Schalter). Von der anderen Seite entfernte Karten bleiben durchgestrichen sichtbar und lassen sich zurückholen. Knöpfe je Stand: senden / Gegenangebot senden / So vereinbaren / Ablehnen / Zurückziehen / Absagen / Getauscht ✓. Sprechende Verfügbarkeit („Mara bietet sie zum Tausch an“, „Nicht zum Tausch angeboten – nur auf Nachfrage“, „Steckt in deinem Deck“). Liste der Trades als kompakte Zeilen; `/trades?open=<id>` öffnet direkt. Entfernt: `TradeEditor`, Teilannahme per Häkchen, Karten per Name (`buildFromText`, `partnerEmail`). Migration 064 (`last_change`, `rounds`, `edit_trade` nur bei `pending`). Geprüft bei 360/390 px mit Beispieldaten.
+- **2026-12-15** Farbfilter: „Farblos“ lässt sich mit Farben kombinieren (vorher löschte das Antippen von Farblos alle Farben und umgekehrt). Logik in `colorTest` (`lib/advancedFilter.ts`): positive Operatoren = farblos ODER Farben, negative = nicht farblos UND Farben; Farbleiste in `Filters` und `AdvancedSearch` schaltet C wie jede Farbe. Migration `063_colorless_combinable.sql` (angewendet): `catalog_browse` mit gleicher Logik; außerdem wertet `p_color_mode = 'identity'` (Innerhalb von) im Katalog jetzt die Farbidentität aus – vorher fiel es auf „genau“ zurück.
 - **2026-12-13** Chip „★ Wunschliste N“ in fremden Sammlungen: im Trade-Browser (Sammlung des Partners) und unter „Geteilt“ – zeigt nur Karten, die auf der eigenen Wunschliste stehen (Abgleich über den Namen der Vorderseite, `lib/useWishlistNames.ts`). Erscheint nur, wenn es Treffer gibt.
 - **2026-12-12** Deck-Kartenliste aufgeräumt: „Karte hinzufügen“ ist aus der Seite ins ⋯-Menü gewandert (öffnet das Eingabefeld samt „Importieren“, ✕ schließt; bei einem Deck nur mit Commander gleich offen), ebenso „Mehrere auswählen“; im Kopf der Liste stattdessen die Ansichtsumschaltung. Filter wie in der Sammlung (gemeinsame `Filters`-Komponente: Suche, Farben mit Dynamics-Operatoren, Typ, Manawert, Preis, Set, Erweitert, Sortierung; Zahlen an den Chips). Die Rollen-Chips (viel Platz) sind ein einzelner Chip „Rolle ▾“ mit Auswahlblatt. Neue Prop `exclude` an `Filters`/`AdvancedSearch` blendet Felder aus, die es nicht gibt (Deck: Seltenheit, Anzahl, Tausch, Deck, Ordner).
 - **2026-12-12** Deck-Seite: Reiter „Analyse“ und „Tuning“ zu **„Check“** zusammengelegt. Oben der Deck-Check (`DeckAnalysisClient`, bisher eigene Seite `/discover/deck/[id]` – leitet jetzt auf `/decks/[id]?tab=check` um; Kopf ohne Deckname/„Deck öffnen“, meldet Änderungen per `onChanged` → `router.refresh`). Darunter einklappbare Abschnitte (`CheckSection`): Regeln & Power-Level (Legalität, Salz, Bracket – öffnet sich beim Tippen auf das Legalitäts-Abzeichen), Combos, Baubarkeit aus der Sammlung, Weitere Kennzahlen (Rollen, Manabasis, Kurve, Scryfall-Vorschläge – Dopplungen räumt ein Folge-PR auf). Alte Reiter-Schlüssel `analysis`/`improve` führen zum Check. Entfernt: KI-Deck-Coach (`DeckCoachPanel`, `/api/decks/[id]/coach`, `lib/deckCoach.ts`, Test) und `/api/ai-results/[id]`; gespeicherte Coach-Ergebnisse in `ai_results` bleiben unangetastet.

@@ -22,7 +22,7 @@ export type Release = {
 
 export const RELEASES: Release[] = [
   {
-    id: "2026-12-15c",
+    id: "2026-12-15d",
     date: "2026-12-15",
     title: "Trades: neu verhandeln",
     items: [
@@ -37,6 +37,17 @@ export const RELEASES: Release[] = [
         title: "Nur echte Karten",
         text: "Karten kommen nur noch aus den Sammlungen – deine Wünsche stehen oben, Karten aus Decks und Side Decks sind ausgeblendet. Statt Kürzeln steht da, ob eine Karte zum Tausch angeboten ist oder nur auf Nachfrage.",
         href: "/trades",
+      },
+  {
+    id: "2026-12-15c",
+    date: "2026-12-15",
+    title: "Farblos kombinierbar",
+    items: [
+      {
+        icon: "🎨",
+        title: "Farblos plus Farben",
+        text: "Im Farbfilter lässt sich „Farblos“ jetzt mit Farben kombinieren – z. B. Rot + Farblos zeigt rote und farblose Karten zusammen. Bei „Enthält nicht“ und „Ist ungleich“ fallen farblose Karten dagegen zusätzlich heraus. Gilt in Sammlung, Decks, Katalog und der erweiterten Suche.",
+        href: "/collection",
       },
     ],
   },

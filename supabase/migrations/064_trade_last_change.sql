@@ -1,5 +1,5 @@
 -- ============================================================
--- Migration 063 – Trade-Verhandlung: letzte Änderung + Runden
+-- Migration 064 – Trade-Verhandlung: letzte Änderung + Runden
 -- Im Supabase SQL-Editor ausführen. Idempotent.
 --
 -- Die neue Trade-Ansicht zeigt, was die andere Seite zuletzt geändert hat
