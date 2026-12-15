@@ -101,6 +101,24 @@ describe("preselect", () => {
     expect(preselect(get, give)).toEqual(["g1", "tausch"]);
   });
 
+  it("nimmt lieber mehrere Tauschkarten als eine teure freie Karte", () => {
+    const get = [unit("tithe", 23.9), unit("rollick", 14.2), unit("sentinel", 9), unit("drain", 41, false), unit("will", 16.5, false), unit("signet", 3.8, false)];
+    const give = [unit("hoof", 32), unit("mox", 18.3), unit("library", 3.8, false)];
+    const sel = preselect(get, give);
+    expect(sel).toContain("tithe");
+    expect(sel).not.toContain("drain");
+    const { g, v } = sums(sel, get, give);
+    expect(Math.abs(g - v)).toBeLessThan(5);
+  });
+
+  it("bleibt bei vielen Kandidaten schnell", () => {
+    const get = Array.from({ length: 30 }, (_, i) => unit(`g${i}`, 1 + i * 1.7, i % 2 === 0));
+    const give = Array.from({ length: 30 }, (_, i) => unit(`v${i}`, 2 + i * 1.3, i % 3 === 0));
+    const t = Date.now();
+    expect(preselect(get, give).length).toBeGreaterThan(1);
+    expect(Date.now() - t).toBeLessThan(1500);
+  });
+
   it("ohne Treffer auf einer Seite keine Vorauswahl", () => {
     expect(preselect([unit("g1", 5)], [])).toEqual([]);
     expect(preselect([], [unit("v1", 5)])).toEqual([]);

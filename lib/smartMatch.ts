@@ -129,91 +129,47 @@ export function candidates<T extends MatchCard>(
 
 type Unit = { key: string; value: number; forTrade: boolean };
 
-const EPS = 0.005;
+/** So viele Kandidaten je Seite (nach Priorität) kommen für die Vorauswahl infrage */
+const POOL = 10;
 
 /**
- * Möglichst ausgeglichene Vorauswahl. Für jeden Startpunkt (je Seite die
- * ersten Kandidaten) wird gierig aufgefüllt: Die leichtere Seite bekommt die
- * Karte, die die Differenz am meisten verkleinert – zuerst unter den
- * Tauschkarten, erst dann unter freien Karten. Ist die Bilanz ausgeglichen,
- * kommen weitere Paare aus Tauschkarten dazu, solange sie es bleibt.
- * Gewinner: großer gemeinsamer Wert bei kleiner Differenz; freie Karten
- * zählen dabei nur halb.
- * Ist eine Seite leer, gibt es keine Vorauswahl.
+ * Möglichst ausgeglichene Vorauswahl. Durchsucht alle Kombinationen der
+ * ersten Kandidaten je Seite (Tauschkarten zuerst, dann teure) und nimmt die
+ * mit der besten Bewertung: großer gemeinsamer Wert, kleine Differenz;
+ * freie (nicht angebotene) Karten zählen dabei nur halb – so gewinnen
+ * Tauschkarten, freie Karten kommen nur dazu, wenn sie den Tausch spürbar
+ * besser machen. Ist eine Seite leer, gibt es keine Vorauswahl.
  */
-export function preselect(get: Unit[], give: Unit[], tolerance = 1): string[] {
+export function preselect(get: Unit[], give: Unit[]): string[] {
   if (!get.length || !give.length) return [];
   const prio = (a: Unit, b: Unit) => Number(b.forTrade) - Number(a.forTrade) || b.value - a.value;
-  const G = [...get].sort(prio);
-  const V = [...give].sort(prio);
-
-  const run = (seed: Unit, seedSide: "get" | "give") => {
-    const sel = new Set<string>([seed.key]);
-    let g = seedSide === "get" ? seed.value : 0;
-    let v = seedSide === "give" ? seed.value : 0;
-    for (let guard = 0; guard < G.length + V.length; guard++) {
-      const diff = g - v;
-      // 1) leichtere Seite auffüllen
-      if (Math.abs(diff) > EPS) {
-        const lighterGet = diff < 0;
-        const pool = (lighterGet ? G : V).filter((u) => !sel.has(u.key));
-        let pick: Unit | null = null;
-        for (const tier of [true, false]) {
-          let best: { u: Unit; d: number } | null = null;
-          for (const u of pool) {
-            if (u.forTrade !== tier) continue;
-            const d = Math.abs(lighterGet ? diff + u.value : diff - u.value);
-            if (d < Math.abs(diff) - EPS && (!best || d < best.d - EPS || (Math.abs(d - best.d) <= EPS && u.value > best.u.value))) best = { u, d };
-          }
-          if (best) {
-            pick = best.u;
-            break;
-          }
+  const G = [...get].sort(prio).slice(0, POOL);
+  const V = [...give].sort(prio).slice(0, POOL);
+  const subsets = (l: Unit[]) => {
+    const out: Array<{ mask: number; sum: number; free: number }> = [];
+    for (let mask = 1; mask < 1 << l.length; mask++) {
+      let sum = 0;
+      let free = 0;
+      for (let i = 0; i < l.length; i++)
+        if (mask & (1 << i)) {
+          sum += l[i].value;
+          if (!l[i].forTrade) free += l[i].value;
         }
-        if (pick) {
-          sel.add(pick.key);
-          if (lighterGet) g += pick.value;
-          else v += pick.value;
-          continue;
-        }
-      }
-      // 2) Paar aus Tauschkarten, das die Bilanz hält
-      const limit = Math.max(Math.abs(diff), tolerance);
-      let pair: { a: Unit; b: Unit; d: number } | null = null;
-      for (const a of G) {
-        if (sel.has(a.key) || !a.forTrade) continue;
-        for (const b of V) {
-          if (sel.has(b.key) || !b.forTrade) continue;
-          const d = Math.abs(diff + a.value - b.value);
-          if (d > limit + EPS) continue;
-          if (!pair || a.value + b.value > pair.a.value + pair.b.value + EPS || (Math.abs(a.value + b.value - pair.a.value - pair.b.value) <= EPS && d < pair.d)) pair = { a, b, d };
-        }
-      }
-      if (!pair) break;
-      sel.add(pair.a.key);
-      sel.add(pair.b.key);
-      g += pair.a.value;
-      v += pair.b.value;
+      if (sum > 0) out.push({ mask, sum, free });
     }
-    // freie (nicht angebotene) Karten zählen nur halb – Tauschkarten zuerst
-    const freeValue = [...G, ...V].filter((u) => sel.has(u.key) && !u.forTrade).reduce((s, u) => s + u.value, 0);
-    const score = 2 * Math.min(g, v) - 3 * Math.abs(g - v) - 0.5 * freeValue;
-    return { sel, score, g, v };
+    return out;
   };
-
-  const SEEDS = 10;
-  let best: ReturnType<typeof run> | null = null;
-  for (const [list, side] of [
-    [G, "get"],
-    [V, "give"],
-  ] as const) {
-    for (const seed of list.slice(0, SEEDS)) {
-      const r = run(seed, side);
-      if (!best || r.score > best.score + EPS) best = r;
+  const sg = subsets(G);
+  const sv = subsets(V);
+  let best: { a: number; b: number; score: number } | null = null;
+  for (const a of sg)
+    for (const b of sv) {
+      const score = 2 * Math.min(a.sum, b.sum) - 3 * Math.abs(a.sum - b.sum) - 0.5 * (a.free + b.free);
+      if (!best || score > best.score + 1e-9) best = { a: a.mask, b: b.mask, score };
     }
-  }
-  if (!best || best.g <= 0 || best.v <= 0) return [];
-  return [...G, ...V].filter((u) => best!.sel.has(u.key)).map((u) => u.key);
+  if (!best || best.score <= 0) return [];
+  const pick = best;
+  return [...G.filter((_, i) => pick.a & (1 << i)), ...V.filter((_, i) => pick.b & (1 << i))].map((u) => u.key);
 }
 
 /** Vorschlag für einen Freund */

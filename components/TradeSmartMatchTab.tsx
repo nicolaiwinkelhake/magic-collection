@@ -8,32 +8,25 @@
 import { useEffect, useMemo, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { formatEur } from "@/lib/format";
-import { showToast } from "@/lib/dialogs";
 import { balance, genitive } from "@/lib/tradeView";
 import { selectionBasket, selectionSums, type Candidate } from "@/lib/smartMatch";
 import { loadSmartMatches, type FriendMatch } from "@/lib/smartMatchData";
 import { TONE_CLS, type PickableCard } from "@/components/TradeCardPicker";
-import { TradeView } from "@/components/TradeView";
 import type { Basket } from "@/lib/tradeBasket";
 
 const SHOW = 6;
 
-export function TradeSmartMatchTab({
-  currentUserId,
-  friends,
-  onSaved,
-}: {
+export type SmartMatchProps = {
   currentUserId: string;
   friends: Array<{ id: string; name: string }>;
-  /** nach dem Senden eines Trades (z. B. zum Reiter „Verhandlungen“ wechseln) */
-  onSaved?: (msg: string) => void;
-}) {
-  const router = useRouter();
+  /** Neuen Trade mit einem Freund öffnen, vorbefüllt (Karten, die man bekommt bzw. gibt) */
+  onOpenTrade: (partner: { id: string; name: string }, receive?: Basket, give?: Basket) => void;
+};
+
+export function TradeSmartMatchTab({ currentUserId, friends, onOpenTrade }: SmartMatchProps) {
   const [rows, setRows] = useState<FriendMatch[] | null>(null);
   const [failed, setFailed] = useState(false);
-  const [open, setOpen] = useState<{ partner: { id: string; name: string }; give: Basket; receive: Basket } | null>(null);
   const friendKey = friends.map((f) => f.id).join(",");
 
   useEffect(() => {
@@ -78,30 +71,12 @@ export function TradeSmartMatchTab({
         </p>
       )}
       {hits.map((r, i) => (
-        <MatchCard key={r.friend.id} row={r} defaultOpen={i === 0} onOpen={(give, receive) => setOpen({ partner: r.friend, give, receive })} />
+        <MatchCard key={r.friend.id} row={r} defaultOpen={i === 0} onOpen={(give, receive) => onOpenTrade(r.friend, receive, give)} />
       ))}
       {none.length > 0 && hits.length > 0 && (
         <p className="text-xs text-zinc-500">Ohne Treffer: {none.map((r) => r.friend.name).join(", ")}</p>
       )}
 
-      {open && (
-        <TradeView
-          key={`smart-${open.partner.id}`}
-          currentUserId={currentUserId}
-          partner={open.partner}
-          trade={null}
-          initialGive={open.give}
-          initialReceive={open.receive}
-          onClose={() => setOpen(null)}
-          onRespond={async () => false}
-          onSaved={(msg) => {
-            setOpen(null);
-            if (onSaved) onSaved(msg);
-            else showToast(msg);
-            router.refresh();
-          }}
-        />
-      )}
     </div>
   );
 }
@@ -160,6 +135,9 @@ function MatchCard({ row, defaultOpen, onOpen }: { row: FriendMatch; defaultOpen
             <div className="bg-indigo-500" style={{ width: `${bal.getPct}%` }} />
             <div className="bg-amber-500" style={{ width: `${100 - bal.getPct}%` }} />
           </div>
+          {s.selected.length === 0 && s.get.length > 0 && s.give.length > 0 && (
+            <p className="text-xs text-amber-300">Kein ausgeglichener Vorschlag möglich – die Werte liegen zu weit auseinander. Wähle selbst aus.</p>
+          )}
           <p className="text-xs text-zinc-400">
             Vorausgewählt ist ein möglichst ausgeglichener Tausch. Zuerst Karten, die zum Tausch angeboten sind, danach Karten, die in keinem Deck stecken. Nichts aus Decks oder Side Decks.
           </p>
