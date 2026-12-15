@@ -22,6 +22,25 @@ export type Release = {
 
 export const RELEASES: Release[] = [
   {
+    id: "2026-12-15e",
+    date: "2026-12-15",
+    title: "Trades: von deinen Wünschen aus",
+    items: [
+      {
+        icon: "★",
+        title: "Meine Wünsche",
+        text: "Trades starten jetzt bei deiner Wunschliste: Zu jedem Wunsch siehst du, welche Freunde die Karte haben – zum Tausch markiert, frei in der Sammlung, in einem Deck oder im Side Deck. Antippen legt die Karte in einen Entwurf für diesen Freund; ein Tipp auf den Entwurf öffnet den fertigen Trade.",
+        href: "/trades?tab=wishes",
+      },
+      {
+        icon: "🤝",
+        title: "Verhandlungen",
+        text: "Deine laufenden, vereinbarten und erledigten Trades findest du im Reiter „Verhandlungen“.",
+        href: "/trades?tab=deals",
+      },
+    ],
+  },
+  {
     id: "2026-12-15d",
     date: "2026-12-15",
     title: "Trades: neu verhandeln",
