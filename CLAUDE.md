@@ -13,6 +13,7 @@ Antworten und UI-Texte auf Deutsch.
   (Datenmodell, Backlog, Entscheidungen). Die Aktualisierung gehört in denselben PR.
 - **Ablauf:** Ein PR je Feature, nach grüner CI selbst mergen. Migrationen selbst
   anwenden (rückwärts-inkompatible erst direkt vor dem Merge).
-- **Neuigkeiten:** Sichtbare Neuerungen bekommen einen Eintrag in `lib/releaseNotes.ts`.
+- **Neuigkeiten:** Jede Änderung – auch reine Fehlerkorrekturen – bekommt einen
+  Eintrag in `lib/releaseNotes.ts`.
 - **Datenschutz:** Keine E-Mail-Adressen in Skripten/Anfragen; Nutzer per ID ansprechen.
 - **Vor unumkehrbarem Löschen von Daten** kurz Bescheid geben.

@@ -2,8 +2,8 @@
 //
 // Pflege: Bei jedem Deploy mit sichtbaren Neuerungen oben einen Eintrag
 // ergänzen (neue id = Datum, bei mehreren am Tag "2026-11-18b"). Nur der
-// neueste Eintrag erscheint nach dem Update einmal als Fenster; reine
-// Fehlerkorrekturen brauchen keinen Eintrag.
+// neueste Eintrag erscheint nach dem Update einmal als Fenster. Auch
+// Fehlerkorrekturen bekommen immer einen Eintrag.
 
 export type ReleaseItem = {
   icon: string;
@@ -21,6 +21,19 @@ export type Release = {
 };
 
 export const RELEASES: Release[] = [
+  {
+    id: "2026-12-15i",
+    date: "2026-12-15",
+    title: "Wunschliste-Filter im Trade immer da",
+    items: [
+      {
+        icon: "★",
+        title: "„★ Wunschliste“ beim Karten-Wählen",
+        text: "Wählst du im Trade Karten aus der Sammlung eines Freundes, steht der Filter „★ Wunschliste“ jetzt immer da – vorher fehlte er, wenn keine freie Karte passte. Findet er nichts, steht dabei, ob deine Wünsche dort nur in Decks stecken („Auch aus Decks“ zeigt sie) oder gar nicht vorhanden sind.",
+        href: "/trades",
+      },
+    ],
+  },
   {
     id: "2026-12-15h",
     date: "2026-12-15",
