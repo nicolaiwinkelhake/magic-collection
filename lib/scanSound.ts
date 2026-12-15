@@ -51,6 +51,16 @@ async function load(c: AudioContext) {
   );
 }
 
+/** Töne schon beim Öffnen der Scanner-Seite laden (braucht keinen Tipp; abspielen erst nach unlock). */
+export function preloadScanSound() {
+  try {
+    ctx ??= new AudioContext();
+    loading ??= load(ctx);
+  } catch {
+    // ohne Ton weiter
+  }
+}
+
 /** Beim Tippen auf „Scanner starten“ aufrufen: Tonausgabe freischalten und Töne laden. */
 export function unlockScanSound() {
   try {
@@ -79,8 +89,16 @@ export function releaseScanSound() {
   }
 }
 
-/** Ton abspielen (geladen → Klang, sonst kurzer Ersatzton). */
+/** Ton abspielen. Lädt er noch, kurz darauf warten; sonst kurzer Ersatzton. */
 export function playScanTone(tone: ScanTone) {
+  if (!buffers.has(tone) && loading) {
+    void Promise.race([loading, new Promise((r) => setTimeout(r, 600))]).then(() => playNow(tone));
+    return;
+  }
+  playNow(tone);
+}
+
+function playNow(tone: ScanTone) {
   try {
     ctx ??= new AudioContext();
     if (ctx.state === "suspended") void ctx.resume();
