@@ -22,6 +22,19 @@ export type Release = {
 
 export const RELEASES: Release[] = [
   {
+    id: "2026-12-15k",
+    date: "2026-12-15",
+    title: "Karten im Trade wieder abwählen",
+    items: [
+      {
+        icon: "↩️",
+        title: "Abwählen und ansehen beim Karten-Wählen",
+        text: "Beim Wählen von Karten für einen Trade zeigt eine gewählte Karte jetzt „✕ 1 +“ – damit nimmst du sie wieder heraus oder legst weitere Exemplare dazu. Ein Tipp auf Bild oder Name öffnet die Kartenansicht; auch dort kannst du sie wählen oder abwählen.",
+        href: "/trades",
+      },
+    ],
+  },
+  {
     id: "2026-12-15j",
     date: "2026-12-15",
     title: "Neue Karten im Trade ansehen",
