@@ -29,7 +29,7 @@ export const RELEASES: Release[] = [
       {
         icon: "🖼️",
         title: "Bilderkennung",
-        text: "Einmal im Scanner „Bilderkennung laden“ (ca. 36 MB, am besten im WLAN): Danach erkennt der Scanner Karten auch am Artwork, wenn der Name nicht lesbar ist – bei Glanz, Folie oder wenig Licht. Bild und gelesener Text werden gegeneinander geprüft, damit keine falsche Karte im Stapel landet.",
+        text: "Beim Öffnen des Scanners wird die Bilderkennung einmalig angeboten (ca. 36 MB, am besten im WLAN) – scannen geht schon, während sie lädt. Danach erkennt der Scanner Karten auch am Artwork, wenn der Name nicht lesbar ist – bei Glanz, Folie oder wenig Licht. Bild und gelesener Text werden gegeneinander geprüft, damit keine falsche Karte im Stapel landet.",
         href: "/scan",
       },
       {

@@ -250,6 +250,13 @@ export function ScanClient({
       off = true;
     };
   }, []);
+  // Beim Öffnen des Scanners das Paket anbieten (wie bei Kartenscanner-Apps); „Ohne“ gilt für diesen Besuch
+  const [packAsk, setPackAsk] = useState(false);
+  const packLaterRef = useRef(false);
+  function openScanner() {
+    if ((pack.state === "offer" || pack.state === "error") && !packLaterRef.current) setPackAsk(true);
+    else void startCamera();
+  }
   async function downloadPack() {
     setPack((p) => ({ ...p, state: "loading", progress: 0 }));
     const ok = await loadScanPack((progress) => setPack((p) => ({ ...p, progress })));
@@ -1209,6 +1216,47 @@ export function ScanClient({
       <p className="text-xs text-emerald-400">✓ Bilderkennung aktiv</p>
     ) : null;
 
+  const packSheet = packAsk && (
+    <div className="fixed inset-0 z-[100] flex items-end sm:items-center justify-center bg-black/70" role="dialog" aria-modal="true" aria-label="Bilderkennung laden" onClick={() => setPackAsk(false)}>
+      <div
+        onClick={(e) => e.stopPropagation()}
+        className="w-full sm:max-w-md rounded-t-[2rem] sm:rounded-3xl bg-zinc-900 border border-white/10 px-5 pt-2.5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] sm:pb-5 space-y-4 animate-[sheet_280ms_cubic-bezier(.2,.8,.2,1)] sm:animate-none"
+      >
+        <div className="mx-auto h-1.5 w-10 rounded-full bg-white/15 sm:hidden" aria-hidden />
+        <div className="space-y-1.5 pt-1">
+          <h2 className="text-lg font-semibold leading-snug">Bilderkennung laden?</h2>
+          <p className="text-sm text-zinc-400">
+            Der Scanner erkennt Karten dann auch am Bild – wenn der Name nicht lesbar ist (Glanz, Folie, wenig Licht) – und bestimmt den Druck schneller.
+            Einmalig{pack.mb ? ` ca.\u00a0${pack.mb}\u00a0MB` : ""}, danach auf dem Gerät gespeichert. Du kannst sofort scannen, während es lädt.
+          </p>
+          {pack.state === "error" && <p className="text-sm text-amber-400">Letztes Laden hat nicht geklappt – Verbindung prüfen.</p>}
+        </div>
+        <div className="space-y-2">
+          <button
+            onClick={() => {
+              setPackAsk(false);
+              void downloadPack();
+              void startCamera();
+            }}
+            className="w-full rounded-xl bg-indigo-500 hover:bg-indigo-400 text-white font-semibold py-3"
+          >
+            Laden und Scanner starten
+          </button>
+          <button
+            onClick={() => {
+              setPackAsk(false);
+              packLaterRef.current = true;
+              void startCamera();
+            }}
+            className="btn-ghost w-full"
+          >
+            Ohne Bilderkennung starten
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+
   const saveBar = (
     <div className="space-y-2">
       {saving && (
@@ -1233,6 +1281,7 @@ export function ScanClient({
 
   return (
     <main className="page max-w-lg">
+      {packSheet}
       {cleanupNames && <WishlistCleanup names={cleanupNames} onDone={() => { setCleanupNames(null); router.refresh(); }} />}
       <PageHeader
         title="Scannen"
@@ -1242,7 +1291,7 @@ export function ScanClient({
       {targetCard}
 
       <button
-        onClick={startCamera}
+        onClick={openScanner}
         className="group relative w-full overflow-hidden rounded-3xl p-5 text-left bg-gradient-to-br from-indigo-500 via-indigo-600 to-fuchsia-600 shadow-glow ring-1 ring-inset ring-white/20"
       >
         <span className="pointer-events-none absolute -right-8 -top-10 h-40 w-40 rounded-full bg-white/15 blur-2xl" aria-hidden />
@@ -1397,9 +1446,15 @@ export function ScanClient({
               )}
             </div>
 
-            {/* Hinweis bei wenig Licht */}
+            {/* Hinweise oben: Bilderkennung lädt, wenig Licht */}
+            <div className="absolute top-[calc(4rem+env(safe-area-inset-top))] inset-x-0 flex flex-col items-center gap-2 px-3 pointer-events-none">
+            {pack.state === "loading" && (
+              <p className="flex items-center gap-2 rounded-full bg-indigo-500/95 text-white text-xs font-medium px-3 py-1.5 shadow tabular-nums" role="status">
+                Bilderkennung lädt … {pack.progress > 0 && pack.progress < 1 ? `${Math.round(pack.progress * 100)} %` : ""}
+              </p>
+            )}
             {dim && prefs.auto && !torch && (
-              <div className="absolute top-[calc(4rem+env(safe-area-inset-top))] inset-x-0 flex justify-center px-3 pointer-events-none">
+              <div className="flex justify-center">
                 <p className="pointer-events-auto flex items-center gap-2 rounded-full bg-amber-300/95 text-zinc-900 text-xs font-medium px-3 py-1.5 shadow" role="status">
                   Wenig Licht – Karte wird doppelt geprüft
                   {torch != null && (
@@ -1410,6 +1465,7 @@ export function ScanClient({
                 </p>
               </div>
             )}
+            </div>
 
             {/* Statuszeile über dem unteren Bereich */}
             <div className="absolute bottom-2 inset-x-0 px-3 flex flex-col items-center gap-2">
