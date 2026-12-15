@@ -17,6 +17,7 @@ import { deckUsage, copiesInDecks, fromUsageRows, loadDeckUsageRows } from "@/li
 import { buildOwnIndex, ownedFor } from "@/lib/ownedMatch";
 import { useWishlistNames, wishKey } from "@/lib/useWishlistNames";
 import {
+  PICK_COLS,
   TRADE_STEPS,
   availability,
   balance,
@@ -63,7 +64,7 @@ export type TradeRecord = {
 
 type Action = "accept" | "complete" | "decline" | "delete";
 
-const COLS = "id, scryfall_id, name, name_de, image_url, foil, quantity, price_eur, price_eur_foil, set_code, for_trade";
+const COLS = PICK_COLS;
 
 /** Sammlung + Deck-Belegung je Eintrag laden (eigene per RLS, Partner über Freigabe) */
 async function loadCollection(owner: string | null, partnerId: string): Promise<PickableCard[]> {

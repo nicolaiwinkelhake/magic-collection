@@ -3,11 +3,14 @@
 // Karten für einen Trade auswählen – aus der eigenen Sammlung oder der des
 // Partners. Nur Karten, die wirklich in der Sammlung liegen. Gesuchte Karten
 // (Wunschliste) stehen oben, danach zum Tausch angebotene; Karten, die
-// komplett in Decks oder Side Decks stecken, sind ausgeblendet.
-import { useMemo, useState } from "react";
+// komplett in Decks oder Side Decks stecken, sind ausgeblendet. Suche und
+// Filter wie in der Sammlung, dazu der Kurzfilter „★ Wunschliste“.
+import { useCallback, useMemo, useState } from "react";
 import Image from "next/image";
 import { formatEur } from "@/lib/format";
-import { availability, pickOrder } from "@/lib/tradeView";
+import { availability, isFree, pickOrder } from "@/lib/tradeView";
+import { Filters, type FilterState } from "@/components/Filters";
+import { DEFAULT_FILTERS, filterAndSortCards, isDesc, setCodes } from "@/lib/cardFilters";
 import type { Basket, BasketCard } from "@/lib/tradeBasket";
 import { haptic } from "@/lib/haptics";
 import { chipCls } from "@/components/ui/FilterKit";
@@ -16,7 +19,14 @@ export type PickableCard = BasketCard & {
   scryfall_id: string | null;
   set_code: string | null;
   name_de?: string | null;
-  for_trade?: boolean | null;
+  for_trade?: boolean;
+  rarity: string | null;
+  type_line: string | null;
+  colors: string[] | null;
+  color_identity?: string[] | null;
+  cmc: number | null;
+  oracle_text?: string | null;
+  created_at?: string | null;
   /** Exemplare in Decks/Side Decks (inkl. Testdecks) */
   inDecks?: number;
 };
@@ -49,15 +59,22 @@ export function TradeCardPicker({
   onAdd: (c: PickableCard) => void;
   onClose: () => void;
 }) {
-  const [q, setQ] = useState("");
+  const [filters, setFilters] = useState<FilterState>({ ...DEFAULT_FILTERS, sort: "name" });
   const [withDecks, setWithDecks] = useState(false);
+  const [onlyWished, setOnlyWished] = useState(false);
   const [limit, setLimit] = useState(PAGE);
-  const all = useMemo(() => (cards ? pickOrder(cards, wanted, withDecks) : []), [cards, wanted, withDecks]);
-  const hiddenInDecks = useMemo(() => (cards ? cards.length - pickOrder(cards, wanted, false).length : 0), [cards, wanted]);
+  const pool = useMemo(() => (cards ? (withDecks ? cards : cards.filter(isFree)) : []), [cards, withDecks]);
+  const wishedCount = useMemo(() => pool.filter(wanted).length, [pool, wanted]);
+  const base = useMemo(() => (onlyWished ? pool.filter(wanted) : pool), [pool, wanted, onlyWished]);
+  const hiddenInDecks = useMemo(() => (cards ? cards.filter((c) => !isFree(c)).length : 0), [cards]);
+  // Standard-Sortierung (Name): Wünsche und Tauschangebote oben; eine andere
+  // Sortierung im Filter gilt dagegen für die ganze Liste.
   const visible = useMemo(() => {
-    const s = q.trim().toLowerCase();
-    return s.length < 2 ? all : all.filter((c) => c.name.toLowerCase().includes(s) || c.name_de?.toLowerCase().includes(s));
-  }, [all, q]);
+    const list = filterAndSortCards(base, filters);
+    return filters.sort === "name" && !isDesc(filters) ? pickOrder(list, wanted, true, true) : list;
+  }, [base, filters, wanted]);
+  const facetCount = useCallback((s: FilterState) => filterAndSortCards(base, s).length, [base]);
+  const sets = useMemo(() => (cards ? setCodes(cards) : []), [cards]);
   const inTrade = (id: string) => basket.find((b) => b.card.id === id)?.qty ?? 0;
   const total = basket.reduce((n, b) => n + b.qty, 0);
 
@@ -74,15 +91,53 @@ export function TradeCardPicker({
       </div>
 
       <div className="flex-1 overflow-y-auto px-4 py-3 space-y-3">
-        <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Karte suchen …" aria-label="Karte suchen" className="input" />
-        {hiddenInDecks > 0 && (
-          <div className="flex flex-wrap items-center gap-2">
-            <button type="button" onClick={() => setWithDecks((v) => !v)} aria-pressed={withDecks} className={chipCls(withDecks)}>
-              <span className="truncate">Auch Karten aus Decks</span> <span className="tabular-nums text-zinc-400">{hiddenInDecks}</span>
-            </button>
-            {!withDecks && <span className="text-xs text-zinc-400">{hiddenInDecks} ausgeblendet, weil sie in Decks oder Side Decks stecken</span>}
-          </div>
-        )}
+        <Filters
+          state={filters}
+          onChange={(f) => {
+            setFilters(f);
+            setLimit(PAGE);
+          }}
+          sets={sets}
+          tradeFilter
+          dupesFilter
+          groupable={false}
+          facetCount={facetCount}
+          advanced
+          count={cards ? { shown: visible.length, total: pool.length } : undefined}
+          extraChips={
+            <>
+              {owner && wishedCount > 0 && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setOnlyWished((v) => !v);
+                    setLimit(PAGE);
+                  }}
+                  aria-pressed={onlyWished}
+                  title="Nur Karten, die auf deiner Wunschliste stehen"
+                  className={`hit relative max-w-full ${chipCls(onlyWished)}`}
+                >
+                  <span className="truncate">★ Wunschliste</span> <span className="tabular-nums text-zinc-400">{wishedCount}</span>
+                </button>
+              )}
+              {hiddenInDecks > 0 && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setWithDecks((v) => !v);
+                    setLimit(PAGE);
+                  }}
+                  aria-pressed={withDecks}
+                  title={withDecks ? undefined : `${hiddenInDecks} ausgeblendet, weil sie in Decks oder Side Decks stecken`}
+                  className={`hit relative max-w-full ${chipCls(withDecks)}`}
+                >
+                  <span className="truncate">Auch aus Decks</span> <span className="tabular-nums text-zinc-400">{hiddenInDecks}</span>
+                </button>
+              )}
+            </>
+          }
+        />
+        {hiddenInDecks > 0 && !withDecks && <p className="text-xs text-zinc-400">{hiddenInDecks} ausgeblendet, weil sie in Decks oder Side Decks stecken</p>}
         {!cards && !failed && <p className="text-sm text-zinc-400">Lade Sammlung …</p>}
         {failed && <p className="text-sm text-amber-300">{owner ? `${owner} teilt die Sammlung nicht mit dir – ohne Freigabe kannst du keine Karten von ${owner} wählen.` : "Deine Sammlung konnte nicht geladen werden."}</p>}
         {cards && visible.length === 0 && <p className="text-sm text-zinc-400">Keine passende Karte.</p>}
