@@ -60,10 +60,10 @@ export async function middleware(request: NextRequest) {
 export const config = {
   matcher: [
     // Ohne Login-Prüfung: ocr/ (Texterkennungs-Dateien), data/ (Namenslisten),
-    // scan-data/ und ml/ (Scanner-Datenpaket und Bildmodell, öffentliche Kartendaten),
+    // scan-data/ und ml/ (Scanner-Datenpaket und Bildmodell, öffentliche Kartendaten), sounds/,
     // App-Manifest, Service Worker und Offline-Seite – sonst bekommt der
     // Browser beim "Zum Home-Bildschirm" eine Weiterleitung statt des Manifests
     // (falsches/kein Symbol, App startet ohne Offline-Unterstützung).
-    "/((?!_next/static|_next/image|ocr/|data/|scan-data/|ml/|manifest\\.webmanifest|sw\\.js|offline\\.html|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp|woff2)$).*)",
+    "/((?!_next/static|_next/image|ocr/|data/|scan-data/|ml/|sounds/|manifest\\.webmanifest|sw\\.js|offline\\.html|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp|woff2)$).*)",
   ],
 };

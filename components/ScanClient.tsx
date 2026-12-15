@@ -54,6 +54,7 @@ import { PageHeader } from "@/components/ui/PageHeader";
 import { CardSearch } from "@/components/CardSearch";
 import { cardCrop, printInfo, rememberAttempt, reportScan, type Attempt, type ReportKind } from "@/lib/scanReports";
 import { imageChoice, packStrip, type ArtHit } from "@/lib/scanPack";
+import { playScanTone, releaseScanSound, toneForPrice, toneRank, unlockScanSound, type ScanTone } from "@/lib/scanSound";
 import { cardForImage, imageReady, loadScanPack, packCached, packIfReady, packSizeMb, recognizeImage } from "@/lib/scanPackClient";
 import { printMatchesRead } from "@/lib/scryfallDirect";
 
@@ -76,6 +77,8 @@ const MAX_MISSES = 4;
 const THUMB_W = 32;
 const THUMB_H = 45;
 const MAX_HASH_PRINTS = 40;
+/** So lange auf den Preis warten, bevor bei sofort bestätigten Karten der normale Ton kommt */
+const TONE_WAIT_MS = 900;
 
 // Treffer und Bild-Fingerabdrücke je Sitzung merken (gleiche Karte erneut = sofort)
 const resolveCache = new Map<string, ScanMatch | null>();
@@ -126,23 +129,6 @@ function save(key: string, value: unknown) {
 }
 
 // Kurzer Bestätigungston (ohne Audiodatei).
-let audioCtx: AudioContext | null = null;
-function beep(ok = true) {
-  try {
-    audioCtx ??= new AudioContext();
-    const osc = audioCtx.createOscillator();
-    const gain = audioCtx.createGain();
-    osc.frequency.value = ok ? 1046 : 330;
-    gain.gain.setValueAtTime(0.12, audioCtx.currentTime);
-    gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.12);
-    osc.connect(gain).connect(audioCtx.destination);
-    osc.start();
-    osc.stop(audioCtx.currentTime + 0.12);
-  } catch {
-    // ohne Ton weiter
-  }
-}
-
 export function ScanClient({
   decks,
   folders = [],
@@ -233,6 +219,17 @@ export function ScanClient({
     }
     setPrefs(p);
   }, [decks, folders]);
+  // offene Töne sofort bestätigter Karten (Schlüssel → Zeitgeber, schon gespielter Ton)
+  const pendingToneRef = useRef(new Map<string, { played: ScanTone | null; timer: number }>());
+  // Seite verlassen: Tonausgabe wieder normal (Lautlos-Schalter gilt), offene Töne verwerfen
+  useEffect(() => {
+    const tones = pendingToneRef.current;
+    return () => {
+      tones.forEach((e) => window.clearTimeout(e.timer));
+      tones.clear();
+      releaseScanSound();
+    };
+  }, []);
   // Scanner-Datenpaket: liegt es schon im Gerätespeicher, still laden; sonst anbieten
   useEffect(() => {
     let off = false;
@@ -339,6 +336,8 @@ export function ScanClient({
 
   async function startCamera() {
     setCameraError(null);
+    // im Tipp auf „Scanner starten“: Töne freischalten (iPhone), auch bei Lautlos
+    if (prefsRef.current.sound) unlockScanSound();
     try {
       const stream = await navigator.mediaDevices.getUserMedia({
         video: { facingMode: { ideal: "environment" }, width: { ideal: 1920 }, height: { ideal: 1080 } },
@@ -361,6 +360,7 @@ export function ScanClient({
     streamRef.current = null;
     setCameraOn(false);
     setTorch(null);
+    releaseScanSound();
   }
 
   async function toggleTorch() {
@@ -505,8 +505,28 @@ export function ScanClient({
     setStatus(null);
     setFlash("ok");
     setTimeout(() => setFlash(null), 450);
-    if (prefsRef.current.sound) beep(true);
     buzz(40);
+  }
+
+  // Ton nach Kartenwert. Bei sofort bestätigten Karten ist der Preis noch nicht da:
+  // kurz warten; kommt er nicht rechtzeitig, erst der normale Ton und – ist die Karte
+  // mehr wert – der bessere hinterher.
+  function toneLater(key: string) {
+    if (!prefsRef.current.sound) return;
+    const e: { played: ScanTone | null; timer: number } = { played: null, timer: 0 };
+    e.timer = window.setTimeout(() => {
+      e.played = "normal";
+      playScanTone("normal");
+    }, TONE_WAIT_MS);
+    pendingToneRef.current.set(key, e);
+  }
+  function toneResolved(key: string, match: ScanMatch | null, foil: boolean) {
+    const e = pendingToneRef.current.get(key);
+    if (!e) return;
+    pendingToneRef.current.delete(key);
+    window.clearTimeout(e.timer);
+    const tone = match ? toneForPrice(match, foil) : "normal";
+    if (!e.played || toneRank(tone) > toneRank(e.played)) playScanTone(tone);
   }
 
   // Name sicher erkannt: sofort auf den Stapel, Druck/Preis im Hintergrund.
@@ -521,6 +541,7 @@ export function ScanClient({
     setStack((s) => addPending(s, name, foil, Date.now(), key).stack);
     if (german) markGerman(key);
     feedbackOk();
+    toneLater(key);
     void finishPending(key, name, info, readNames, camHash, foil, listRegion);
     return key;
   }
@@ -540,6 +561,7 @@ export function ScanClient({
     scanLog(`pending_resolved ${match ? match.name : "-"}`);
     const keep = match && !match.exact && camHash ? Array.from(camHash) : undefined;
     setStack((s) => (match ? resolvePending(s, key, match, keep) : failPending(s, key)));
+    toneResolved(key, match, foil);
     // erst den Druck bestimmen, dann „The List“ prüfen (sonst überschreiben sich beide)
     if (match && !match.exact && camHash) void refinePrint(match, camHash, key, info, listRegion);
     else if (match) void checkList(key, match, info, listRegion);
@@ -556,7 +578,7 @@ export function ScanClient({
     setStatus(null);
     setFlash("ok");
     setTimeout(() => setFlash(null), 450);
-    if (prefsRef.current.sound) beep(true);
+    if (prefsRef.current.sound) playScanTone(toneForPrice(match, foil));
     buzz(40);
     return key;
   }
@@ -773,7 +795,7 @@ export function ScanClient({
         const hits = await imageHits;
         if (hits?.length) setSuggestions(hits.slice(0, 5).map((h) => h.name));
         setStatus(readName ? `Keine Karte für „${readName}“ gefunden – Namen korrigieren oder Vorschlag antippen.` : "Kein Name erkannt – Karte gerade in den Rahmen legen.");
-        if (prefsRef.current.sound) beep(false);
+        if (prefsRef.current.sound) playScanTone("fehler");
       }
       return false;
     } catch {
@@ -866,7 +888,7 @@ export function ScanClient({
             const miss = lastAttemptRef.current;
             if (prefsRef.current.learn && miss) void reportScan("miss", { read: miss.read, image: miss.image });
             setStatus("Nicht erkannt – Karte ausrichten, Licht verbessern oder Auslöser/Namen nutzen.");
-            if (prefsRef.current.sound) beep(false);
+            if (prefsRef.current.sound) playScanTone("fehler");
           }
         }
       }
@@ -1492,7 +1514,14 @@ export function ScanClient({
               <div className="flex items-center gap-2">
                 <Toggle on={prefs.auto} onClick={() => setPrefs((p) => ({ ...p, auto: !p.auto }))} label="Auto" />
                 <Toggle on={prefs.foil} onClick={() => setPrefs((p) => ({ ...p, foil: !p.foil }))} label="Foil" />
-                <Toggle on={prefs.sound} onClick={() => setPrefs((p) => ({ ...p, sound: !p.sound }))} label="Ton" />
+                <Toggle
+                  on={prefs.sound}
+                  onClick={() => {
+                    if (!prefs.sound) unlockScanSound();
+                    setPrefs((p) => ({ ...p, sound: !p.sound }));
+                  }}
+                  label="Ton"
+                />
                 <Toggle
                   on={prefs.german}
                   onClick={() =>
