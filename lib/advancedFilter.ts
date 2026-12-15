@@ -136,14 +136,20 @@ export type AdvContext<T extends AdvCard = AdvCard> = {
   deckIdsOf?: Record<string, string[]>;
 };
 
-/** Farben vergleichen. „Farblos“ (C) steht für Karten ohne Farbe. */
+/**
+ * Farben vergleichen. „Farblos“ (C) steht für Karten ohne Farbe und lässt sich
+ * mit Farben kombinieren: bei Ist gleich/Enthält/Innerhalb von gilt „farblos
+ * ODER passt zu den Farben“, bei Ist ungleich/Ohne „nicht farblos UND passt“.
+ */
 export function colorTest(own: string[], wanted: string[], op: AdvOp): boolean {
   if (!wanted.length) return true;
-  const set = new Set(own);
   if (wanted.includes("C")) {
     const colorless = own.length === 0;
-    return op === "notContains" || op === "ne" ? !colorless : colorless;
+    const rest = wanted.filter((c) => c !== "C");
+    if (op === "notContains" || op === "ne") return !colorless && colorTest(own, rest, op);
+    return colorless || (rest.length > 0 && colorTest(own, rest, op));
   }
+  const set = new Set(own);
   const exact = set.size === wanted.length && wanted.every((c) => set.has(c));
   switch (op) {
     case "contains":
