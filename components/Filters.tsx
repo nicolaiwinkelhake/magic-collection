@@ -123,12 +123,8 @@ export function Filters({
   const desc = isDesc(state);
 
   function toggleColor(code: string) {
-    // Farblos (C) schließt Farben aus – und umgekehrt
-    const colors = state.colors.includes(code)
-      ? state.colors.filter((c) => c !== code)
-      : code === "C"
-        ? ["C"]
-        : [...state.colors.filter((c) => c !== "C"), code];
+    // Farblos (C) lässt sich mit Farben kombinieren (z. B. Rot + Farblos)
+    const colors = toggle(state.colors, code);
     set({ colors });
   }
 

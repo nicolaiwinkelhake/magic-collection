@@ -97,6 +97,17 @@ describe("Filter-Blatt", () => {
     expect(names({ colors: ["G"], colorMode: "notequal" })).toEqual(["Atraxa", "Golos", "Lightning Bolt", "Sol Ring"]);
   });
 
+  it("Farblos lässt sich mit Farben kombinieren", () => {
+    // Enthält/Ist gleich: farblos ODER passt zu den Farben
+    expect(names({ colors: ["R", "C"], colorMode: "contains" })).toEqual(["Golos", "Lightning Bolt", "Sol Ring"]);
+    expect(names({ colors: ["G", "C"], colorMode: "exact" })).toEqual(["Birds of Paradise", "Birds of Paradise", "Golos", "Sol Ring"]);
+    // Ohne/Ist ungleich: nicht farblos UND passt
+    expect(names({ colors: ["G", "C"], colorMode: "without" })).toEqual(["Lightning Bolt"]);
+    expect(names({ colors: ["G", "C"], colorMode: "notequal" })).toEqual(["Atraxa", "Lightning Bolt"]);
+    // Innerhalb von: farblose sind ohnehin dabei
+    expect(names({ colors: ["R", "C"], colorMode: "identity" })).toEqual(["Lightning Bolt", "Sol Ring"]);
+  });
+
   it("Typen: ODER, Legendär zusätzlich", () => {
     expect(names({ types: ["artifact", "instant"] })).toEqual(["Golos", "Lightning Bolt", "Sol Ring"]);
     expect(names({ types: ["creature", "legendary"] })).toEqual(["Atraxa", "Golos"]);

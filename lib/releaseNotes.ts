@@ -22,6 +22,19 @@ export type Release = {
 
 export const RELEASES: Release[] = [
   {
+    id: "2026-12-15c",
+    date: "2026-12-15",
+    title: "Farblos kombinierbar",
+    items: [
+      {
+        icon: "🎨",
+        title: "Farblos plus Farben",
+        text: "Im Farbfilter lässt sich „Farblos“ jetzt mit Farben kombinieren – z. B. Rot + Farblos zeigt rote und farblose Karten zusammen. Bei „Enthält nicht“ und „Ist ungleich“ fallen farblose Karten dagegen zusätzlich heraus. Gilt in Sammlung, Decks, Katalog und der erweiterten Suche.",
+        href: "/collection",
+      },
+    ],
+  },
+  {
     id: "2026-12-15b",
     date: "2026-12-15",
     title: "Scanner klingt nach Kartenwert",

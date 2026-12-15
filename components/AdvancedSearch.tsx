@@ -125,7 +125,7 @@ export function AdvancedSearch({
                   type="button"
                   aria-pressed={on}
                   aria-label={c.label}
-                  onClick={() => set(on ? list.filter((x) => x !== c.code) : c.code === "C" ? ["C"] : [...list.filter((x) => x !== "C"), c.code])}
+                  onClick={() => set(on ? list.filter((x) => x !== c.code) : [...list, c.code])}
                   className={`rounded-full p-0.5 transition ${on ? "ring-2 ring-white" : "opacity-50 hover:opacity-90"}`}
                 >
                   <ManaPip symbol={c.code} size="lg" title={c.label} />
