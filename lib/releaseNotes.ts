@@ -22,6 +22,19 @@ export type Release = {
 
 export const RELEASES: Release[] = [
   {
+    id: "2026-12-15l",
+    date: "2026-12-15",
+    title: "„×2+ Doppelt“ jetzt unter „Erweitert“",
+    items: [
+      {
+        icon: "🧹",
+        title: "Aufgeräumte Filterleiste",
+        text: "Der Filter „×2+ Doppelt“ steht nicht mehr in der Leiste über den Karten, sondern im Filter-Blatt unter „Erweitert“ als Schnellfilter – in der Sammlung, in geteilten Sammlungen und beim Karten-Wählen im Trade. Ist er an, siehst du ihn weiter als Chip „×2+ Doppelt ✕“ über der Liste.",
+        href: "/collection",
+      },
+    ],
+  },
+  {
     id: "2026-12-15k",
     date: "2026-12-15",
     title: "Karten im Trade wieder abwählen",

@@ -6,7 +6,7 @@ import { SavedSearchChips, useSavedSearches } from "@/components/SavedSearches";
 import type { SearchScope } from "@/lib/savedSearches";
 import { ActiveChips, FilterButton, FilterSection, FilterSheetFrame, Segmented, chipCls } from "@/components/ui/FilterKit";
 import { ManaPip } from "@/components/ui/Mana";
-import { advancedRuleCount, type AdvField } from "@/lib/advancedFilter";
+import { advancedRuleCount, hasDupesRule, toggleDupesRule, type AdvField } from "@/lib/advancedFilter";
 import { GROUP_LABEL, type GroupKey } from "@/lib/collectionGroups";
 import {
   PRICE_OPTIONS,
@@ -88,7 +88,7 @@ export function Filters({
   popularSort?: boolean;
   /** Chip „⇄ Tausch“ (nur Sammlung / geteilte Sammlungen) */
   tradeFilter?: boolean;
-  /** Chip „×2+ Doppelt“ (Karten, die man mehrfach hat) */
+  /** Schnellfilter „×2+ Doppelt“ unter „Erweitert“ (Karten, die man mehrfach hat) */
   dupesFilter?: boolean;
   /** eigene Decks → Abschnitt „Deck“ im Filter-Blatt */
   decks?: Array<{ id: string; name: string }>;
@@ -173,9 +173,17 @@ export function Filters({
     });
   if (state.deck && deckName) activeChips.push({ key: "deck", label: state.deck === "none" ? deckName : `Deck: ${deckName}`, clear: () => set({ deck: "" }) });
   if (state.set) activeChips.push({ key: "set", label: `Set: ${state.set.toUpperCase()}`, clear: () => set({ set: "" }) });
-  const advCount = advancedRuleCount(state.advanced);
+  // „×2+ Doppelt“ (Schnellfilter unter „Erweitert“) als eigener Chip
+  const dupesOn = hasDupesRule(state.advanced);
+  if (dupesOn) activeChips.push({ key: "dupes", label: "×2+ Doppelt", clear: () => set({ advanced: toggleDupesRule(state.advanced, false) }) });
+  if (state.dupes) activeChips.push({ key: "dupes-old", label: "×2+ Doppelt", clear: () => set({ dupes: false }) });
+  const advCount = advancedRuleCount(state.advanced) - (dupesOn ? 1 : 0);
   if (advCount)
-    activeChips.push({ key: "adv", label: `Erweitert: ${advCount} ${advCount === 1 ? "Bedingung" : "Bedingungen"}`, clear: () => set({ advanced: undefined }) });
+    activeChips.push({
+      key: "adv",
+      label: `Erweitert: ${advCount} ${advCount === 1 ? "Bedingung" : "Bedingungen"}`,
+      clear: () => set({ advanced: dupesOn ? toggleDupesRule(undefined, true) : undefined }),
+    });
 
   return (
     <div className="space-y-2.5">
@@ -193,11 +201,6 @@ export function Filters({
         {tradeFilter && (
           <button type="button" onClick={() => set({ forTrade: !state.forTrade })} aria-pressed={!!state.forTrade} className={chipCls(!!state.forTrade)} title="Nur Karten, die zum Tauschen freigegeben sind">
             ⇄ Tausch
-          </button>
-        )}
-        {dupesFilter && (
-          <button type="button" onClick={() => set({ dupes: !state.dupes })} aria-pressed={!!state.dupes} className={chipCls(!!state.dupes)} title="Nur Karten, die du mindestens zweimal hast">
-            ×2+ Doppelt
           </button>
         )}
       </div>
@@ -412,7 +415,7 @@ function FilterSheet({
             </div>
           )}
           {tab === "advanced" && advanced ? (
-            <AdvancedSearch value={state.advanced} onChange={(a) => set({ advanced: a })} sets={sets} setLabels={setLabels} decks={decks} folders={folders} exclude={exclude} />
+            <AdvancedSearch value={state.advanced} onChange={(a) => set({ advanced: a })} sets={sets} setLabels={setLabels} decks={decks} folders={folders} exclude={exclude} dupes={dupesFilter} />
           ) : (
           <>
           {section(
@@ -429,20 +432,13 @@ function FilterSheet({
             </>,
             `${COLOR_MODE_LABEL[mode]}: ${COLOR_MODE_NOTE[mode]}`,
           )}
-          {(tradeFilter || dupesFilter) &&
+          {tradeFilter &&
             section(
               "Bestand",
               <div className="flex flex-wrap gap-1.5">
-                {tradeFilter && (
-                  <button type="button" onClick={() => set({ forTrade: !state.forTrade })} aria-pressed={!!state.forTrade} className={chipCls(!!state.forTrade)}>
-                    ⇄ Zum Tauschen freigegeben
-                  </button>
-                )}
-                {dupesFilter && (
-                  <button type="button" onClick={() => set({ dupes: !state.dupes })} aria-pressed={!!state.dupes} className={chipCls(!!state.dupes)}>
-                    ×2+ Doppelt
-                  </button>
-                )}
+                <button type="button" onClick={() => set({ forTrade: !state.forTrade })} aria-pressed={!!state.forTrade} className={chipCls(!!state.forTrade)}>
+                  ⇄ Zum Tauschen freigegeben
+                </button>
               </div>,
             )}
           {section(

@@ -94,6 +94,15 @@ export function defaultRule(field: AdvField, id: string): AdvRule {
   return { id, field, op, value };
 }
 
+/** Schnellfilter „×2+ Doppelt“ = Bedingung „Anzahl (alle Drucke) ≥ 2“ */
+const isDupesRule = (r: AdvRule) => r.field === "quantity" && r.op === "ge" && Number(r.value) === 2;
+export const hasDupesRule = (adv: AdvancedFilter | undefined) => !!adv?.all.some(isDupesRule);
+export function toggleDupesRule(adv: AdvancedFilter | undefined, on: boolean): AdvancedFilter {
+  const base = adv ?? { all: [], any: [] };
+  const all = base.all.filter((r) => !isDupesRule(r));
+  return { ...base, all: on ? [...all, { id: "dupes", field: "quantity", op: "ge", value: 2 }] : all };
+}
+
 /** Feld wechseln, Operator behalten, wenn er zum neuen Feld passt */
 export function changeField(rule: AdvRule, field: AdvField): AdvRule {
   const next = defaultRule(field, rule.id);
