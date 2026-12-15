@@ -63,7 +63,7 @@ export type TradeRecord = {
 
 type Action = "accept" | "complete" | "decline" | "delete";
 
-const COLS = "id, scryfall_id, name, name_de, image_url, foil, quantity, price_eur, price_eur_foil, set_code, for_trade";
+const COLS = "id, scryfall_id, name, name_de, image_url, foil, quantity, price_eur, price_eur_foil, set_code, for_trade, rarity, type_line, colors, color_identity, cmc, oracle_text, created_at";
 
 /** Sammlung + Deck-Belegung je Eintrag laden (eigene per RLS, Partner über Freigabe) */
 async function loadCollection(owner: string | null, partnerId: string): Promise<PickableCard[]> {

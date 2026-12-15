@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { availability, balance, canEditStage, changeLines, genitive, isFresh, pickOrder, removedByOther, stepIndex, tradeStage } from "@/lib/tradeView";
+import { availability, balance, canEditStage, changeLines, genitive, isFree, isFresh, pickOrder, removedByOther, stepIndex, tradeStage } from "@/lib/tradeView";
 
 const ME = "me";
 const OTHER = "other";
@@ -67,6 +67,12 @@ describe("pickOrder", () => {
     const wanted = (c: { name: string }) => c.name === "Wunsch";
     expect(pickOrder(cards, wanted).map((c) => c.id)).toEqual(["3", "2", "1"]);
     expect(pickOrder(cards, wanted, true).map((c) => c.id)).toEqual(["3", "2", "1", "4"]);
+  });
+  it("keepOrder behält die Reihenfolge innerhalb der Ränge", () => {
+    const more = [...cards, { id: "5", name: "Beta", for_trade: true, quantity: 1 }];
+    const ordered = [more[4], more[1], more[0], more[2]];
+    expect(pickOrder(ordered, () => false, false, true).map((c) => c.id)).toEqual(["5", "2", "1", "3"]);
+    expect(isFree(more[3])).toBe(false);
   });
 });
 

@@ -93,16 +93,19 @@ export type PickCard = { id: string; name: string; for_trade?: boolean | null; q
 /**
  * Kartenauswahl für den Trade: Karten, deren Exemplare alle in Decks oder
  * Side Decks stecken, fallen weg (außer `withDecks`). Sortiert: gesucht
- * (Wunschliste) → zum Tausch angeboten → Rest, je alphabetisch.
+ * (Wunschliste) → zum Tausch angeboten → Rest, je alphabetisch (mit
+ * `keepOrder` in der Reihenfolge der Eingabe).
  */
-export function pickOrder<T extends PickCard>(cards: T[], wanted: (c: T) => boolean, withDecks = false): T[] {
-  const free = (c: T) => (c.inDecks ?? 0) < Math.max(1, c.quantity);
+export function pickOrder<T extends PickCard>(cards: T[], wanted: (c: T) => boolean, withDecks = false, keepOrder = false): T[] {
   return cards
-    .filter((c) => withDecks || free(c))
-    .map((c) => ({ c, rank: (wanted(c) ? 0 : 2) + (c.for_trade ? 0 : 1) + (free(c) ? 0 : 4) }))
-    .sort((a, b) => a.rank - b.rank || a.c.name.localeCompare(b.c.name, "de"))
+    .filter((c) => withDecks || isFree(c))
+    .map((c, i) => ({ c, i, rank: (wanted(c) ? 0 : 2) + (c.for_trade ? 0 : 1) + (isFree(c) ? 0 : 4) }))
+    .sort((a, b) => a.rank - b.rank || (keepOrder ? a.i - b.i : a.c.name.localeCompare(b.c.name, "de")))
     .map((x) => x.c);
 }
+
+/** Mindestens ein Exemplar steckt in keinem Deck/Side Deck */
+export const isFree = (c: PickCard) => (c.inDecks ?? 0) < Math.max(1, c.quantity);
 
 /** Bilanz aus Sicht des Nutzers; ±1 € gilt als ausgeglichen */
 export function balance(get: number, give: number): { diff: number; fair: boolean; getPct: number } {
