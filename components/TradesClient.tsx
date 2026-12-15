@@ -49,7 +49,7 @@ export function TradesClient({
   const [bucket, setBucket] = useState<TradeBucket>(() => defaultBucket(groups));
   const [tab, setTab] = useState<TradesTab>(() => (groups.me.length ? "deals" : "wishes"));
   // Offene Ansicht: bestehender Trade (id) oder neuer Trade mit einem Freund (ggf. vorbefüllt)
-  const [open, setOpen] = useState<{ id: string } | { partner: { id: string; name: string }; receive?: Basket } | null>(null);
+  const [open, setOpen] = useState<{ id: string } | { partner: { id: string; name: string }; receive?: Basket; give?: Basket } | null>(null);
   // Entwürfe je Freund (im Browser gemerkt, gemeinsam mit „Geteilt“)
   const [drafts, setDraftsState] = useState<TradeDrafts>({});
   useEffect(() => setDraftsState(loadDrafts()), []);
@@ -182,7 +182,7 @@ export function TradesClient({
         (friends.length === 0 ? (
           <NoFriends />
         ) : (
-          <TradeSmartMatchTab currentUserId={currentUserId} friends={friendList} onOpenTrade={(partner, receive) => setOpen({ partner, receive })} />
+          <TradeSmartMatchTab currentUserId={currentUserId} friends={friendList} onOpenTrade={(partner, receive, give) => setOpen({ partner, receive, give })} />
         ))}
 
       {tab === "deals" && (
@@ -246,12 +246,13 @@ export function TradesClient({
           partner={viewPartner}
           trade={current}
           initialReceive={"partner" in open ? open.receive : undefined}
+          initialGive={"partner" in open ? open.give : undefined}
           onClose={() => setOpen(null)}
           onRespond={respond}
           onSaved={(msg) => {
             showToast(msg);
-            // neuer Trade aus einem Entwurf abgeschickt → Entwurf erledigt
-            if ("partner" in open && drafts[open.partner.id]) setDrafts(withDraft(drafts, open.partner.id, open.partner.name, [], new Date().toISOString()));
+            // neuer Trade aus einem Entwurf abgeschickt → Entwurf erledigt (nicht bei Smart Match)
+            if ("partner" in open && !open.give && drafts[open.partner.id]) setDrafts(withDraft(drafts, open.partner.id, open.partner.name, [], new Date().toISOString()));
             setOpen(null);
             setTab("deals");
             setBucket("partner");
