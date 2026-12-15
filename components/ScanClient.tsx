@@ -540,8 +540,9 @@ export function ScanClient({
     scanLog(`pending_resolved ${match ? match.name : "-"}`);
     const keep = match && !match.exact && camHash ? Array.from(camHash) : undefined;
     setStack((s) => (match ? resolvePending(s, key, match, keep) : failPending(s, key)));
-    if (match) void checkList(key, match, info, listRegion);
-    if (match && !match.exact && camHash) void refinePrint(match, camHash, key, info);
+    // erst den Druck bestimmen, dann „The List“ prüfen (sonst überschreiben sich beide)
+    if (match && !match.exact && camHash) void refinePrint(match, camHash, key, info, listRegion);
+    else if (match) void checkList(key, match, info, listRegion);
   }
 
   function accept(match: ScanMatch, foil = prefsRef.current.foil, camHash?: CardHash): string {
@@ -565,7 +566,9 @@ export function ScanClient({
   // Genutzt wird alles, was von der Karte gelesen wurde: auch nur das
   // Set-Kürzel oder nur die Nummer grenzt die Drucke ein, das Bild entscheidet
   // unter den übrigen.
-  async function refinePrint(match: ScanMatch, camHash: CardHash, key: string, info?: CardInfo | null) {
+  // Danach „The List“ prüfen – mit dem Druck, der jetzt im Stapel steht.
+  async function refinePrint(match: ScanMatch, camHash: CardHash, key: string, info?: CardInfo | null, region: SearchRegion | null = null) {
+    let final: ScanMatch = match;
     try {
       const all = await loadPrints(match.name);
       if (all.length < 2) return;
@@ -577,13 +580,16 @@ export function ScanClient({
       const choice = choosePrint(list.length > 1 ? hashed : list, camHash, info);
       // Nicht eindeutig (alte Karte ohne Set-Kürzel, gleiches Artwork im Reprint):
       // Nummernrest bzw. Erstdruck aus der regulären Erweiterung statt eines Reprints
-      const fallback = choice ? null : fallbackPrint(list, info);
+      const fallback = choice ? null : fallbackPrint(list.length > 1 ? hashed : list, info, camHash);
       const best = choice ? { best: choice.best } : fallback ? { best: fallback } : null;
       if (!best || best.best.id === match.id) return;
+      const item = stackRef.current.find((x) => x.key === key);
+      // nur diesen Scan umstellen, und nur solange noch der vermutete Druck drinsteht
+      if (!item || item.id !== match.id) return;
+      final = { ...best.best, exact: true };
       setStack((s) => {
-        const item = s.find((x) => x.key === key);
-        // nur diesen Scan umstellen, und nur solange noch der vermutete Druck drinsteht
-        return item && item.id === match.id ? updateItem(s, key, { print: { ...best.best, exact: true } }) : s;
+        const it = s.find((x) => x.key === key);
+        return it && it.id === match.id ? updateItem(s, key, { print: final }) : s;
       });
       setToast(
         `${fallback ? "Druck vermutet" : "Druck erkannt"}${choice?.by === "bild" ? " (Bild)" : ""}: ${best.best.setName ?? best.best.set?.toUpperCase()}`,
@@ -591,6 +597,8 @@ export function ScanClient({
       setTimeout(() => setToast(null), 2500);
     } catch {
       // Bildvergleich ist eine Zugabe – ohne ihn bleibt der Standarddruck
+    } finally {
+      void checkList(key, final, info ?? null, region);
     }
   }
 
@@ -721,7 +729,7 @@ export function ScanClient({
           if (blockedRepeat(match.name, auto, info, listRegion)) return true;
           const scanned = accept(match, prefsRef.current.foil, camHash);
           if (attempt) rememberAttempt(attemptsRef.current, scanned, attempt);
-          if (!match.exact) void refinePrint(match, camHash, scanned, info);
+          if (!match.exact) void refinePrint(match, camHash, scanned, info, listRegion);
           else void checkList(scanned, match, info, listRegion);
           return true;
         }
@@ -740,7 +748,7 @@ export function ScanClient({
           const scanned = accept(match, prefsRef.current.foil, camHash);
           markGerman(scanned);
           if (attempt) rememberAttempt(attemptsRef.current, scanned, attempt);
-          if (!match.exact) void refinePrint(match, camHash, scanned, info);
+          if (!match.exact) void refinePrint(match, camHash, scanned, info, listRegion);
           else void checkList(scanned, match, info, listRegion);
           return true;
         }
@@ -754,7 +762,7 @@ export function ScanClient({
         const scanned = accept(match, prefsRef.current.foil, camHash);
         if (info?.lang === "DE" || (readName && german?.includes(readName))) markGerman(scanned);
           if (attempt) rememberAttempt(attemptsRef.current, scanned, attempt);
-        if (!match.exact) void refinePrint(match, camHash, scanned, info);
+        if (!match.exact) void refinePrint(match, camHash, scanned, info, listRegion);
         else void checkList(scanned, match, info, listRegion);
         return true;
       }

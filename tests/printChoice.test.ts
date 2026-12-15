@@ -62,6 +62,22 @@ describe("Ersatzwahl ohne eindeutige Infozeile", () => {
   it("ohne Erweiterungsdruck und ohne Nummernhinweis: keine Wahl", () => {
     expect(fallbackPrint(p("c20:210:commander:2020-04-17 ddj:12:duel_deck:2012-09-07"), { number: null })).toBeNull();
   });
+  it("mit Kamerabild nur unter ähnlich aussehenden Drucken (Fallen Angel: A25 statt Legends)", () => {
+    const cam = bits(0, 30);
+    const list = p("leg:97:expansion:1994-06-01 7ed:134:core:2001-04-11 a25:91:masters:2018-03-16 plst:A25-91:masters:2019-11-07 cma:60:commander:2017-06-09").map(
+      (x, i) => ({ ...x, hash: bits(0, [120, 110, 32, 30, 53][i]) }),
+    );
+    expect(fallbackPrint(list, null, cam)?.set).toBe("a25");
+    // ohne Kamerabild wie bisher der Erstdruck
+    expect(fallbackPrint(list, null)?.set).toBe("leg");
+    // gleiches Artwork im regulären Set → weiterhin der Erstdruck
+    const same = list.map((x) => (x.set === "leg" ? { ...x, hash: bits(0, 36) } : x));
+    expect(fallbackPrint(same, null, cam)?.set).toBe("leg");
+  });
+  it("Kamerabild unbrauchbar (alles weit weg): wie ohne Bild", () => {
+    const list = p("leg:97:expansion:1994-06-01 a25:91:masters:2018-03-16").map((x) => ({ ...x, hash: bits(1) }));
+    expect(fallbackPrint(list, null, bits(0))?.set).toBe("leg");
+  });
   it("ein einziger Druck: keine Ersatzwahl nötig", () => {
     expect(fallbackPrint(p("roe:90:expansion:2010-04-23"), null)).toBeNull();
   });
