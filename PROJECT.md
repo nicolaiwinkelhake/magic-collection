@@ -311,6 +311,7 @@ pro Deck (nach Farbidentität und schwächsten Kategorien). Dazu Unit-Tests
 
 ## Änderungsprotokoll (neueste zuerst)
 
+- **2026-12-15** „×2+ Doppelt“ aus Chip-Leiste und Abschnitt „Bestand“ entfernt (überall: Sammlung, Geteilt, Trade-Kartenwahl, Trade-Sammlung). Jetzt Schnellfilter im Reiter „Erweitert“ (`AdvancedSearch`, Prop `dupes`, gesetzt über `Filters dupesFilter`) = Bedingung „Anzahl (alle Drucke) ≥ 2“ (`toggleDupesRule`/`hasDupesRule` in `lib/advancedFilter.ts`, getestet). Aktiv als eigener Chip „×2+ Doppelt ✕“; alte gespeicherte `dupes: true` wirken weiter und lassen sich per Chip entfernen. Geprüft bei 360/390 px.
 - **2026-12-15** `TradeCardPicker`: Zeile ist nicht mehr ein einziger Hinzufügen-Knopf – Bild/Name öffnen den `CardViewer` (blättern durch die angezeigte Liste, mit Wählen/Abwählen als Aktion), rechts `PickStepper`: „+“, nach dem Wählen „✕/− n +“. Neue Prop `onRemove` (TradeView: `setBasketQty` −1). Geprüft bei 360/390 px.
 - **2026-12-15** Trade-Ansicht: neu hinzugefügte, noch nicht gesendete Karten („von dir neu“) öffnen per Tipp auf Bild oder Name den `CardViewer` (werden hinter den Trade-Karten in `viewerCards` angehängt); vorher nur gesendete Karten antippbar. Geprüft bei 360/390 px.
 - **2026-12-15** Neuigkeiten-Eintrag für den Fix „★ Wunschliste immer sichtbar“ nachgetragen; Regel geändert: auch Fehlerkorrekturen bekommen immer einen Eintrag in `lib/releaseNotes.ts` (`CLAUDE.md`).

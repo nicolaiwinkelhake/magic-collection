@@ -79,3 +79,26 @@ describe("erweiterte Suche", () => {
     expect(describeRule(r({ field: "deck", op: "noData", value: "" }))).toBe("Deck: in keinem Deck");
   });
 });
+
+describe("Schnellfilter ×2+ Doppelt", () => {
+  it("schaltet die Bedingung Anzahl ≥ 2 ein und aus", async () => {
+    const { hasDupesRule, toggleDupesRule } = await import("@/lib/advancedFilter");
+    const on = toggleDupesRule(undefined, true);
+    expect(hasDupesRule(on)).toBe(true);
+    expect(on.all).toHaveLength(1);
+    expect(toggleDupesRule(on, true).all).toHaveLength(1);
+    expect(hasDupesRule(toggleDupesRule(on, false))).toBe(false);
+  });
+  it("filtert nach Anzahl über alle Drucke", async () => {
+    const { toggleDupesRule } = await import("@/lib/advancedFilter");
+    const { DEFAULT_FILTERS, filterAndSortCards } = await import("@/lib/cardFilters");
+    const base = { rarity: null, set_code: null, type_line: null, colors: null, cmc: null, price_eur: null, price_eur_foil: null };
+    const cards = [
+      { ...base, id: "a", name: "Sol Ring", foil: false, quantity: 1 },
+      { ...base, id: "b", name: "Sol Ring", foil: true, quantity: 1 },
+      { ...base, id: "c", name: "Opt", foil: false, quantity: 1 },
+    ];
+    const out = filterAndSortCards(cards, { ...DEFAULT_FILTERS, advanced: toggleDupesRule(undefined, true) });
+    expect(out.map((c) => c.id).sort()).toEqual(["a", "b"]);
+  });
+});

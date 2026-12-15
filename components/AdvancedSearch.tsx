@@ -10,7 +10,9 @@ import {
   changeField,
   defaultRule,
   fieldInfo,
+  hasDupesRule,
   opsFor,
+  toggleDupesRule,
   type AdvField,
   type AdvRule,
   type AdvancedFilter,
@@ -60,6 +62,7 @@ export function AdvancedSearch({
   decks,
   folders,
   exclude = [],
+  dupes = false,
 }: {
   value: AdvancedFilter | undefined;
   onChange: (next: AdvancedFilter) => void;
@@ -70,6 +73,8 @@ export function AdvancedSearch({
   folders?: Array<{ id: string; name: string }>;
   /** Felder, die es hier nicht gibt (z. B. im Deck: Seltenheit, Anzahl) */
   exclude?: AdvField[];
+  /** Schnellfilter „×2+ Doppelt“ anbieten (Sammlung, geteilte Sammlungen) */
+  dupes?: boolean;
 }) {
   const adv = value ?? EMPTY_ADVANCED;
   const fields = FIELDS.filter((f) => !exclude.includes(f.key) && (f.key !== "deck" || decks) && (f.key !== "folder" || folders?.length));
@@ -236,6 +241,22 @@ export function AdvancedSearch({
 
   return (
     <div className="py-3 space-y-4">
+      {dupes && !exclude.includes("quantity") && (
+        <section>
+          <h3 className="text-xs text-zinc-400 mb-2">Schnellfilter</h3>
+          <div className="flex flex-wrap gap-1.5">
+            <button
+              type="button"
+              onClick={() => onChange(toggleDupesRule(adv, !hasDupesRule(adv)))}
+              aria-pressed={hasDupesRule(adv)}
+              title="Nur Karten, die du mindestens zweimal hast (alle Drucke zusammen)"
+              className={chipCls(hasDupesRule(adv))}
+            >
+              ×2+ Doppelt
+            </button>
+          </div>
+        </section>
+      )}
       <section>
         <h3 className="text-xs text-zinc-400 mb-2">Alle Bedingungen müssen zutreffen (UND)</h3>
         {adv.all.length > 0 && <ul className="space-y-2 mb-2">{adv.all.map((r) => ruleCard("all", r))}</ul>}
