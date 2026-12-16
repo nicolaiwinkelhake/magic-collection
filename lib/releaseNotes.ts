@@ -22,6 +22,19 @@ export type Release = {
 
 export const RELEASES: Release[] = [
   {
+    id: "2026-12-16e",
+    date: "2026-12-16",
+    title: "Wertverlauf: gestern gescannte Karten zählen",
+    items: [
+      {
+        icon: "📈",
+        title: "„1 Tag“ korrigiert",
+        text: "Der Zeitraum „1 Tag“ beginnt jetzt beim Stand vom Vortagsende. Gestern gescannte Karten erscheinen dadurch als „durch neue Karten“, statt schon im Ausgangswert zu stecken. Das gilt entsprechend auch für die längeren Zeiträume. Die Kurve skaliert jetzt passend, statt platt bei 0 € zu beginnen.",
+        href: "/stats",
+      },
+    ],
+  },
+  {
     id: "2026-12-16d",
     date: "2026-12-16",
     title: "Termine: Wo findet's statt?",

@@ -15,3 +15,18 @@ export function restLabel(rest: number | null, startCount?: number | null, endCo
   if (rest > 0 && diff == null) return `davon ${signed(rest)} durch neue Karten (oder erstmals mit Preis)`;
   return `Rest ${signed(rest)}: Preis- und Bestandsänderungen`;
 }
+
+/**
+ * Wertverlauf eines Zeitraums ab `since` (YYYY-MM-DD).
+ * Ein Tageseintrag ist der Stand am Tagesende (jeder Scan überschreibt den
+ * Wert von heute). Der Stand zu Beginn von `since` ist daher der letzte
+ * Eintrag VOR `since` – sonst fehlen z. B. bei „1 Tag“ die gestern
+ * gescannten Karten. Ohne früheren Eintrag beginnt der Verlauf beim ersten.
+ */
+export function historyInRange<T extends { captured_on: string }>(history: T[], since: string): T[] {
+  const firstIdx = history.findIndex((p) => p.captured_on >= since);
+  if (firstIdx === -1) return history.slice(-2);
+  const start = firstIdx > 0 ? firstIdx - 1 : 0;
+  const range = history.slice(start);
+  return range.length >= 2 ? range : history.slice(-2);
+}
