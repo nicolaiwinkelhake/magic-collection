@@ -22,6 +22,25 @@ export type Release = {
 
 export const RELEASES: Release[] = [
   {
+    id: "2026-12-16b",
+    date: "2026-12-16",
+    title: "Neu: Termine",
+    items: [
+      {
+        icon: "📅",
+        title: "Treffen planen",
+        text: "Unter „Mehr → Termine“ stehen die nächsten Treffen. Jeder kann einen Termin anlegen, Freunde hinzufügen oder selbst „Ich bin dabei“ tippen. Das nächste Treffen steht schon drin: Samstag, 19. Dezember, ab 9 Uhr – alle sind eingetragen.",
+        href: "/events",
+      },
+      {
+        icon: "🎒",
+        title: "Vorbereitung",
+        text: "Im Termin zeigt „Vorbereitung“ alle vereinbarten Trades zwischen den Teilnehmern: was du mitbringen musst (zum Abhaken), was du bekommst und welche Trades die anderen in der Runde machen.",
+        href: "/events",
+      },
+    ],
+  },
+  {
     id: "2026-12-16",
     date: "2026-12-16",
     title: "Hinter den Kulissen: schlankere Veröffentlichung",

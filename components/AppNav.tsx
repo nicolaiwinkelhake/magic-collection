@@ -39,6 +39,7 @@ const MORE_GROUPS: { title: string; links: NavLink[] }[] = [
   {
     title: "Freunde & Tauschen",
     links: [
+      { href: "/events", label: "Termine", icon: "calendar" },
       { href: "/friends", label: "Freunde", icon: "users" },
       { href: "/shared", label: "Geteilte Sammlungen", icon: "link" },
       { href: "/trades", label: "Trades", icon: "swap" },
@@ -427,7 +428,8 @@ type IconName =
   | "grid"
   | "logout"
   | "chevron"
-  | "flask";
+  | "flask"
+  | "calendar";
 
 const PATHS: Record<IconName, string> = {
   collection: "M8 3h10a2 2 0 012 2v12M6 7h10a2 2 0 012 2v10a2 2 0 01-2 2H6a2 2 0 01-2-2V9a2 2 0 012-2z",
@@ -451,6 +453,7 @@ const PATHS: Record<IconName, string> = {
   grid: "M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z",
   logout: "M15 4h3a2 2 0 012 2v12a2 2 0 01-2 2h-3M10 17l5-5-5-5M15 12H4",
   chevron: "M6 9l6 6 6-6",
+  calendar: "M7 3v3M17 3v3M4 9h16M6 5h12a2 2 0 012 2v12a2 2 0 01-2 2H6a2 2 0 01-2-2V7a2 2 0 012-2zM8 13h2M14 13h2M8 17h2",
   flask: "M9 3h6M10 3v6L4.5 18.5A1.7 1.7 0 006 21h12a1.7 1.7 0 001.5-2.5L14 9V3M7 15h10",
 };
 
