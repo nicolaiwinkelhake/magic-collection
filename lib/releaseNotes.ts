@@ -22,6 +22,19 @@ export type Release = {
 
 export const RELEASES: Release[] = [
   {
+    id: "2026-12-16g",
+    date: "2026-12-16",
+    title: "Reiter „Runden“ wieder antippbar",
+    items: [
+      {
+        icon: "🛠️",
+        title: "Fehler behoben",
+        text: "Im Termin ließen sich die Reiter „Runden“ und „Vorbereitung“ auf dem Handy nicht antippen – eine unsichtbare Tippfläche der ✕-Knöpfe bei den Teilnehmern lag darüber. Jetzt klappt’s.",
+        href: "/events",
+      },
+    ],
+  },
+  {
     id: "2026-12-16f",
     date: "2026-12-16",
     title: "Wertverlauf: gestern gescannte Karten zählen",
