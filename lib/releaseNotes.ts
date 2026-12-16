@@ -22,8 +22,8 @@ export type Release = {
 
 export const RELEASES: Release[] = [
   {
-    id: "2026-12-15m",
-    date: "2026-12-15",
+    id: "2026-12-16b",
+    date: "2026-12-16",
     title: "Neu: Termine",
     items: [
       {
@@ -37,6 +37,31 @@ export const RELEASES: Release[] = [
         title: "Vorbereitung",
         text: "Im Termin zeigt „Vorbereitung“ alle vereinbarten Trades zwischen den Teilnehmern: was du mitbringen musst (zum Abhaken), was du bekommst und welche Trades die anderen in der Runde machen.",
         href: "/events",
+      },
+    ],
+  },
+  {
+    id: "2026-12-16",
+    date: "2026-12-16",
+    title: "Hinter den Kulissen: schlankere Veröffentlichung",
+    items: [
+      {
+        icon: "🧹",
+        title: "Weniger Speicher beim Hosting",
+        text: "Neue Versionen der App werden nur noch einmal gebaut, wenn sie wirklich veröffentlicht werden. Das spart Speicher beim Hosting, damit Updates weiter zuverlässig ankommen. Für dich ändert sich nichts.",
+      },
+    ],
+  },
+  {
+    id: "2026-12-15m",
+    date: "2026-12-15",
+    title: "Ähnliche Karten lassen sich öffnen",
+    items: [
+      {
+        icon: "🔎",
+        title: "„Ähnliche Karten in deiner Sammlung“ antippen",
+        text: "In der Trade-Wunschübersicht und auf der Wunschliste öffnet ein Tipp auf eine ähnliche Karte jetzt die Kartenansicht mit Bild, Kartentext und Preisen – zum Durchwischen durch alle Vorschläge, samt Grund und ob sie frei in deiner Sammlung ist.",
+        href: "/trades",
       },
     ],
   },
