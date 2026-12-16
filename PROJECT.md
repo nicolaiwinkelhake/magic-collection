@@ -24,7 +24,8 @@ Preise sind Cardmarket-Trendpreise (EUR) aus Cardmarkets öffentlicher Preislist
 - **Tailwind CSS**, **recharts** (Charts), **Tesseract.js** (Scanner-OCR),
   **TensorFlow.js** (Scanner-Bilderkennung, MobileNet V2, nur im Scanner nachgeladen)
 - **Web Push** (VAPID, `web-push`) + Service Worker (`public/sw.js`), PWA
-- Hosting: Vercel (Hobby, Region dub1) + Supabase (Free-Tier, Grenze 500 MB –
+- Hosting: Vercel (Hobby, Region dub1; nur `main` wird gebaut – siehe
+  `ignoreCommand` in `vercel.json`) + Supabase (Free-Tier, Grenze 500 MB –
   aktuell ~250 MB, davon ~180 MB Katalog)
 
 ## Verzeichnisstruktur (Kurzüberblick)
@@ -311,6 +312,7 @@ pro Deck (nach Farbidentität und schwächsten Kategorien). Dazu Unit-Tests
 
 ## Änderungsprotokoll (neueste zuerst)
 
+- **2026-12-16** Vercel-Deployment-Speicher (Hobby: 10 GB) war voll – jedes Deployment trägt ~70 MB statische Daten (`public/scan-data` 27 MB, `public/ml` 14 MB, OCR-Dateien), und jeder Push auf einen `claude/*`-Zweig erzeugte zusätzlich zum `main`-Merge ein Preview-Deployment. Jetzt `ignoreCommand` in `vercel.json`: Vercel baut nur noch `main` (Previews werden als „Canceled“ ohne Speicher übersprungen; PRs prüft weiterhin die GitHub-CI inkl. `next build`). Empfohlen zusätzlich im Vercel-Dashboard: Deployment-Retention (Previews/Fehler/Abgebrochene kurz halten).
 - **2026-12-15** „Ähnliche Karten in deiner Sammlung“ (`SimilarCards`, Trades + Wunschliste): Zeilen sind antippbar und öffnen den `CardViewer` (per Portal über einer bereits offenen Kartenansicht, Klick/Wischen wird nicht nach hinten durchgereicht). Geprüft bei 360/390 px.
 - **2026-12-15** „×2+ Doppelt“ aus Chip-Leiste und Abschnitt „Bestand“ entfernt (überall: Sammlung, Geteilt, Trade-Kartenwahl, Trade-Sammlung). Jetzt Schnellfilter im Reiter „Erweitert“ (`AdvancedSearch`, Prop `dupes`, gesetzt über `Filters dupesFilter`) = Bedingung „Anzahl (alle Drucke) ≥ 2“ (`toggleDupesRule`/`hasDupesRule` in `lib/advancedFilter.ts`, getestet). Aktiv als eigener Chip „×2+ Doppelt ✕“; alte gespeicherte `dupes: true` wirken weiter und lassen sich per Chip entfernen. Geprüft bei 360/390 px.
 - **2026-12-15** `TradeCardPicker`: Zeile ist nicht mehr ein einziger Hinzufügen-Knopf – Bild/Name öffnen den `CardViewer` (blättern durch die angezeigte Liste, mit Wählen/Abwählen als Aktion), rechts `PickStepper`: „+“, nach dem Wählen „✕/− n +“. Neue Prop `onRemove` (TradeView: `setBasketQty` −1). Geprüft bei 360/390 px.

@@ -22,6 +22,18 @@ export type Release = {
 
 export const RELEASES: Release[] = [
   {
+    id: "2026-12-16",
+    date: "2026-12-16",
+    title: "Hinter den Kulissen: schlankere Veröffentlichung",
+    items: [
+      {
+        icon: "🧹",
+        title: "Weniger Speicher beim Hosting",
+        text: "Neue Versionen der App werden nur noch einmal gebaut, wenn sie wirklich veröffentlicht werden. Das spart Speicher beim Hosting, damit Updates weiter zuverlässig ankommen. Für dich ändert sich nichts.",
+      },
+    ],
+  },
+  {
     id: "2026-12-15m",
     date: "2026-12-15",
     title: "Ähnliche Karten lassen sich öffnen",
