@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { createContext, useContext, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
@@ -9,6 +9,7 @@ import { confirmDialog, showError, showToast } from "@/lib/dialogs";
 import { haptic } from "@/lib/haptics";
 import { formatEur } from "@/lib/format";
 import { EventForm, type Friend } from "@/components/EventsClient";
+import { CardViewer, type ViewerCard } from "@/components/ui/CardViewer";
 import {
   buildPreparation,
   canRemoveParticipant,
@@ -167,6 +168,9 @@ export function EventDetailClient({
   );
 }
 
+// Antippen von Bild oder Name öffnet die Kartenansicht (Pflicht für jede Kartenliste)
+const OpenCard = createContext<(i: PrepItem) => void>(() => {});
+
 function Preparation({ eventId, joined, prep }: { eventId: string; joined: boolean; prep: ReturnType<typeof buildPreparation> }) {
   // Häkchen „eingepackt“ nur auf diesem Gerät
   const key = `event-packed-${eventId}`;
@@ -189,7 +193,37 @@ function Preparation({ eventId, joined, prep }: { eventId: string; joined: boole
 
   const empty = prep.mine.length === 0 && prep.others.length === 0;
 
+  // Alle Karten der Vorbereitung zum Durchwischen, jede Position einmal
+  const viewerItems = useMemo(() => {
+    const seen = new Set<string>();
+    const all: PrepItem[] = [
+      ...prep.bring,
+      ...prep.receive,
+      ...[...prep.mine, ...prep.others].flatMap((t) => [...t.aGives, ...t.bGives]),
+    ];
+    return all.filter((i) => (seen.has(i.id) ? false : (seen.add(i.id), true)));
+  }, [prep]);
+  const viewerCards: ViewerCard[] = viewerItems.map((i) => ({
+    key: i.id,
+    name: i.name,
+    image_url: i.image_url,
+    price_eur: i.foil ? null : i.price,
+    price_eur_foil: i.foil ? i.price : null,
+    foil: !!i.foil,
+    quantity: Math.max(1, i.quantity ?? 1),
+    scryfall_id: i.scryfall_id,
+  }));
+  const [viewing, setViewing] = useState<number | null>(null);
+  const open = (i: PrepItem) => {
+    const idx = viewerItems.findIndex((v) => v.id === i.id);
+    if (idx >= 0) setViewing(idx);
+  };
+
   return (
+    <OpenCard.Provider value={open}>
+    {viewing !== null && viewerCards[viewing] && (
+      <CardViewer cards={viewerCards} index={viewing} onIndexChange={setViewing} onClose={() => setViewing(null)} />
+    )}
     <section className="space-y-3" aria-labelledby="ev-prep">
       <div>
         <h2 id="ev-prep" className="text-xl font-bold">Vorbereitung</h2>
@@ -218,15 +252,18 @@ function Preparation({ eventId, joined, prep }: { eventId: string; joined: boole
               <ul className="mt-2 divide-y divide-white/5">
                 {prep.bring.map((i) => (
                   <li key={i.id}>
-                    <label className="flex items-center gap-3 py-2 cursor-pointer">
-                      <input
-                        type="checkbox"
-                        className="w-5 h-5 shrink-0 accent-indigo-500"
-                        checked={packed.has(i.id)}
-                        onChange={() => toggle(i.id)}
-                      />
+                    <div className="flex items-center gap-3 py-2">
+                      <label className="-m-2.5 grid shrink-0 place-items-center p-2.5 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          className="w-5 h-5 accent-indigo-500"
+                          checked={packed.has(i.id)}
+                          onChange={() => toggle(i.id)}
+                          aria-label={`${i.name} eingepackt`}
+                        />
+                      </label>
                       <CardLine item={i} extra={`an ${i.to}`} done={packed.has(i.id)} />
-                    </label>
+                    </div>
                   </li>
                 ))}
               </ul>
@@ -268,6 +305,7 @@ function Preparation({ eventId, joined, prep }: { eventId: string; joined: boole
         </>
       )}
     </section>
+    </OpenCard.Provider>
   );
 }
 
@@ -318,8 +356,14 @@ function Side({ label, items, value }: { label: string; items: PrepItem[]; value
 
 function CardLine({ item: i, extra, done = false }: { item: PrepItem; extra?: string; done?: boolean }) {
   const q = Math.max(1, i.quantity ?? 1);
+  const open = useContext(OpenCard);
   return (
-    <span className="flex min-w-0 flex-1 items-center gap-3">
+    <button
+      type="button"
+      onClick={() => open(i)}
+      className="flex min-w-0 flex-1 items-center gap-3 text-left rounded-lg active:bg-white/5"
+      aria-label={`${i.name} ansehen`}
+    >
       {i.image_url ? (
         // eslint-disable-next-line @next/next/no-img-element
         <img src={i.image_url} alt="" loading="lazy" className="w-9 h-[50px] shrink-0 rounded-[4px] object-cover bg-white/5" />
@@ -337,6 +381,6 @@ function CardLine({ item: i, extra, done = false }: { item: PrepItem; extra?: st
           {extra ? ` · ${extra}` : ""}
         </span>
       </span>
-    </span>
+    </button>
   );
 }

@@ -22,6 +22,19 @@ export type Release = {
 
 export const RELEASES: Release[] = [
   {
+    id: "2026-12-16c",
+    date: "2026-12-16",
+    title: "Karten in der Termin-Vorbereitung ansehen",
+    items: [
+      {
+        icon: "🔍",
+        title: "Antippen zeigt die Karte",
+        text: "In der Vorbereitung eines Termins öffnet ein Tipp auf Bild oder Name jetzt die Kartenansicht mit Text und Preis – zum Durchwischen durch alle Karten des Treffens. Das Häkchen „eingepackt“ tippst du weiter separat an.",
+        href: "/events",
+      },
+    ],
+  },
+  {
     id: "2026-12-16b",
     date: "2026-12-16",
     title: "Neu: Termine",
