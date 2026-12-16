@@ -22,6 +22,30 @@ export type Release = {
 
 export const RELEASES: Release[] = [
   {
+    id: "2026-12-16h",
+    date: "2026-12-16",
+    title: "Angefragt? Stempel drauf!",
+    items: [
+      {
+        icon: "🏷️",
+        title: "Stempel in geteilten Sammlungen",
+        text: "Karten, die du bei einem Freund angefragt hast, tragen dort jetzt einen Stempel: ANGEFRAGT, VEREINBART oder ABGELEHNT. Liegt die Karte noch bei anderen Freunden, siehst du dort „⇄ bei …“. Antippen zeigt seit wann und führt direkt zum Trade. Mit „⇄ Angefragte ausblenden“ siehst du nur, worum du dich noch nicht gekümmert hast.",
+        href: "/shared",
+      },
+      {
+        icon: "🔒",
+        title: "Vereinbart heißt vergeben",
+        text: "Ist eine Karte schon mit jemand anderem vereinbart, steht VERGEBEN darauf und sie lässt sich nicht mehr anfragen – bis der Trade durch oder abgesagt ist. Hat jemand mehrere Exemplare, bleibt der Rest frei.",
+      },
+      {
+        icon: "⇄",
+        title: "Mehrfach angefragt",
+        text: "Fragen mehrere Freunde dieselbe Karte bei dir an, siehst du das im Trade („Auch angefragt von …“) und schon in der Liste der Verhandlungen.",
+        href: "/trades",
+      },
+    ],
+  },
+  {
     id: "2026-12-16g",
     date: "2026-12-16",
     title: "Reiter „Runden“ wieder antippbar",

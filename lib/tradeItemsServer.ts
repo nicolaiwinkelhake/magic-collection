@@ -3,6 +3,7 @@
 // ein Trade enthält nur Karten, die wirklich in einer Sammlung liegen.
 // Genutzt beim Anlegen (/api/trades) und Bearbeiten (/api/trades/[id]).
 import type { createClient } from "@/lib/supabase/server";
+import { freeByPrint, type Reservation } from "@/lib/tradeMarks";
 
 export const UUID = /^[0-9a-f-]{36}$/i;
 
@@ -69,26 +70,61 @@ export async function buildFromCollections(
     theirs = (data ?? []) as CardRow[];
   }
 
+  // Vereinbarte Karten sind vergeben (Migration 068): je Druck nur die freien Exemplare
+  const freeOf = async (owner: string, rows: CardRow[]) => {
+    const ids = Array.from(new Set(rows.map((r) => r.scryfall_id).filter(Boolean)));
+    if (!ids.length) return new Map<string, number>();
+    const [all, res] = await Promise.all([
+      owner === userId
+        ? supabase.from("cards").select("scryfall_id, foil, quantity").eq("user_id", owner).in("scryfall_id", ids)
+        : supabase.rpc("shared_collection", { p_owner: owner }).select("scryfall_id, foil, quantity").in("scryfall_id", ids),
+      supabase.rpc("trade_reserved", { p_owner: owner }),
+    ]);
+    return freeByPrint((all.data ?? rows) as CardRow[], (res.data ?? []) as Reservation[]);
+  };
+  const [freeMine, freeTheirs] = await Promise.all([freeOf(userId, mine), freeOf(partnerId, theirs)]);
+  const taken: string[] = [];
+  const take = (row: CardRow, qty: number, free: Map<string, number>) => {
+    const k = `${row.scryfall_id}|${row.foil ? 1 : 0}`;
+    const n = Math.min(qty, row.quantity, free.get(k) ?? row.quantity);
+    if (n <= 0) taken.push(row.name);
+    else free.set(k, (free.get(k) ?? row.quantity) - n);
+    return n;
+  };
+
   const toItem = (row: CardRow, qty: number, from: string): TradeItemRow => ({
     from_user_id: from,
     scryfall_id: row.scryfall_id,
     name: row.name,
     image_url: row.image_url,
     foil: row.foil,
-    quantity: Math.min(qty, row.quantity),
+    quantity: qty,
     price_eur_at_trade: row.foil ? row.price_eur_foil ?? row.price_eur : row.price_eur ?? row.price_eur_foil,
   });
   const items: TradeItemRow[] = [];
+  let missing = 0;
   for (const g of give) {
     const row = mine.find((m) => m.id === g.id);
-    if (row) items.push(toItem(row, g.quantity, userId));
+    if (!row) missing++;
+    else {
+      const n = take(row, g.quantity, freeMine);
+      if (n > 0) items.push(toItem(row, n, userId));
+    }
   }
   for (const r of receive) {
     const row = theirs.find((t) => t.id === r.id);
-    if (row) items.push(toItem(row, r.quantity, partnerId));
+    if (!row) missing++;
+    else {
+      const n = take(row, r.quantity, freeTheirs);
+      if (n > 0) items.push(toItem(row, n, partnerId));
+    }
   }
-  if (items.length !== give.length + receive.length) {
+  if (missing) {
     return { error: "Einige Karten sind nicht (mehr) in der Sammlung – bitte neu laden.", status: 409 };
+  }
+  if (taken.length) {
+    const list = Array.from(new Set(taken)).map((n) => `„${n}“`).join(", ");
+    return { error: `${list} ${taken.length === 1 ? "ist" : "sind"} schon in einem anderen vereinbarten Trade und gerade nicht zu haben.`, status: 409 };
   }
   return { items };
 }

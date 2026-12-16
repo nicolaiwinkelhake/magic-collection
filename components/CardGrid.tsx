@@ -24,6 +24,7 @@ import { prune, toggleAll } from "@/lib/selection";
 import { PrintPicker } from "@/components/ui/PrintPicker";
 import { DeckPicker, type DeckOption } from "@/components/ui/DeckPicker";
 import { haptic } from "@/lib/haptics";
+import { STAMP_LABEL, type CardTradeMark, type StampState } from "@/lib/tradeMarks";
 
 export function CardGrid({
   cards,
@@ -38,6 +39,7 @@ export function CardGrid({
   ownerName,
   owned,
   ownerLabels,
+  tradeMarks,
   noStock = false,
   decks = [],
   renderList,
@@ -60,6 +62,8 @@ export function CardGrid({
   owned?: Record<string, number>;
   /** Geteilte Sammlungen aller Freunde: wem der Eintrag gehört (je Eintrag-ID) */
   ownerLabels?: Record<string, string>;
+  /** Geteilte Sammlung: Trade-Stempel (angefragt/vereinbart/abgelehnt/vergeben) je Eintrag-ID */
+  tradeMarks?: Record<string, CardTradeMark>;
   /** Kein Bestand (z. B. Katalog): Detail ohne Anzahl/Zustand/Bestandswert */
   noStock?: boolean;
   groupBy?: GroupKey;
@@ -295,6 +299,11 @@ export function CardGrid({
                       {card.condition && card.condition !== "NM" && <span className="text-amber-400">{card.condition}</span>}
                       {card.language && card.language !== "EN" && <span>{card.language}</span>}
                       {ownerLabels?.[card.id] ? <span className="text-sky-300 shrink-0">· von {ownerLabels[card.id]}</span> : null}
+                      {tradeMarks?.[card.id]?.stamp ? (
+                        <span className={`shrink-0 font-semibold ${STAMP_TEXT[tradeMarks[card.id].stamp!]}`}>· {STAMP_LABEL[tradeMarks[card.id].stamp!]}</span>
+                      ) : tradeMarks?.[card.id]?.elsewhere.length ? (
+                        <span className="text-amber-300/80 truncate">· ⇄ bei {tradeMarks[card.id].elsewhere.join(", ")}</span>
+                      ) : null}
                       {owned?.[card.id] ? <span className="text-emerald-400 shrink-0">· ✓ hast du {owned[card.id]}×</span> : null}
                       {deckUses[card.id]?.length ? (
                         <span className={`${deckUses[card.id].every((u) => u.test) ? "text-amber-300" : "text-indigo-300"} truncate`} title={deckUses[card.id].map(deckUseLabel).join(", ")}>
@@ -354,6 +363,11 @@ export function CardGrid({
                 {card.foil && (
                   <span className="absolute inset-0 bg-gradient-to-tr from-fuchsia-500/20 via-transparent to-cyan-300/25 mix-blend-screen" aria-hidden />
                 )}
+                {tradeMarks?.[card.id]?.stamp ? (
+                  <TradeStamp state={tradeMarks[card.id].stamp!} />
+                ) : tradeMarks?.[card.id]?.elsewhere.length ? (
+                  <ElsewhereChip names={tradeMarks[card.id].elsewhere} />
+                ) : null}
                 <QuantityBadge count={card.quantity} />
                 {deckUses[card.id]?.length || ownerDeckUses?.[card.id]?.length ? (
                   <span className="absolute bottom-1.5 left-1.5 flex flex-wrap items-center gap-1 max-w-[70%]">
@@ -488,7 +502,7 @@ export function CardGrid({
           ))}
         </div>
       )
-  ), [shown, groupBy, view, selectMode, selected, deckUses, ownerDeckUses, ownerName, owned, ownerLabels, percentOf]);
+  ), [shown, groupBy, view, selectMode, selected, deckUses, ownerDeckUses, ownerName, owned, ownerLabels, tradeMarks, percentOf]);
 
   if (!local.length) {
     return (
@@ -1070,6 +1084,43 @@ function TradeBadge({ shifted, lowered }: { shifted: boolean; lowered: boolean }
       title="Zum Tauschen freigegeben"
     >
       ⇄
+    </span>
+  );
+}
+
+// Trade-Stempel quer über dem Bild – halbtransparent, die Karte bleibt lesbar
+const STAMP_TEXT: Record<StampState, string> = {
+  requested: "text-amber-300",
+  agreed: "text-emerald-300",
+  declined: "text-rose-300",
+  taken: "text-zinc-300",
+};
+const STAMP_CLS: Record<StampState, string> = {
+  requested: "border-amber-300 text-amber-200 bg-amber-950/55",
+  agreed: "border-emerald-300 text-emerald-200 bg-emerald-950/55",
+  declined: "border-rose-400 text-rose-200 bg-rose-950/55",
+  taken: "border-zinc-300 text-zinc-100 bg-zinc-950/65",
+};
+function TradeStamp({ state }: { state: StampState }) {
+  return (
+    <span className={`pointer-events-none absolute inset-0 grid place-items-center ${state === "taken" ? "bg-black/45" : ""}`} aria-label={`Trade: ${STAMP_LABEL[state]}`}>
+      <span
+        className={`-rotate-[14deg] rounded-md border-2 px-1.5 py-0.5 text-[10px] sm:text-sm font-black uppercase tracking-[0.12em] shadow-lg backdrop-blur-[1px] ${STAMP_CLS[state]}`}
+      >
+        {STAMP_LABEL[state]}
+      </span>
+    </span>
+  );
+}
+
+/** Bei einem anderen Freund angefragt/vereinbart: dezenter Hinweis statt Stempel */
+function ElsewhereChip({ names }: { names: string[] }) {
+  const title = `Schon angefragt bei ${names.join(", ")}`;
+  return (
+    <span className="pointer-events-none absolute inset-x-1.5 top-[52%] flex justify-center" title={title} aria-label={title}>
+      <span className="max-w-full truncate rounded-md bg-zinc-950/80 px-1.5 py-0.5 text-[10px] font-semibold text-amber-200 ring-1 ring-amber-300/40">
+        ⇄ bei {names.join(", ")}
+      </span>
     </span>
   );
 }

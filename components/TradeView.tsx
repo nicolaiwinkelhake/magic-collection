@@ -34,6 +34,7 @@ import {
 } from "@/lib/tradeView";
 import { TONE_CLS, TradeCardPicker, type PickableCard } from "@/components/TradeCardPicker";
 import { CardViewer, type ViewerCard } from "@/components/ui/CardViewer";
+import { competingFor, type Competing } from "@/lib/tradeMarks";
 
 export type TradeItem = {
   id?: string;
@@ -92,7 +93,10 @@ export function TradeView({
   onClose,
   onRespond,
   onSaved,
+  competing,
 }: {
+  /** Für den Besitzer: andere offene/vereinbarte Trades mit denselben Karten von mir */
+  competing?: Map<string, Competing>;
   currentUserId: string;
   partner: { id: string; name: string };
   /** null = neuer Trade */
@@ -281,6 +285,8 @@ export function TradeView({
       return e ? availability(e, mineSide ? null : p) : null;
     };
     const have = (i: { name: string; scryfall_id?: string | null }) => (!mineSide && own ? ownedFor(own, i).any : 0);
+    // Meine Karte steckt auch in anderen Trades: mehrfach angefragt oder schon vergeben
+    const rival = (i: { scryfall_id?: string | null; foil?: boolean | null }) => (mineSide && competing ? competingFor(competing, i) : undefined);
     return (
       <section className="surface p-3 space-y-1" aria-label={mineSide ? "Du gibst" : "Du bekommst"}>
         <h3 className="flex items-baseline justify-between gap-2 px-1 text-sm font-semibold">
@@ -296,6 +302,7 @@ export function TradeView({
             const a = avail(i);
             const h = have(i);
             const w = why(i.name);
+            const r = stage !== "done" && stage !== "ended" ? rival(i) : undefined;
             return (
               <li key={i.id ?? i.name} className={`flex items-center gap-2 py-1.5 ${off ? "opacity-60" : ""}`}>
                 <button
@@ -322,6 +329,8 @@ export function TradeView({
                         {w && <span className="block text-xs text-zinc-200">{w}</span>}
                         {a && <span className={`block text-xs ${TONE_CLS[a.tone]}`}>{a.text}</span>}
                         {h > 0 && <span className="block text-xs text-emerald-300">Du hast sie schon {h}×</span>}
+                        {r?.agreed.length ? <span className="block text-xs text-rose-300">⚠ Schon mit {r.agreed.join(", ")} vereinbart</span> : null}
+                        {r?.requested.length ? <span className="block text-xs text-amber-300">⇄ Auch angefragt von {r.requested.join(", ")}</span> : null}
                       </>
                     )}
                   </span>
