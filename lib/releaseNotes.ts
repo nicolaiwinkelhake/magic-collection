@@ -22,6 +22,25 @@ export type Release = {
 
 export const RELEASES: Release[] = [
   {
+    id: "2026-12-16e",
+    date: "2026-12-16",
+    title: "Runden beim Treffen festhalten",
+    items: [
+      {
+        icon: "🎲",
+        title: "Runden je Termin",
+        text: "Im Termin gibt es jetzt den Reiter „Runden“: wer mitspielt, mit welchem Deck (aus den eigenen Decks oder frei eingetragen) und wer welchen Platz gemacht hat – einfach 🥇 1., 🥈 2. … antippen. Spieler und Decks der letzten Runde werden für die nächste übernommen.",
+        href: "/events",
+      },
+      {
+        icon: "⏱",
+        title: "Dauer per Tipp",
+        text: "„Runde starten“ lässt die Uhr laufen, „Beenden“ trägt die Dauer ein. Oder nachträglich 30 Min, 45 Min, 1 Std … bzw. eigene Minuten wählen. Ab zwei Runden zeigt eine Tabelle Siege und Ø-Platz.",
+        href: "/events",
+      },
+    ],
+  },
+  {
     id: "2026-12-16d",
     date: "2026-12-16",
     title: "Termine: Wo findet's statt?",
