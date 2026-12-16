@@ -10,7 +10,10 @@ import { haptic } from "@/lib/haptics";
 import { formatEur } from "@/lib/format";
 import { EventForm, type Friend } from "@/components/EventsClient";
 import { CardViewer, type ViewerCard } from "@/components/ui/CardViewer";
+import { EventRounds } from "@/components/EventRounds";
+import type { EventRound, ParticipantDeck } from "@/lib/eventRounds";
 import {
+  berlinDay,
   buildPreparation,
   canRemoveParticipant,
   cardCount,
@@ -30,11 +33,15 @@ export function EventDetailClient({
   event: e,
   trades,
   friends,
+  rounds,
+  decks,
 }: {
   me: string;
   event: EventRow;
   trades: EventTrade[];
   friends: Friend[];
+  rounds: EventRound[];
+  decks: ParticipantDeck[];
 }) {
   const router = useRouter();
   const [editing, setEditing] = useState(false);
@@ -42,6 +49,10 @@ export function EventDetailClient({
   const isCreator = e.created_by === me;
   const addable = friends.filter((f) => !e.participants.some((p) => p.user_id === f.id));
   const prep = useMemo(() => buildPreparation(trades, me), [trades, me]);
+  // Am Spieltag (und danach) oder sobald Runden da sind: „Runden“ zuerst
+  const [tab, setTab] = useState<"rounds" | "prep">(() =>
+    rounds.length > 0 || berlinDay(new Date()) >= berlinDay(new Date(e.starts_at)) ? "rounds" : "prep",
+  );
 
   async function rpc(fn: string, args: Record<string, unknown>, ok: string) {
     const { error } = await createClient().rpc(fn, args);
@@ -165,7 +176,32 @@ export function EventDetailClient({
         )}
       </section>
 
-      <Preparation eventId={e.id} joined={joined} prep={prep} />
+      <div className="segmented" role="tablist" aria-label="Bereiche des Termins">
+        {(
+          [
+            ["rounds", `Runden${rounds.length ? ` (${rounds.length})` : ""}`],
+            ["prep", "Vorbereitung"],
+          ] as const
+        ).map(([k, label]) => (
+          <button key={k} role="tab" aria-selected={tab === k} className={`segment ${tab === k ? "segment-active" : ""}`} onClick={() => setTab(k)}>
+            {label}
+          </button>
+        ))}
+      </div>
+
+      {tab === "rounds" ? (
+        <EventRounds
+          eventId={e.id}
+          eventStartsAt={e.starts_at}
+          me={me}
+          joined={joined}
+          participants={e.participants}
+          rounds={rounds}
+          decks={decks}
+        />
+      ) : (
+        <Preparation eventId={e.id} joined={joined} prep={prep} />
+      )}
     </main>
   );
 }
@@ -226,11 +262,8 @@ function Preparation({ eventId, joined, prep }: { eventId: string; joined: boole
     {viewing !== null && viewerCards[viewing] && (
       <CardViewer cards={viewerCards} index={viewing} onIndexChange={setViewing} onClose={() => setViewing(null)} />
     )}
-    <section className="space-y-3" aria-labelledby="ev-prep">
-      <div>
-        <h2 id="ev-prep" className="text-xl font-bold">Vorbereitung</h2>
-        <p className="text-sm text-zinc-400">Karten aus vereinbarten Trades zwischen den Teilnehmern – die werden beim Treffen getauscht.</p>
-      </div>
+    <section className="space-y-3" aria-label="Vorbereitung">
+      <p className="text-sm text-zinc-400">Karten aus vereinbarten Trades zwischen den Teilnehmern – die werden beim Treffen getauscht.</p>
 
       {!joined ? (
         <p className="surface p-4 text-sm text-zinc-400">Sag zu, um zu sehen, welche Karten bei diesem Treffen getauscht werden.</p>
