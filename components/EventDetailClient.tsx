@@ -89,7 +89,9 @@ export function EventDetailClient({
           <p className="font-medium">
             📅 {formatEventDay(e.starts_at)} · ab {formatEventTime(e.starts_at)}
           </p>
-          {e.location && <p className="text-sm text-zinc-300 break-words">📍 {e.location}</p>}
+          <p className={`break-words ${e.location ? "text-zinc-200" : "text-sm text-zinc-500"}`}>
+            📍 {e.location ?? (e.created_by === me ? "Ort noch offen – über „Bearbeiten“ eintragen" : "Ort noch offen")}
+          </p>
           {e.note && <p className="text-sm text-zinc-400 whitespace-pre-line break-words">{e.note}</p>}
           <p className="text-xs text-zinc-500">Angelegt von {e.created_by === me ? "dir" : personName(e.creator_email)}</p>
           <div className="flex flex-wrap gap-2 pt-1">

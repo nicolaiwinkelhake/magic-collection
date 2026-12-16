@@ -22,6 +22,19 @@ export type Release = {
 
 export const RELEASES: Release[] = [
   {
+    id: "2026-12-16d",
+    date: "2026-12-16",
+    title: "Termine: Wo findet's statt?",
+    items: [
+      {
+        icon: "📍",
+        title: "Ort immer sichtbar",
+        text: "Beim Anlegen eines Termins fragt die App jetzt direkt nach dem Ort („Wo?“, gleich unter dem Titel). In der Terminliste und im Termin steht der Ort gut sichtbar mit 📍 – fehlt er bei älteren Terminen, steht dort „Ort noch offen“.",
+        href: "/events",
+      },
+    ],
+  },
+  {
     id: "2026-12-16c",
     date: "2026-12-16",
     title: "Karten in der Termin-Vorbereitung ansehen",
