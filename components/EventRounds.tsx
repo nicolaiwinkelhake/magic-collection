@@ -196,10 +196,10 @@ export function EventRounds({
                       Beenden
                     </button>
                   )}
-                  <button className="icon-btn hit w-9 h-9 text-sm" aria-label={`Runde ${n} bearbeiten`} onClick={() => setEditing(r)}>
+                  <button className="icon-btn hit relative w-9 h-9 text-sm" aria-label={`Runde ${n} bearbeiten`} onClick={() => setEditing(r)}>
                     ✎
                   </button>
-                  <button className="icon-btn hit w-9 h-9 text-sm" aria-label={`Runde ${n} löschen`} onClick={() => remove(r, n)}>
+                  <button className="icon-btn hit relative w-9 h-9 text-sm" aria-label={`Runde ${n} löschen`} onClick={() => remove(r, n)}>
                     🗑
                   </button>
                 </span>

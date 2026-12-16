@@ -146,7 +146,7 @@ export function EventDetailClient({
               </span>
               {canRemoveParticipant(e, p, me) && (
                 <button
-                  className="icon-btn hit w-8 h-8 text-sm"
+                  className="icon-btn hit relative w-8 h-8 text-sm"
                   aria-label={p.user_id === me ? "Absagen" : `${personName(p.email)} entfernen`}
                   onClick={() =>
                     rpc("remove_event_participant", { p_event: e.id, p_user: p.user_id }, p.user_id === me ? "Abgesagt" : "Entfernt")
