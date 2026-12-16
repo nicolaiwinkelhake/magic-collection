@@ -116,7 +116,10 @@ function EventCard({ event: e, me, onToggleJoin }: { event: EventRow; me: string
           <span className="block text-sm text-zinc-400">
             {formatEventDay(e.starts_at)} · {formatEventTime(e.starts_at)}
           </span>
-          <span className="block text-xs text-indigo-300">{relativeDay(e.starts_at)}{e.location ? ` · ${e.location}` : ""}</span>
+          <span className="block text-xs text-indigo-300">{relativeDay(e.starts_at)}</span>
+          <span className={`mt-0.5 block text-sm break-words ${e.location ? "text-zinc-200" : "text-zinc-500"}`}>
+            📍 {e.location ?? "Ort noch offen"}
+          </span>
         </span>
       </Link>
       <div className="mt-3 flex flex-wrap items-center gap-2">
@@ -154,7 +157,7 @@ export function EventForm({
 
   async function submit(ev: React.FormEvent) {
     ev.preventDefault();
-    if (!title.trim() || !date || !time) return;
+    if (!title.trim() || !location.trim() || !date || !time) return;
     setBusy(true);
     const sb = createClient();
     const starts = berlinToIso(date, time);
@@ -180,6 +183,17 @@ export function EventForm({
         <span className="text-xs text-zinc-400">Titel</span>
         <input className="input mt-1" value={title} onChange={(e) => setTitle(e.target.value)} maxLength={120} required />
       </label>
+      <label className="block">
+        <span className="text-xs text-zinc-400">Wo?</span>
+        <input
+          className="input mt-1"
+          value={location}
+          onChange={(e) => setLocation(e.target.value)}
+          placeholder="z. B. bei Nils"
+          maxLength={120}
+          required
+        />
+      </label>
       <div className="grid grid-cols-2 gap-2">
         <label className="block min-w-0">
           <span className="text-xs text-zinc-400">Tag</span>
@@ -190,10 +204,6 @@ export function EventForm({
           <input type="time" className="input mt-1" value={time} onChange={(e) => setTime(e.target.value)} required />
         </label>
       </div>
-      <label className="block">
-        <span className="text-xs text-zinc-400">Ort (optional)</span>
-        <input className="input mt-1" value={location} onChange={(e) => setLocation(e.target.value)} placeholder="z. B. bei Mara" />
-      </label>
       <label className="block">
         <span className="text-xs text-zinc-400">Notiz (optional)</span>
         <textarea className="input mt-1" rows={2} value={note} onChange={(e) => setNote(e.target.value)} placeholder="Was mitbringen, Format …" />
