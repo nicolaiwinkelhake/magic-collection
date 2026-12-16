@@ -16,7 +16,7 @@ import { formatEur, formatDate } from "@/lib/format";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { CardGrid } from "@/components/CardGrid";
 import { loadBaseline } from "@/lib/priceBaseline";
-import { restLabel } from "@/lib/valueDelta";
+import { historyInRange, restLabel } from "@/lib/valueDelta";
 import type { Card } from "@/lib/types";
 import {
   STATS_RANGES,
@@ -132,9 +132,8 @@ export function StatsClient({
     setLoading(false);
   }
 
-  const rangeHistory = totalHistory.filter((p) => p.captured_on >= since);
-  // 1 Tag: gestern und heute; reicht der Verlauf nicht, alles Vorhandene
-  const chartHistory = rangeHistory.length >= 2 ? rangeHistory : totalHistory.slice(-2);
+  // Start = Stand am Ende des Vortags (1 Tag: Ende vorgestern → inkl. gestern gescannter Karten)
+  const chartHistory = historyInRange(totalHistory, since);
   const totalData = chartHistory.map((p) => ({
     date: formatDate(p.captured_on),
     Wert: Number(p.total_value_eur),
@@ -150,7 +149,7 @@ export function StatsClient({
   const latestTotal = totalHistory.at(-1)?.total_value_eur ?? null;
   const firstInRange = chartHistory[0];
   const totalDelta = firstInRange && latestTotal !== null && chartHistory.length >= 2 ? Number(latestTotal) - Number(firstInRange.total_value_eur) : null;
-  const sinceLabel = rangeDef.days === 1 ? "seit gestern" : `seit ${formatDate(firstInRange?.captured_on ?? since)}`;
+  const sinceLabel = rangeDef.days === 1 ? "seit gestern" : `seit ${formatDate(firstInRange && firstInRange.captured_on > since ? firstInRange.captured_on : since)}`;
 
   return (
     <main className="page max-w-4xl">
@@ -214,7 +213,13 @@ export function StatsClient({
               <LineChart data={totalData}>
                 <CartesianGrid stroke="#27272a" />
                 <XAxis dataKey="date" stroke="#71717a" fontSize={12} />
-                <YAxis stroke="#71717a" fontSize={12} />
+                <YAxis
+                  stroke="#71717a"
+                  fontSize={12}
+                  width={44}
+                  domain={["auto", "auto"]}
+                  tickFormatter={(v: number) => Math.round(v).toLocaleString("de-DE")}
+                />
                 <Tooltip
                   contentStyle={{ background: "#18181b", border: "1px solid #3f3f46" }}
                   formatter={(v: number) => formatEur(v)}
