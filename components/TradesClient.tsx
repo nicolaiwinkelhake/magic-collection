@@ -16,6 +16,7 @@ import { confirmDialog } from "@/lib/dialogs";
 import { haptic } from "@/lib/haptics";
 import { changeLines, tradeStage } from "@/lib/tradeView";
 import { TradeView, type TradeRecord } from "@/components/TradeView";
+import { competingFor, competingTrades, type MarkTradeRow } from "@/lib/tradeMarks";
 
 type Trade = TradeRecord & {
   resolved_at: string | null;
@@ -143,6 +144,24 @@ export function TradesClient({
   }
 
   const current = open && "id" in open ? trades.find((t) => t.id === open.id) ?? null : null;
+  // je Trade: wie viele meiner Karten auch in anderen Trades stecken (Hinweis in der Liste)
+  const rivalsOf = (t: Trade) => {
+    if (t.status !== "pending" && t.status !== "accepted") return { requested: 0, agreed: 0 };
+    const map = competingTrades(trades as unknown as MarkTradeRow[], currentUserId, t.id);
+    let requested = 0, agreed = 0;
+    for (const i of t.items) {
+      if (i.from_user_id !== currentUserId) continue;
+      const c = competingFor(map, i);
+      if (c?.agreed.length) agreed++;
+      else if (c?.requested.length) requested++;
+    }
+    return { requested, agreed };
+  };
+  // Meine Karten, die auch in anderen offenen/vereinbarten Trades stecken (Hinweis in der Trade-Ansicht)
+  const competing = useMemo(
+    () => competingTrades(trades as unknown as MarkTradeRow[], currentUserId, current?.id ?? null),
+    [trades, currentUserId, current?.id],
+  );
   const viewPartner = open ? ("partner" in open ? open.partner : current ? partnerOf(current) : null) : null;
 
   return (
@@ -233,7 +252,7 @@ export function TradesClient({
                 <ul className="space-y-2" role="tabpanel">
                   {groups[bucket].map((t) => (
                     <li key={t.id}>
-                      <TradeRow trade={t} me={currentUserId} partner={partnerOf(t).name} onOpen={() => setOpen({ id: t.id })} />
+                      <TradeRow trade={t} me={currentUserId} partner={partnerOf(t).name} rivals={rivalsOf(t)} onOpen={() => setOpen({ id: t.id })} />
                     </li>
                   ))}
                 </ul>
@@ -254,6 +273,7 @@ export function TradesClient({
           initialGive={"partner" in open ? open.give : undefined}
           onClose={() => setOpen(null)}
           onRespond={respond}
+          competing={competing}
           onSaved={(msg) => {
             showToast(msg);
             // neuer Trade aus einem Entwurf abgeschickt → Entwurf erledigt (nicht bei Smart Match)
@@ -270,7 +290,19 @@ export function TradesClient({
 }
 
 /** Kompakte Zeile: Partner, Stand, Karten und Werte – Tipp öffnet den Trade */
-function TradeRow({ trade, me, partner, onOpen }: { trade: Trade; me: string; partner: string; onOpen: () => void }) {
+function TradeRow({
+  trade,
+  me,
+  partner,
+  rivals,
+  onOpen,
+}: {
+  trade: Trade;
+  me: string;
+  partner: string;
+  rivals: { requested: number; agreed: number };
+  onOpen: () => void;
+}) {
   const stage = tradeStage(trade, me);
   const get = trade.items.filter((i) => i.from_user_id !== me);
   const give = trade.items.filter((i) => i.from_user_id === me);
@@ -302,6 +334,16 @@ function TradeRow({ trade, me, partner, onOpen }: { trade: Trade; me: string; pa
         <span className="block text-xs text-zinc-400">
           bekommst {count(get)} · {formatEur(value(get))} – gibst {count(give)} · {formatEur(value(give))}
         </span>
+        {rivals.agreed > 0 && (
+          <span className="block text-xs text-rose-300">
+            ⚠ {rivals.agreed} {rivals.agreed === 1 ? "Karte ist" : "Karten sind"} schon anderweitig vereinbart
+          </span>
+        )}
+        {rivals.requested > 0 && (
+          <span className="block text-xs text-amber-300">
+            ⇄ {rivals.requested} {rivals.requested === 1 ? "Karte wurde" : "Karten wurden"} auch von anderen angefragt
+          </span>
+        )}
       </span>
       <span className="text-zinc-500" aria-hidden>
         ›

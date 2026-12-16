@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
-import { formatEur } from "@/lib/format";
+import Link from "next/link";
+import { formatDate, formatEur } from "@/lib/format";
 import type { Card } from "@/lib/types";
 import { selectAll } from "@/lib/supabase/selectAll";
 import { totalValue } from "@/lib/valuation";
@@ -16,6 +17,18 @@ import { TradeComposer } from "@/components/TradeComposer";
 import { myDeckUses, ownedFor, ownedText } from "@/lib/ownedMatch";
 import { deckUsage, fromUsageRows, loadDeckUsageRows, type DeckUse } from "@/lib/deckUsage";
 import { useMyCollection } from "@/lib/useMyCollection";
+import {
+  buildTradeMarkIndex,
+  freeByPrint,
+  isHandled,
+  markFor,
+  markText,
+  type CardTradeMark,
+  type MarkDeclinedItem,
+  type MarkTradeRow,
+  type Reservation,
+  type TradeMarkIndex,
+} from "@/lib/tradeMarks";
 import { addToBasket, basketCount, basketValue, groupByOwner, loadDrafts, saveDrafts, withDraft, type Basket } from "@/lib/tradeBasket";
 
 // Geteilte Sammlungen von Freunden – gleiche Darstellung wie die eigene
@@ -48,6 +61,9 @@ export function SharedClient({ owners, notSharing = [] }: { owners: Owner[]; not
   // Für welchen Freund ist der Trade-Dialog offen?
   const [composerFor, setComposerFor] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
+  // Meine Trades (angefragt/vereinbart/abgelehnt) und je Besitzer die in vereinbarten Trades gebundenen Exemplare
+  const [markIndex, setMarkIndex] = useState<TradeMarkIndex | null>(null);
+  const [reserved, setReserved] = useState<Record<string, Reservation[]>>({});
   const basketOf = (ownerId: string): Basket => baskets[ownerId] ?? [];
   const setBasketFor = (ownerId: string, b: Basket) => {
     setBaskets((all) => ({ ...all, [ownerId]: b }));
@@ -56,11 +72,20 @@ export function SharedClient({ owners, notSharing = [] }: { owners: Owner[]; not
   };
   // Karten kommen in den Trade-Korb ihres Besitzers: Aus der Suche über alle
   // Freunde entstehen so automatisch getrennte Trades je Person.
-  function addCards(list: Card[]) {
+  function addCards(all: Card[]) {
+    const list = all.filter((c) => (tradeMarks?.[c.id]?.free ?? 1) > 0);
+    const skipped = all.length - list.length;
+    if (!list.length) {
+      setToast(skipped === 1 ? `„${all[0].name}“ ist schon mit jemand anderem vereinbart` : "Diese Karten sind schon mit jemand anderem vereinbart");
+      return;
+    }
     const byOwner = groupByOwner(list);
     for (const [ownerId, cs] of byOwner) setBasketFor(ownerId, addToBasket(basketOf(ownerId), cs));
     if (byOwner.size <= 1) {
-      setToast(list.length === 1 ? `„${list[0].name}“ zum Trade hinzugefügt` : `${list.length} Karten zum Trade hinzugefügt`);
+      setToast(
+        (list.length === 1 ? `„${list[0].name}“ zum Trade hinzugefügt` : `${list.length} Karten zum Trade hinzugefügt`) +
+          (skipped ? ` · ${skipped} vergeben, übersprungen` : ""),
+      );
     } else {
       const parts = Array.from(byOwner, ([id, cs]) => `${displayName(owners.find((o) => o.owner_id === id)?.owner_email ?? "?")} ${cs.length}`);
       setToast(`${list.length} Karten auf ${byOwner.size} Trades verteilt (${parts.join(", ")})`);
@@ -85,6 +110,10 @@ export function SharedClient({ owners, notSharing = [] }: { owners: Owner[]; not
     setError(null);
     setCards([]);
     setOwnerDeckUses({});
+    const ids = ownerId === ALL ? owners.map((o) => o.owner_id) : [ownerId];
+    void Promise.all(ids.map((id) => supabase.rpc("trade_reserved", { p_owner: id }))).then((rs) =>
+      setReserved(Object.fromEntries(ids.map((id, i) => [id, (rs[i].data ?? []) as Reservation[]]))),
+    );
     // Seitenweise: auch RPC-Ergebnisse kappt Supabase bei 1000 Zeilen.
     const fetchOne = (id: string) =>
       selectAll<Card>(() => supabase.rpc("shared_collection", { p_owner: id }).order("name").order("id")).catch(() => null);
@@ -113,6 +142,9 @@ export function SharedClient({ owners, notSharing = [] }: { owners: Owner[]; not
   // Zuletzt angesehene (oder die einzige) Sammlung direkt öffnen
   useEffect(() => {
     if (!owners.length) return;
+    void Promise.all([supabase.rpc("my_trades"), supabase.from("trade_declined_items").select("trade_id, name, from_user_id")]).then(([t, d]) =>
+      setMarkIndex(buildTradeMarkIndex((t.data ?? []) as MarkTradeRow[], (d.data ?? []) as MarkDeclinedItem[])),
+    );
     let last: string | null = null;
     try {
       last = window.localStorage.getItem(LAST_KEY);
@@ -162,18 +194,39 @@ export function SharedClient({ owners, notSharing = [] }: { owners: Owner[]; not
   const wishlistNames = useWishlistNames();
   const [onlyWished, setOnlyWished] = useState(false);
   const wishedCount = useMemo(() => (wishlistNames ? cards.filter((c) => wishlistNames.has(wishKey(c.name))).length : 0), [cards, wishlistNames]);
+  // Trade-Stempel je Eintrag: angefragt/vereinbart/abgelehnt bei diesem Freund, vergeben, bei anderen angefragt
+  const tradeMarks = useMemo(() => {
+    if (!markIndex) return undefined;
+    const free = new Map<string, Map<string, number>>();
+    const others = new Map<string, Set<string>>();
+    for (const [owner, res] of Object.entries(reserved)) {
+      free.set(owner, freeByPrint(cards.filter((c) => c.user_id === owner), res));
+      others.set(owner, new Set(res.filter((r) => !r.mine).map((r) => `${r.scryfall_id}|${r.foil ? 1 : 0}`)));
+    }
+    const out: Record<string, CardTradeMark> = {};
+    for (const c of cards) {
+      const k = `${c.scryfall_id}|${c.foil ? 1 : 0}`;
+      const m = markFor(markIndex, c, free.get(c.user_id)?.get(k), !!others.get(c.user_id)?.has(k));
+      if (m.stamp || m.elsewhere.length) out[c.id] = m;
+    }
+    return out;
+  }, [markIndex, reserved, cards]);
+  const [hideHandled, setHideHandled] = useState(false);
+  const handledCount = useMemo(() => (tradeMarks ? cards.filter((c) => isHandled(tradeMarks[c.id])).length : 0), [cards, tradeMarks]);
   const facetCount = useCallback(
-    (s: FilterState) => filterAndSortCards(cards, s).filter((c) => !onlyWished || !!wishlistNames?.has(wishKey(c.name))).length,
-    [cards, onlyWished, wishlistNames],
+    (s: FilterState) =>
+      filterAndSortCards(cards, s).filter((c) => (!onlyWished || !!wishlistNames?.has(wishKey(c.name))) && !(hideHandled && isHandled(tradeMarks?.[c.id]))).length,
+    [cards, onlyWished, wishlistNames, hideHandled, tradeMarks],
   );
   const filtered = useMemo(() => {
     let list = filterAndSortCards(cards, filters);
     if (onlyMissing && ownedCounts) list = list.filter((c) => !ownedCounts[c.id]);
     if (onlyWished && wishlistNames) list = list.filter((c) => wishlistNames.has(wishKey(c.name)));
+    if (hideHandled && tradeMarks) list = list.filter((c) => !isHandled(tradeMarks[c.id]));
     // "Neu": nur Karten der letzten 7 Tage, neueste zuerst
     if (onlyNew) list = list.filter(isNew).sort((a, b) => (b.created_at ?? "").localeCompare(a.created_at ?? ""));
     return list;
-  }, [cards, filters, onlyMissing, ownedCounts, onlyNew, newSince, onlyWished, wishlistNames]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [cards, filters, onlyMissing, ownedCounts, onlyNew, newSince, onlyWished, wishlistNames, hideHandled, tradeMarks]); // eslint-disable-line react-hooks/exhaustive-deps
   const sets = useMemo(() => setCodes(cards), [cards]);
   const value = useMemo(() => totalValue(filtered), [filtered]);
   const count = (list: Card[]) => list.reduce((s, c) => s + (c.quantity ?? 1), 0);
@@ -296,6 +349,16 @@ export function SharedClient({ owners, notSharing = [] }: { owners: Owner[]; not
                 >
                   ✨ Neu · 7 Tage ({newCount})
                 </button>
+                {(handledCount > 0 || hideHandled) && (
+                  <button
+                    onClick={() => setHideHandled((v) => !v)}
+                    aria-pressed={hideHandled}
+                    className={`chip h-8 text-xs shrink-0 ${hideHandled ? "chip-active" : ""}`}
+                    title="Karten ausblenden, die du schon angefragt hast (auch bei anderen Freunden) oder die vergeben sind"
+                  >
+                    ⇄ Angefragte ausblenden ({handledCount})
+                  </button>
+                )}
                 {ownedCounts && (
                   <button
                     onClick={() => setOnlyMissing((v) => !v)}
@@ -358,13 +421,37 @@ export function SharedClient({ owners, notSharing = [] }: { owners: Owner[]; not
                 ownerDeckUses={ownerDeckUses}
                 ownerName={selected !== ALL ? displayName(owners.find((o) => o.owner_id === selected)?.owner_email ?? "") || undefined : undefined}
                 ownerLabels={ownerLabels}
+                tradeMarks={tradeMarks}
                 selectAction={{ label: "Zum Trade", onRun: addCards }}
                 detailActions={(card) => {
                   const inBasket = basketOf(card.user_id).find((b) => b.card.id === card.id)?.qty ?? 0;
-                  const full = inBasket >= card.quantity;
+                  const tm = tradeMarks?.[card.id];
+                  const free = tm?.free ?? card.quantity;
+                  const full = inBasket >= free;
                   const mine = own ? ownedFor(own, card) : null;
+                  const ownerShown = ownerLabels?.[card.id] ?? (owner ? displayName(owner.owner_email) : "Freund");
+                  const tmText = tm ? markText(tm, ownerShown, formatDate) : null;
+                  const tone =
+                    tm?.stamp === "declined" || tm?.stamp === "taken"
+                      ? "bg-rose-500/10 border-rose-400/30 text-rose-200"
+                      : tm?.stamp === "agreed"
+                        ? "bg-emerald-500/10 border-emerald-400/30 text-emerald-200"
+                        : "bg-amber-500/10 border-amber-400/30 text-amber-200";
                   return (
                     <>
+                    {tm && tmText && (
+                      <p className={`w-full rounded-xl border px-3 py-2 text-sm ${tone}`}>
+                        ⇄ {tmText}
+                        {tm.tradeId && (
+                          <>
+                            {" · "}
+                            <Link href={`/trades?open=${tm.tradeId}`} className="font-semibold underline underline-offset-2">
+                              Trade öffnen
+                            </Link>
+                          </>
+                        )}
+                      </p>
+                    )}
                     {ownerLabels && (
                       <p className="w-full rounded-xl px-3 py-2 text-sm bg-sky-500/10 border border-sky-400/25 text-sky-200">
                         Gehört {ownerLabels[card.id]} · {card.quantity}× · Trade geht an {ownerLabels[card.id]}
@@ -376,7 +463,15 @@ export function SharedClient({ owners, notSharing = [] }: { owners: Owner[]; not
                       </p>
                     )}
                     <button onClick={() => addCards([card])} disabled={full} className="btn-primary h-10 w-full">
-                      {inBasket ? (full ? `Im Trade (${inBasket}×) ✓` : `Im Trade (${inBasket}×) · noch eine`) : "🔁 Für Trade anfragen"}
+                      {free <= 0
+                        ? "Vergeben – nicht anfragbar"
+                        : inBasket
+                          ? full
+                            ? `Im Trade (${inBasket}×) ✓`
+                            : `Im Trade (${inBasket}×) · noch eine`
+                          : tm?.stamp === "requested" || tm?.stamp === "agreed"
+                            ? "🔁 Trotzdem nochmal anfragen"
+                            : "🔁 Für Trade anfragen"}
                     </button>
                     </>
                   );
