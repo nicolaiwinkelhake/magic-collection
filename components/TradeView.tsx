@@ -7,17 +7,13 @@
 // echten Sammlungen; danach muss die andere Seite den neuen Stand annehmen.
 import { useEffect, useMemo, useState } from "react";
 import Image from "next/image";
-import { createClient } from "@/lib/supabase/client";
-import { selectAll } from "@/lib/supabase/selectAll";
 import { formatDate, formatEur } from "@/lib/format";
 import { confirmDialog } from "@/lib/dialogs";
 import { haptic } from "@/lib/haptics";
 import { addToBasket, basketPayload, basketValue, setBasketQty, type Basket } from "@/lib/tradeBasket";
-import { deckUsage, copiesInDecks, fromUsageRows, loadDeckUsageRows } from "@/lib/deckUsage";
 import { buildOwnIndex, ownedFor } from "@/lib/ownedMatch";
 import { useWishlistNames, wishKey } from "@/lib/useWishlistNames";
 import {
-  PICK_COLS,
   TRADE_STEPS,
   availability,
   balance,
@@ -32,7 +28,7 @@ import {
   type LastChange,
   type TradeStage,
 } from "@/lib/tradeView";
-import { TONE_CLS, TradeCardPicker, type PickableCard } from "@/components/TradeCardPicker";
+import { TONE_CLS, TradeCardPicker, loadTradeCollection as loadCollection, type PickableCard } from "@/components/TradeCardPicker";
 import { CardViewer, type ViewerCard } from "@/components/ui/CardViewer";
 import { competingFor, type Competing } from "@/lib/tradeMarks";
 
@@ -64,25 +60,6 @@ export type TradeRecord = {
 };
 
 type Action = "accept" | "complete" | "decline" | "delete";
-
-const COLS = PICK_COLS;
-
-/** Sammlung + Deck-Belegung je Eintrag laden (eigene per RLS, Partner über Freigabe) */
-async function loadCollection(owner: string | null, partnerId: string): Promise<PickableCard[]> {
-  const sb = createClient();
-  const { data: auth } = await sb.auth.getUser();
-  const ownerId = owner ?? auth.user?.id;
-  if (!ownerId) throw new Error("nicht angemeldet");
-  const [cards, usage] = await Promise.all([
-    owner
-      ? selectAll<PickableCard>(() => sb.rpc("shared_collection", { p_owner: partnerId }).order("name").order("id"))
-      : selectAll<PickableCard>(() => sb.from("cards").select(COLS).eq("user_id", ownerId).order("name").order("id")),
-    loadDeckUsageRows(sb, ownerId),
-  ]);
-  const u = fromUsageRows(usage);
-  const uses = deckUsage(u.deckCards, u.decks, cards);
-  return cards.map((c) => ({ ...c, inDecks: copiesInDecks(uses[c.id]) }));
-}
 
 export function TradeView({
   currentUserId,

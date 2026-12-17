@@ -22,6 +22,18 @@ export type Release = {
 
 export const RELEASES: Release[] = [
   {
+    id: "2026-12-17",
+    date: "2026-12-17",
+    title: "Trade aus der geteilten Sammlung: volle Kartenauswahl",
+    items: [
+      {
+        icon: "⇄",
+        title: "Karten wählen wie in „Trades“",
+        text: "Startest du einen Trade aus der geteilten Sammlung, fügst du Karten jetzt über „+ Aus deiner Sammlung“ und „+ Aus …s Sammlung“ hinzu – mit Suche, Filtern und deinen Wünschen oben. Karten im Trade lassen sich antippen und ansehen.",
+      },
+    ],
+  },
+  {
     id: "2026-12-16h",
     date: "2026-12-16",
     title: "Angefragt? Stempel drauf!",
