@@ -19,7 +19,12 @@ export const dynamic = "force-dynamic";
 
 const BUDGET_MS = 240_000;
 const BATCH = 250;
-const PARALLEL = 2;
+// Ein Block nach dem anderen: Seit catalog_upsert unveränderte Drucke überspringt, ist der
+// Abgleich auch so schnell genug – und die Datenbank bleibt für die App ansprechbar.
+const PARALLEL = 1;
+/** Kurze Atempause zwischen zwei Schreibblöcken, damit Abfragen der App dazwischen Platz haben. */
+const BREATHE_MS = 150;
+const NAMES_BATCH = 300;
 const MAX_RETRIES = 6;
 const RETRY_PAUSE_MS = 15_000;
 const UA = { "User-Agent": "MagicCollectionApp/1.0", Accept: "application/json" };
@@ -60,14 +65,16 @@ async function authorized(request: Request): Promise<boolean> {
   return !!data;
 }
 
-/** Block speichern; bei Zeitüberschreitung o. Ä. halbieren und erneut versuchen. */
+const pause = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
+
+/** Block speichern (nur neue oder geänderte Drucke); bei Zeitüberschreitung o. Ä. halbieren und erneut versuchen. */
 async function saveRows(db: SupabaseClient, rows: CatalogRow[], depth = 0): Promise<void> {
-  const { error } = await db.from("catalog_cards").upsert(rows, { onConflict: "id" });
+  const { error } = await db.rpc("catalog_upsert", { p: rows });
   if (!error) return;
   if (depth >= 4 || rows.length < 2) {
     // letzter Versuch nach kurzer Pause
-    await new Promise((r) => setTimeout(r, 1500));
-    const again = await db.from("catalog_cards").upsert(rows, { onConflict: "id" });
+    await pause(1500);
+    const again = await db.rpc("catalog_upsert", { p: rows });
     if (again.error) throw new Error(`Speichern: ${again.error.message}`);
     return;
   }
@@ -94,7 +101,7 @@ async function syncCards(db: SupabaseClient, origin: string, from: number, force
     if (!batch.length) return;
     const chunk = batch;
     batch = [];
-    const p = saveRows(db, chunk);
+    const p = saveRows(db, chunk).then(() => pause(BREATHE_MS));
     inFlight.add(p);
     p.finally(() => inFlight.delete(p)).catch(() => {});
     if (inFlight.size >= PARALLEL) await Promise.race(inFlight);
@@ -162,6 +169,17 @@ async function syncDefaults(db: SupabaseClient, started: number) {
   return { defaults: rows, ...(overviewError ? { overviewError } : {}) };
 }
 
+/** Ein Paket deutscher Namen speichern; bei Zeitüberschreitung o. Ä. halbieren bzw. nach Pause wiederholen. */
+async function saveNames(db: SupabaseClient, part: Array<{ oracle_id: string; name_de: string }>, depth = 0): Promise<number> {
+  const { data, error } = await db.rpc("catalog_set_names", { p: part });
+  if (!error) return Number(data ?? 0);
+  if (!isTransient(error.message) || depth >= 4) throw new Error(`Deutsche Namen: ${error.message}`);
+  await pause(2000);
+  if (part.length < 2) return saveNames(db, part, depth + 1);
+  const mid = Math.ceil(part.length / 2);
+  return (await saveNames(db, part.slice(0, mid), depth + 1)) + (await saveNames(db, part.slice(mid), depth + 1));
+}
+
 async function syncNames(db: SupabaseClient, started: number) {
   const bulk = await bulkInfo("all-cards");
   const uri = bulk.jsonl_download_uri ?? bulk.download_uri;
@@ -179,10 +197,11 @@ async function syncNames(db: SupabaseClient, started: number) {
   }
   const list = names.result();
   let changed = 0;
-  for (let i = 0; i < list.length; i += 2000) {
-    const { data, error } = await db.rpc("catalog_set_names", { p: list.slice(i, i + 2000) });
-    if (error) throw new Error(`Deutsche Namen: ${error.message}`);
-    changed += Number(data ?? 0);
+  // Kleine Pakete (ein Name trifft oft viele Drucke samt Suchindex), bei kurzer Überlastung mit Pause wiederholen –
+  // vorher scheiterten 2000er-Pakete am Zeitlimit der Datenbank, und der Teil blieb bis zum nächsten Sonntag liegen.
+  for (let i = 0; i < list.length; i += NAMES_BATCH) {
+    changed += await saveNames(db, list.slice(i, i + NAMES_BATCH));
+    await pause(BREATHE_MS);
   }
   await setMeta(db, "names", { updated_at: bulk.updated_at, done: true, rows: list.length, finished_at: new Date().toISOString() });
   return { names: list.length, changed };
