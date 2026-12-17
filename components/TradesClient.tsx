@@ -152,8 +152,8 @@ export function TradesClient({
     for (const i of t.items) {
       if (i.from_user_id !== currentUserId) continue;
       const c = competingFor(map, i);
-      if (c?.agreed.length) agreed++;
-      else if (c?.requested.length) requested++;
+      if (c?.agreed.length || c?.ours.some((o) => o.agreed)) agreed++;
+      else if (c?.requested.length || c?.ours.length) requested++;
     }
     return { requested, agreed };
   };

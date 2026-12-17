@@ -22,6 +22,18 @@ export type Release = {
 
 export const RELEASES: Release[] = [
   {
+    id: "2026-12-17c",
+    date: "2026-12-17",
+    title: "Klarerer Hinweis bei doppelten Karten im Trade",
+    items: [
+      {
+        icon: "🛠️",
+        title: "Zweiter Trade mit derselben Person",
+        text: "Steckt eine Karte, die du gibst, auch in einem anderen Trade mit demselben Freund, steht jetzt „Steckt auch in eurem vereinbarten Trade …“ mit Name oder Datum – statt des verwirrenden „Schon mit … vereinbart“.",
+      },
+    ],
+  },
+  {
     id: "2026-12-17b",
     date: "2026-12-17",
     title: "Sammlung lädt auch bei vollem Katalog-Abgleich",
