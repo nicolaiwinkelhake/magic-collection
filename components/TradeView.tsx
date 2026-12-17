@@ -308,6 +308,11 @@ export function TradeView({
                         {h > 0 && <span className="block text-xs text-emerald-300">Du hast sie schon {h}×</span>}
                         {r?.agreed.length ? <span className="block text-xs text-rose-300">⚠ Schon mit {r.agreed.join(", ")} vereinbart</span> : null}
                         {r?.requested.length ? <span className="block text-xs text-amber-300">⇄ Auch angefragt von {r.requested.join(", ")}</span> : null}
+                        {r?.ours.map((o) => (
+                          <span key={o.label} className={`block text-xs ${o.agreed ? "text-rose-300" : "text-amber-300"}`}>
+                            {o.agreed ? "⚠" : "⇄"} Steckt auch in eurem {o.agreed ? "vereinbarten" : "offenen"} Trade {o.label}
+                          </span>
+                        ))}
                       </>
                     )}
                   </span>

@@ -78,7 +78,25 @@ describe("Konkurrierende Anfragen für den Besitzer", () => {
       t({ id: "o4", status: "pending", partner_id: "y", partner_email: "y@x.de", items: [{ name: "Sol Ring", from_user_id: ME, scryfall_id: "s1", foil: true }] }),
     ];
     const map = competingTrades(trades, ME, "cur");
-    expect(competingFor(map, { scryfall_id: "s1", foil: false })).toEqual({ requested: ["rene"], agreed: ["jo"] });
-    expect(competingFor(map, { scryfall_id: "s1", foil: true })).toEqual({ requested: ["y"], agreed: [] });
+    expect(competingFor(map, { scryfall_id: "s1", foil: false })).toEqual({ requested: ["rene"], agreed: ["jo"], ours: [] });
+    expect(competingFor(map, { scryfall_id: "s1", foil: true })).toEqual({ requested: ["y"], agreed: [], ours: [] });
+  });
+
+  it("weiterer Trade mit demselben Partner: als „euer Trade“ statt „schon mit … vereinbart“", () => {
+    const sol = [{ name: "Sol Ring", from_user_id: ME, scryfall_id: "s1", foil: false }];
+    const trades = [
+      t({ id: "cur", status: "accepted", partner_id: NILS, items: sol }),
+      t({ id: "buff", name: "buff", status: "accepted", partner_id: NILS, items: sol }),
+      t({ id: "alt", status: "pending", partner_id: NILS, created_at: "2026-12-05T12:00:00Z", items: sol }),
+      t({ id: "rene", status: "accepted", partner_id: RENE, items: sol }),
+    ];
+    expect(competingFor(competingTrades(trades, ME, "cur"), { scryfall_id: "s1", foil: false })).toEqual({
+      requested: [],
+      agreed: ["rene"],
+      ours: [
+        { label: "„buff“", agreed: true },
+        { label: "vom 05.12.2026", agreed: false },
+      ],
+    });
   });
 });

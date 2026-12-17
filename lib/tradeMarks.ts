@@ -7,11 +7,13 @@
 //    hängt am Druck (scryfall_id + Foil) und an der Menge.
 // 2) Für den Besitzer: Steckt eine Karte, die ich geben soll, auch in anderen
 //    offenen oder vereinbarten Trades?
+import { formatDate } from "@/lib/format";
 import { cardKey } from "@/lib/wishlistMatch";
 
 export type MarkTradeItem = { name: string; from_user_id: string; scryfall_id?: string | null; foil?: boolean | null; quantity?: number | null };
 export type MarkTradeRow = {
   id: string;
+  name?: string | null;
   status: string;
   i_am_proposer: boolean;
   proposer_id: string;
@@ -153,20 +155,31 @@ export function markText(m: CardTradeMark, owner: string, fmtDate: (iso: string)
   return [main, other].filter(Boolean).join(" · ") || null;
 }
 
-/** Für den Besitzer: andere offene/vereinbarte Trades, in denen dieselbe Karte von mir steckt. */
-export type Competing = { requested: string[]; agreed: string[] };
+/** Für den Besitzer: andere offene/vereinbarte Trades, in denen dieselbe Karte von mir steckt.
+ *  Andere Partner stehen mit Namen in requested/agreed; weitere Trades mit demselben
+ *  Partner wie der geöffnete Trade in `ours` (Trade-Name oder Datum) – sonst hieße es
+ *  „Schon mit Nils vereinbart“, obwohl man gerade mit Nils handelt. */
+export type Competing = { requested: string[]; agreed: string[]; ours: { label: string; agreed: boolean }[] };
 export function competingTrades(trades: MarkTradeRow[], me: string, currentTradeId: string | null): Map<string, Competing> {
   const out = new Map<string, Competing>();
+  const cur = currentTradeId ? trades.find((t) => t.id === currentTradeId) : undefined;
+  const curPartner = cur ? otherOf(cur).id : null;
   for (const t of trades) {
     if (t.id === currentTradeId || !open(t.status)) continue;
-    const who = otherOf(t).name;
+    const other = otherOf(t);
+    const agreed = t.status === "accepted";
     for (const it of t.items ?? []) {
       if (it.from_user_id !== me) continue;
       const k = printKey(it.scryfall_id, it.foil);
       let c = out.get(k);
-      if (!c) out.set(k, (c = { requested: [], agreed: [] }));
-      const list = t.status === "accepted" ? c.agreed : c.requested;
-      if (!list.includes(who)) list.push(who);
+      if (!c) out.set(k, (c = { requested: [], agreed: [], ours: [] }));
+      if (curPartner && other.id === curPartner) {
+        const label = t.name?.trim() ? `„${t.name.trim()}“` : `vom ${formatDate(t.created_at)}`;
+        if (!c.ours.some((o) => o.label === label)) c.ours.push({ label, agreed });
+        continue;
+      }
+      const list = agreed ? c.agreed : c.requested;
+      if (!list.includes(other.name)) list.push(other.name);
     }
   }
   return out;
