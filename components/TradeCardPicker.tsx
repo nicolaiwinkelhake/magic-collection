@@ -8,7 +8,10 @@
 import { useCallback, useMemo, useState } from "react";
 import Image from "next/image";
 import { formatEur } from "@/lib/format";
-import { availability, isFree, pickOrder } from "@/lib/tradeView";
+import { PICK_COLS, availability, isFree, pickOrder } from "@/lib/tradeView";
+import { createClient } from "@/lib/supabase/client";
+import { selectAll } from "@/lib/supabase/selectAll";
+import { copiesInDecks, deckUsage, fromUsageRows, loadDeckUsageRows } from "@/lib/deckUsage";
 import { Filters, type FilterState } from "@/components/Filters";
 import { DEFAULT_FILTERS, filterAndSortCards, isDesc, setCodes } from "@/lib/cardFilters";
 import type { Basket, BasketCard } from "@/lib/tradeBasket";
@@ -31,6 +34,23 @@ export type PickableCard = BasketCard & {
   /** Exemplare in Decks/Side Decks (inkl. Testdecks) */
   inDecks?: number;
 };
+
+/** Sammlung + Deck-Belegung je Eintrag laden: owner = null → eigene (per RLS), sonst die des Partners über die Freigabe */
+export async function loadTradeCollection(owner: string | null, partnerId: string): Promise<PickableCard[]> {
+  const sb = createClient();
+  const { data: auth } = await sb.auth.getUser();
+  const ownerId = owner ?? auth.user?.id;
+  if (!ownerId) throw new Error("nicht angemeldet");
+  const [cards, usage] = await Promise.all([
+    owner
+      ? selectAll<PickableCard>(() => sb.rpc("shared_collection", { p_owner: partnerId }).order("name").order("id"))
+      : selectAll<PickableCard>(() => sb.from("cards").select(PICK_COLS).eq("user_id", ownerId).order("name").order("id")),
+    loadDeckUsageRows(sb, ownerId),
+  ]);
+  const u = fromUsageRows(usage);
+  const uses = deckUsage(u.deckCards, u.decks, cards);
+  return cards.map((c) => ({ ...c, inDecks: copiesInDecks(uses[c.id]) }));
+}
 
 const PAGE = 80;
 export const TONE_CLS = { ok: "text-indigo-300", ask: "text-amber-300", warn: "text-rose-300" } as const;

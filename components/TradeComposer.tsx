@@ -1,11 +1,13 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { createClient } from "@/lib/supabase/client";
-import { selectAll } from "@/lib/supabase/selectAll";
 import { formatEur } from "@/lib/format";
+import { genitive } from "@/lib/tradeView";
+import { useWishlistNames, wishKey } from "@/lib/useWishlistNames";
+import { TradeCardPicker, loadTradeCollection, type PickableCard } from "@/components/TradeCardPicker";
+import { CardViewer, type ViewerCard } from "@/components/ui/CardViewer";
 import {
   addToBasket,
   basketCount,
@@ -19,9 +21,8 @@ import { haptic } from "@/lib/haptics";
 
 // Trade direkt aus der geteilten Sammlung zusammenstellen: links, was man
 // vom Freund bekommt (aus seiner Sammlung ausgewählt), rechts, was man aus
-// der eigenen Sammlung dafür gibt – mit Wertbilanz und Notiz.
-
-const COLS = "id, name, name_de, image_url, foil, quantity, price_eur, price_eur_foil, set_code";
+// der eigenen Sammlung dafür gibt – mit Wertbilanz und Notiz. Karten kommen
+// wie in „Trades“ über die volle Auswahl (Suche, Filter, Wünsche oben) dazu.
 
 export function TradeComposer({
   partner,
@@ -36,40 +37,46 @@ export function TradeComposer({
   onClose: () => void;
   onSent: () => void;
 }) {
-  const supabase = useMemo(() => createClient(), []);
   const [give, setGive] = useState<Basket>([]);
-  const [mine, setMine] = useState<Array<BasketCard & { name_de?: string | null }> | null>(null);
-  const [mineError, setMineError] = useState<string | null>(null);
-  const [search, setSearch] = useState("");
   const [note, setNote] = useState("");
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [sent, setSent] = useState(false);
+  const [picker, setPicker] = useState<"give" | "receive" | null>(null);
+  const [viewing, setViewing] = useState<number | null>(null);
 
-  // Eigene Sammlung erst laden, wenn man etwas dafür geben möchte
-  async function loadMine() {
-    if (mine || mineError) return;
-    try {
-      setMine(await selectAll<BasketCard>(() => supabase.from("cards").select(COLS).order("name").order("id")));
-    } catch {
-      setMineError("Deine Sammlung konnte nicht geladen werden.");
-    }
+  // Sammlungen erst laden, wenn man die Auswahl öffnet
+  const [mine, setMine] = useState<PickableCard[] | null>(null);
+  const [theirs, setTheirs] = useState<PickableCard[] | null>(null);
+  const [mineErr, setMineErr] = useState(false);
+  const [theirsErr, setTheirsErr] = useState(false);
+  const wish = useWishlistNames(picker === "receive" || theirs !== null);
+  function openPicker(side: "give" | "receive") {
+    setPicker(side);
+    if (side === "give" && !mine && !mineErr) loadTradeCollection(null, partner.id).then(setMine).catch(() => setMineErr(true));
+    if (side === "receive" && !theirs && !theirsErr) loadTradeCollection(partner.id, partner.id).then(setTheirs).catch(() => setTheirsErr(true));
   }
 
-  // Escape schließt (nicht während des Sendens)
+  // Escape schließt (nicht während des Sendens oder über Auswahl/Ansicht)
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && !sending && onClose();
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && !sending && !picker && viewing === null && onClose();
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [sending, onClose]);
+  }, [sending, picker, viewing, onClose]);
 
-  const results = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    if (!mine || q.length < 2) return [];
-    return mine
-      .filter((c) => c.name.toLowerCase().includes(q) || (c as { name_de?: string | null }).name_de?.toLowerCase().includes(q))
-      .slice(0, 8);
-  }, [mine, search]);
+  const both = [...receive, ...give];
+  const viewerCards: ViewerCard[] = both.map((b) => ({
+    key: b.card.id,
+    name: b.card.name,
+    image_url: b.card.image_url,
+    foil: b.card.foil,
+    quantity: b.qty,
+    set_code: b.card.set_code,
+    price_eur: b.card.price_eur,
+    price_eur_foil: b.card.price_eur_foil,
+    scryfall_id: (b.card as Partial<PickableCard>).scryfall_id ?? null,
+  }));
+  const view = (id: string) => setViewing(both.findIndex((b) => b.card.id === id));
 
   const getValue = basketValue(receive);
   const giveValue = basketValue(give);
@@ -146,15 +153,14 @@ export function TradeComposer({
                     {basketCount(receive)} {basketCount(receive) === 1 ? "Karte" : "Karten"} · {formatEur(getValue)}
                   </span>
                 </h3>
-                {receive.length === 0 ? (
-                  <p className="surface p-3 text-sm text-zinc-400">Noch nichts gewählt – im Kartendetail „Zum Trade“ antippen.</p>
-                ) : (
+                {receive.length > 0 && (
                   <ul className="surface divide-y divide-white/5 overflow-hidden">
                     {receive.map((b) => (
-                      <Row key={b.card.id} item={b} onQty={(q) => onReceiveChange(setBasketQty(receive, b.card.id, q))} />
+                      <Row key={b.card.id} item={b} onView={() => view(b.card.id)} onQty={(q) => onReceiveChange(setBasketQty(receive, b.card.id, q))} />
                     ))}
                   </ul>
                 )}
+                <AddButton onClick={() => openPicker("receive")}>+ Aus {genitive(partner.name)} Sammlung</AddButton>
               </section>
 
               {/* Du gibst */}
@@ -168,52 +174,11 @@ export function TradeComposer({
                 {give.length > 0 && (
                   <ul className="surface divide-y divide-white/5 overflow-hidden">
                     {give.map((b) => (
-                      <Row key={b.card.id} item={b} onQty={(q) => setGive((g) => setBasketQty(g, b.card.id, q))} />
+                      <Row key={b.card.id} item={b} onView={() => view(b.card.id)} onQty={(q) => setGive((g) => setBasketQty(g, b.card.id, q))} />
                     ))}
                   </ul>
                 )}
-                <input
-                  type="search"
-                  value={search}
-                  onFocus={() => void loadMine()}
-                  onChange={(e) => {
-                    void loadMine();
-                    setSearch(e.target.value);
-                  }}
-                  placeholder="Karte aus deiner Sammlung suchen …"
-                  aria-label="Eigene Karte für den Trade suchen"
-                  className="input"
-                />
-                {mineError && <p className="text-sm text-red-400">{mineError}</p>}
-                {search.trim().length >= 2 && !mine && !mineError && <p className="text-sm text-zinc-500">Lade deine Sammlung …</p>}
-                {results.length > 0 && (
-                  <ul className="rounded-xl border border-white/10 divide-y divide-white/5 overflow-hidden">
-                    {results.map((c) => (
-                      <li key={c.id}>
-                        <button
-                          onClick={() => {
-                            setGive((g) => addToBasket(g, [c]));
-                            setSearch("");
-                          }}
-                          className="w-full flex items-center gap-3 px-3 py-2 text-left hover:bg-white/5"
-                        >
-                          <Thumb card={c} />
-                          <span className="min-w-0 flex-1">
-                            <span className="block truncate text-sm font-medium">{c.name}</span>
-                            <span className="block text-xs text-zinc-500">
-                              <span className="uppercase">{c.set_code}</span>
-                              {c.foil && <span className="text-fuchsia-300"> · Foil</span>} · {c.quantity}× vorhanden
-                            </span>
-                          </span>
-                          <span className="text-indigo-300 text-lg" aria-hidden>
-                            +
-                          </span>
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-                {search.trim().length >= 2 && mine && results.length === 0 && <p className="text-sm text-zinc-500">Keine passende Karte in deiner Sammlung.</p>}
+                <AddButton onClick={() => openPicker("give")}>+ Aus deiner Sammlung</AddButton>
               </section>
 
               <input value={note} onChange={(e) => setNote(e.target.value)} placeholder="Notiz an deinen Freund (optional)" maxLength={500} className="input" />
@@ -236,7 +201,40 @@ export function TradeComposer({
           </>
         )}
       </div>
+
+      {picker && (
+        <TradeCardPicker
+          title={picker === "give" ? "Was gibst du?" : `Aus ${genitive(partner.name)} Sammlung`}
+          hint={picker === "give" ? "Nur Karten aus deiner Sammlung" : `Nur Karten, die ${partner.name} wirklich hat – deine Wünsche oben`}
+          cards={picker === "give" ? mine : theirs}
+          failed={picker === "give" ? mineErr : theirsErr}
+          basket={picker === "give" ? give : receive}
+          owner={picker === "give" ? null : partner.name}
+          wanted={picker === "give" ? noWish : (c) => !!wish?.has(wishKey(c.name))}
+          wantedLabel="★ Auf deiner Wunschliste"
+          onAdd={(c) => (picker === "give" ? setGive((b) => addToBasket(b, [c])) : onReceiveChange(addToBasket(receive, [c])))}
+          onRemove={(c) => {
+            const less = (b: Basket) => setBasketQty(b, c.id, (b.find((x) => x.card.id === c.id)?.qty ?? 0) - 1);
+            if (picker === "give") setGive(less);
+            else onReceiveChange(less(receive));
+          }}
+          onClose={() => setPicker(null)}
+        />
+      )}
+      {viewing !== null && viewerCards[viewing] && (
+        <CardViewer cards={viewerCards} index={viewing} onIndexChange={setViewing} onClose={() => setViewing(null)} />
+      )}
     </div>
+  );
+}
+
+const noWish = () => false;
+
+function AddButton({ onClick, children }: { onClick: () => void; children: ReactNode }) {
+  return (
+    <button type="button" onClick={onClick} className="btn w-full border border-dashed border-white/20 text-zinc-200 font-medium hover:bg-white/5">
+      <span className="min-w-0 truncate">{children}</span>
+    </button>
   );
 }
 
@@ -249,19 +247,21 @@ export function Thumb({ card }: { card: BasketCard }) {
   );
 }
 
-export function Row({ item, onQty }: { item: Basket[number]; onQty: (q: number) => void }) {
+export function Row({ item, onQty, onView }: { item: Basket[number]; onQty: (q: number) => void; onView?: () => void }) {
   const { card, qty } = item;
   const unit = (card.foil ? card.price_eur_foil ?? card.price_eur : card.price_eur) ?? null;
   return (
-    <li className="flex items-center gap-3 px-3 py-2">
-      <Thumb card={card} />
-      <span className="min-w-0 flex-1">
-        <span className="block truncate text-sm font-medium">{card.name}</span>
-        <span className="block text-xs text-zinc-500">
-          <span className="uppercase">{card.set_code}</span>
-          {card.foil && <span className="text-fuchsia-300"> · Foil</span>} · {unit != null ? formatEur(unit) : "–"}
+    <li className="flex items-center gap-3 pr-3">
+      <button type="button" onClick={onView} disabled={!onView} aria-label={`${card.name} ansehen`} className="min-w-0 flex-1 flex items-center gap-3 pl-3 py-2 text-left hover:bg-white/5 disabled:hover:bg-transparent">
+        <Thumb card={card} />
+        <span className="min-w-0 flex-1">
+          <span className="block truncate text-sm font-medium">{card.name}</span>
+          <span className="block text-xs text-zinc-500">
+            <span className="uppercase">{card.set_code}</span>
+            {card.foil && <span className="text-fuchsia-300"> · Foil</span>} · {unit != null ? formatEur(unit) : "–"}
+          </span>
         </span>
-      </span>
+      </button>
       <span className="flex items-center gap-1 rounded-full bg-black/30 p-1 shrink-0">
         <button onClick={() => onQty(qty - 1)} aria-label={qty === 1 ? `${card.name} entfernen` : `${card.name} weniger`} className="hit relative grid place-items-center w-7 h-7 rounded-full bg-white/10 text-sm">
           {qty === 1 ? "✕" : "−"}
