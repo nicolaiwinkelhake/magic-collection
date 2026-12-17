@@ -22,6 +22,23 @@ export type Release = {
 
 export const RELEASES: Release[] = [
   {
+    id: "2026-12-17b",
+    date: "2026-12-17",
+    title: "Sammlung lädt auch bei vollem Katalog-Abgleich",
+    items: [
+      {
+        icon: "🛠️",
+        title: "Kein „statement timeout“ mehr",
+        text: "Während eines Katalog-Abgleichs konnte die Sammlung mit „Fehler beim Laden“ leer bleiben. Der Abgleich schreibt jetzt nur noch geänderte Drucke und lässt der App Luft. Ist die Datenbank doch einmal ausgelastet, versucht die Sammlung es still ein zweites Mal und zeigt sonst einen verständlichen Hinweis mit „Neu laden“.",
+      },
+      {
+        icon: "🇩🇪",
+        title: "Deutsche Kartennamen werden wieder aktualisiert",
+        text: "Der wöchentliche Abgleich der deutschen Namen scheiterte am Zeitlimit der Datenbank. Er speichert jetzt in kleinen Paketen und versucht es bei Engpässen erneut.",
+      },
+    ],
+  },
+  {
     id: "2026-12-17",
     date: "2026-12-17",
     title: "Trade aus der geteilten Sammlung: volle Kartenauswahl",

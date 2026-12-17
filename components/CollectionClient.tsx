@@ -291,7 +291,16 @@ export function CollectionClient({
       />
 
       {loadError && (
-        <p className="text-red-400">Fehler beim Laden: {loadError}</p>
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-red-400">
+          <p className="min-w-0 break-words">Fehler beim Laden: {loadError}</p>
+          <button
+            type="button"
+            onClick={() => window.location.reload()}
+            className="rounded-full border border-red-400/40 px-3 py-1 text-sm hover:bg-red-400/10"
+          >
+            Neu laden
+          </button>
+        </div>
       )}
 
       <div className="sticky top-[calc(3.5rem+env(safe-area-inset-top))] z-30 -mx-4 px-4 py-3 bg-[#0b0b10]">

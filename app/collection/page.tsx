@@ -3,6 +3,7 @@ import { labelFolders } from "@/lib/folderLabels";
 import { redirect } from "next/navigation";
 import { CollectionClient } from "@/components/CollectionClient";
 import { selectAll } from "@/lib/supabase/selectAll";
+import { loadErrorText, retryTransient } from "@/lib/dbErrors";
 import type { Card } from "@/lib/types";
 import { attachFolders } from "@/lib/folders";
 import { loadFolderEntries } from "@/lib/folderEntries";
@@ -23,8 +24,11 @@ export default async function CollectionPage() {
   let cards: Card[] = [];
   let error: { message: string } | null = null;
   const [loaded, { data: folders }, entries, { data: decks }, deckCards] = await Promise.all([
-    selectAll<Card>(() => supabase.from("cards").select("*").order("name", { ascending: true }).order("id")).catch((e) => {
-      error = { message: e instanceof Error ? e.message : "Unbekannter Fehler" };
+    // Ist die Datenbank kurz ausgelastet (Zeitlimit), einmal still neu versuchen.
+    retryTransient(() =>
+      selectAll<Card>(() => supabase.from("cards").select("*").order("name", { ascending: true }).order("id")),
+    ).catch((e) => {
+      error = { message: loadErrorText(e instanceof Error ? e.message : "Unbekannter Fehler") };
       return [] as Card[];
     }),
     // Eigene Ordner + Zuordnungen (eine Karte kann in mehreren Ordnern
