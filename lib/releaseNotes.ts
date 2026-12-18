@@ -22,6 +22,19 @@ export type Release = {
 
 export const RELEASES: Release[] = [
   {
+    id: "2026-12-18b",
+    date: "2026-12-18",
+    title: "Ordner auch im Wertverlauf",
+    items: [
+      {
+        icon: "🛠️",
+        title: "Ordner im Kartendetail des Wertverlaufs",
+        text: "Öffnest du unter „Wertsteigerung je Karte“ einen Gewinner oder Verlierer, siehst du jetzt deine Ordner (und Decks) wie in der Sammlung – statt „Noch keine Ordner“.",
+        href: "/stats",
+      },
+    ],
+  },
+  {
     id: "2026-12-18",
     date: "2026-12-18",
     title: "Keine doppelt vereinbarten Karten mehr",
