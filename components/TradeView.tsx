@@ -30,7 +30,7 @@ import {
 } from "@/lib/tradeView";
 import { TONE_CLS, TradeCardPicker, loadTradeCollection as loadCollection, type PickableCard } from "@/components/TradeCardPicker";
 import { CardViewer, type ViewerCard } from "@/components/ui/CardViewer";
-import { competingFor, type Competing } from "@/lib/tradeMarks";
+import { competingFor, shortage, stockFor, type Competing, type PrintStock } from "@/lib/tradeMarks";
 
 export type TradeItem = {
   id?: string;
@@ -71,7 +71,13 @@ export function TradeView({
   onRespond,
   onSaved,
   competing,
+  stock,
+  onRelease,
 }: {
+  /** Bestand vs. alle Vereinbarungen je Druck meiner Karten */
+  stock?: Map<string, PrintStock>;
+  /** überbuchte eigene Karte aus diesem vereinbarten Trade nehmen */
+  onRelease?: (tradeId: string, itemId: string, name: string, partnerName: string) => Promise<boolean>;
   /** Für den Besitzer: andere offene/vereinbarte Trades mit denselben Karten von mir */
   competing?: Map<string, Competing>;
   currentUserId: string;
@@ -280,6 +286,9 @@ export function TradeView({
             const h = have(i);
             const w = why(i.name);
             const r = stage !== "done" && stage !== "ended" ? rival(i) : undefined;
+            // echter Engpass: mehr vereinbart, als ich habe (bzw. für einen offenen Trade nichts mehr frei)
+            const short = mineSide && trade && stock && r ? shortage(stockFor(stock, i), trade.status, i.quantity) : null;
+            const canRelease = !!short && trade?.status === "accepted" && !!i.id && !!onRelease;
             return (
               <li key={i.id ?? i.name} className={`flex items-center gap-2 py-1.5 ${off ? "opacity-60" : ""}`}>
                 <button
@@ -306,17 +315,44 @@ export function TradeView({
                         {w && <span className="block text-xs text-zinc-200">{w}</span>}
                         {a && <span className={`block text-xs ${TONE_CLS[a.tone]}`}>{a.text}</span>}
                         {h > 0 && <span className="block text-xs text-emerald-300">Du hast sie schon {h}×</span>}
-                        {r?.agreed.length ? <span className="block text-xs text-rose-300">⚠ Schon mit {r.agreed.join(", ")} vereinbart</span> : null}
+                        {short && (
+                          <span className="block text-xs font-medium text-rose-300">
+                            ⚠ Du hast {short.owned}×, vereinbart {short.bound}×
+                            {trade?.status === "accepted" ? " – überbucht" : " – nicht mehr frei"}
+                          </span>
+                        )}
+                        {r?.agreed.length ? (
+                          <span className={`block text-xs ${short || !stock ? "text-rose-300" : "text-zinc-400"}`}>
+                            {short || !stock ? "⚠ " : ""}Auch mit {r.agreed.join(", ")} vereinbart
+                          </span>
+                        ) : null}
                         {r?.requested.length ? <span className="block text-xs text-amber-300">⇄ Auch angefragt von {r.requested.join(", ")}</span> : null}
                         {r?.ours.map((o) => (
-                          <span key={o.label} className={`block text-xs ${o.agreed ? "text-rose-300" : "text-amber-300"}`}>
-                            {o.agreed ? "⚠" : "⇄"} Steckt auch in eurem {o.agreed ? "vereinbarten" : "offenen"} Trade {o.label}
+                          <span
+                            key={o.label}
+                            className={`block text-xs ${o.agreed ? (short || !stock ? "text-rose-300" : "text-zinc-400") : "text-amber-300"}`}
+                          >
+                            {o.agreed ? (short || !stock ? "⚠ " : "") : "⇄ "}Steckt auch in eurem {o.agreed ? "vereinbarten" : "offenen"} Trade {o.label}
                           </span>
                         ))}
                       </>
                     )}
                   </span>
                 </button>
+                {canRelease && (
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={async () => {
+                      setBusy(true);
+                      await onRelease!(trade!.id, i.id!, i.name, p);
+                      setBusy(false);
+                    }}
+                    className="shrink-0 rounded-lg bg-rose-500/15 px-2 py-1.5 text-xs font-medium text-rose-200 ring-1 ring-inset ring-rose-400/40 hover:bg-rose-500/25"
+                  >
+                    Heraus&shy;nehmen
+                  </button>
+                )}
                 {editable && i.id && (
                   <button
                     type="button"

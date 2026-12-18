@@ -16,7 +16,7 @@ import { confirmDialog } from "@/lib/dialogs";
 import { haptic } from "@/lib/haptics";
 import { changeLines, tradeStage } from "@/lib/tradeView";
 import { TradeView, type TradeRecord } from "@/components/TradeView";
-import { competingFor, competingTrades, type MarkTradeRow } from "@/lib/tradeMarks";
+import { competingFor, competingTrades, ownedByPrint, shortage, stockByPrint, stockFor, type MarkTradeRow } from "@/lib/tradeMarks";
 
 type Trade = TradeRecord & {
   resolved_at: string | null;
@@ -40,10 +40,13 @@ export function TradesClient({
   currentUserId,
   trades,
   friends,
+  owned,
 }: {
   currentUserId: string;
   trades: Trade[];
   friends: Array<{ id: string; email: string }>;
+  /** mein Bestand der Drucke, die ich in offenen/vereinbarten Trades geben soll */
+  owned: Array<{ scryfall_id: string | null; foil: boolean; quantity: number }>;
 }) {
   const router = useRouter();
   const groups = useMemo(() => groupTrades(trades, currentUserId), [trades, currentUserId]);
@@ -137,6 +140,33 @@ export function TradesClient({
     return true;
   }
 
+  // überbuchte Karte aus einem vereinbarten Trade herausnehmen
+  async function releaseItem(tradeId: string, itemId: string, name: string, partnerName: string): Promise<boolean> {
+    const ok = await confirmDialog({
+      title: `„${name}“ aus diesem Trade nehmen?`,
+      message: `Die Karte ist öfter vereinbart, als du sie hast. ${partnerName} sieht die Änderung; der Rest des Trades bleibt vereinbart.`,
+      confirmLabel: "Herausnehmen",
+      danger: true,
+    });
+    if (!ok) return false;
+    const res = await fetch(`/api/trades/${tradeId}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "release_item", itemId }),
+    }).catch(() => null);
+    const data = await res?.json().catch(() => null);
+    if (!res?.ok) {
+      haptic("error");
+      showToast(`Fehler: ${data?.error ?? "keine Verbindung"}`);
+      return false;
+    }
+    haptic("tap");
+    showToast(data?.left === 0 ? "Karte herausgenommen – Trade abgesagt" : "Karte herausgenommen");
+    if (data?.left === 0) setOpen(null);
+    router.refresh();
+    return true;
+  }
+
   async function startNew() {
     if (friendList.length === 1) return setOpen({ partner: friendList[0] });
     const i = await actionSheet({ title: "Trade mit wem?", actions: friendList.map((f) => ({ label: f.name })) });
@@ -144,7 +174,12 @@ export function TradesClient({
   }
 
   const current = open && "id" in open ? trades.find((t) => t.id === open.id) ?? null : null;
-  // je Trade: wie viele meiner Karten auch in anderen Trades stecken (Hinweis in der Liste)
+  // Bestand gegen alle Vereinbarungen: erst wenn mehr vereinbart ist, als ich habe, ist es ein Problem
+  const stock = useMemo(
+    () => stockByPrint(trades as unknown as MarkTradeRow[], currentUserId, ownedByPrint(owned)),
+    [trades, currentUserId, owned],
+  );
+  // je Trade: wie viele meiner Karten nicht reichen bzw. auch anderswo angefragt sind (Hinweis in der Liste)
   const rivalsOf = (t: Trade) => {
     if (t.status !== "pending" && t.status !== "accepted") return { requested: 0, agreed: 0 };
     const map = competingTrades(trades as unknown as MarkTradeRow[], currentUserId, t.id);
@@ -152,8 +187,8 @@ export function TradesClient({
     for (const i of t.items) {
       if (i.from_user_id !== currentUserId) continue;
       const c = competingFor(map, i);
-      if (c?.agreed.length || c?.ours.some((o) => o.agreed)) agreed++;
-      else if (c?.requested.length || c?.ours.length) requested++;
+      if (shortage(stockFor(stock, i), t.status, i.quantity)) agreed++;
+      else if (c?.requested.length || c?.ours.some((o) => !o.agreed)) requested++;
     }
     return { requested, agreed };
   };
@@ -274,6 +309,8 @@ export function TradesClient({
           onClose={() => setOpen(null)}
           onRespond={respond}
           competing={competing}
+          stock={stock}
+          onRelease={releaseItem}
           onSaved={(msg) => {
             showToast(msg);
             // neuer Trade aus einem Entwurf abgeschickt → Entwurf erledigt (nicht bei Smart Match)
@@ -336,7 +373,8 @@ function TradeRow({
         </span>
         {rivals.agreed > 0 && (
           <span className="block text-xs text-rose-300">
-            ⚠ {rivals.agreed} {rivals.agreed === 1 ? "Karte ist" : "Karten sind"} schon anderweitig vereinbart
+            ⚠ {rivals.agreed} {rivals.agreed === 1 ? "Karte" : "Karten"}{" "}
+            {trade.status === "accepted" ? "öfter vereinbart, als du sie hast" : "nicht mehr frei – schon anderweitig vereinbart"}
           </span>
         )}
         {rivals.requested > 0 && (

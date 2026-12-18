@@ -22,6 +22,19 @@ export type Release = {
 
 export const RELEASES: Release[] = [
   {
+    id: "2026-12-18",
+    date: "2026-12-18",
+    title: "Keine doppelt vereinbarten Karten mehr",
+    items: [
+      {
+        icon: "🛠️",
+        title: "Überbuchte Karten erkennen und lösen",
+        text: "Steckt eine Karte in mehr vereinbarten Trades, als du Exemplare hast, steht jetzt „Du hast 1×, vereinbart 2× – überbucht“. Mit „Herausnehmen“ nimmst du sie aus einem der Trades, dein Partner bekommt Bescheid. Reicht dein Bestand, gibt es keine Warnung mehr.",
+        href: "/trades?tab=deals",
+      },
+    ],
+  },
+  {
     id: "2026-12-17c",
     date: "2026-12-17",
     title: "Klarerer Hinweis bei doppelten Karten im Trade",

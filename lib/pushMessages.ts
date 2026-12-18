@@ -66,6 +66,12 @@ export const messages = {
     body: `${by} hat einen Trade geändert – bitte prüfen und annehmen oder ablehnen.`,
     url: "/trades",
   }),
+  tradeItemReleased: (by: string): PushMessage => ({
+    kind: "trades",
+    title: "Karte aus Trade genommen",
+    body: `${by} hatte eine Karte doppelt vereinbart und sie aus eurem Trade genommen – der Rest bleibt vereinbart.`,
+    url: "/trades",
+  }),
   tradeCompleted: (by: string): PushMessage => ({
     kind: "trades",
     title: "Trade durchgeführt ✅",

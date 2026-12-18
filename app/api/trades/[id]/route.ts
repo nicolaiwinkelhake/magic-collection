@@ -22,7 +22,7 @@ export async function POST(
   // "accept" (optional itemIds: nur diese Karten; Einigung, keine Kartenbewegung)
   // | "complete" (Karten umbuchen) | "edit" (name, note, removeItemIds,
   // giveCards/receiveCards [{id, quantity}] – nur aus Sammlungen) | "decline" (offen: ablehnen/zurückziehen,
-  // angenommen: absagen) | "remove_item" (itemId) | "delete" (abgelehnt/zurückgezogen:
+  // angenommen: absagen) | "remove_item" (itemId) | "release_item" (itemId: überbuchte eigene Karte aus vereinbartem Trade) | "delete" (abgelehnt/zurückgezogen:
   // für sich löschen; haben beide gelöscht, wird der Trade entfernt)
   const body = await request.json().catch(() => ({}));
   const action = body.action;
@@ -33,6 +33,15 @@ export async function POST(
     const { data, error } = await supabase.rpc("remove_trade_item", { p_item_id: body.itemId });
     if (error) return NextResponse.json({ error: error.message }, { status: 400 });
     return NextResponse.json({ status: data === 0 ? "cancelled" : "pending", left: data });
+  }
+
+  // überbuchte eigene Karte aus einem vereinbarten Trade nehmen (mehr vereinbart als vorhanden)
+  if (action === "release_item") {
+    if (!isId(body.itemId)) return NextResponse.json({ error: "Karte fehlt" }, { status: 400 });
+    const { data, error } = await supabase.rpc("release_trade_item", { p_item_id: body.itemId });
+    if (error) return NextResponse.json({ error: error.message }, { status: 400 });
+    await notifyOther(supabase, params.id, user.id, data === 0 ? messages.tradeCancelled(nameOf(user.email)) : messages.tradeItemReleased(nameOf(user.email)));
+    return NextResponse.json({ status: data === 0 ? "cancelled" : "accepted", left: data });
   }
 
   if (action === "accept") {
