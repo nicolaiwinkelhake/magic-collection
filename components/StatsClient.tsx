@@ -17,7 +17,9 @@ import { PageHeader } from "@/components/ui/PageHeader";
 import { CardGrid } from "@/components/CardGrid";
 import { loadBaseline } from "@/lib/priceBaseline";
 import { historyInRange, restLabel } from "@/lib/valueDelta";
-import type { Card } from "@/lib/types";
+import { useRouter } from "next/navigation";
+import type { Card, Folder } from "@/lib/types";
+import type { DeckUse } from "@/lib/deckUsage";
 import {
   STATS_RANGES,
   dayString,
@@ -81,12 +83,19 @@ export function StatsClient({
   totalHistory,
   cards,
   owned,
+  folders = [],
+  deckUses = {},
+  decks = [],
 }: {
   totalHistory: TotalPoint[];
   cards: { scryfall_id: string; name: string }[];
   owned: Card[];
+  folders?: Folder[];
+  deckUses?: Record<string, DeckUse[]>;
+  decks?: { id: string; name: string }[];
 }) {
   const supabase = createClient();
+  const router = useRouter();
   const [range, setRange] = useState<StatsRangeKey>("1m");
   const [baselines, setBaselines] = useState<Partial<Record<StatsRangeKey, Baseline>>>({});
   const [baselineFrom, setBaselineFrom] = useState<Partial<Record<StatsRangeKey, string>>>({});
@@ -251,6 +260,10 @@ export function StatsClient({
         ) : (
           <CardGrid
             cards={moverCards}
+            folders={folders}
+            deckUses={deckUses}
+            decks={decks}
+            onFoldersChanged={() => router.refresh()}
             renderList={(open) => (
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <MoverList title="Top 5 Wertgewinner" items={movers.gainers} tone="up" empty="Keine Karte ist in diesem Zeitraum im Preis gestiegen." onOpen={open} />
