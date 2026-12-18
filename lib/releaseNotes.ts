@@ -22,6 +22,19 @@ export type Release = {
 
 export const RELEASES: Release[] = [
   {
+    id: "2026-12-18b",
+    date: "2026-12-18",
+    title: "Trades folgen dem Druckwechsel",
+    items: [
+      {
+        icon: "🛠️",
+        title: "Druck geändert – Trade bleibt gültig",
+        text: "Änderst du in deiner Sammlung den Druck oder Foil einer Karte, die in einem Trade steckt, zieht der Trade jetzt mit. Vorher ließ sich so ein Trade nicht mehr als „Getauscht“ abschließen.",
+        href: "/trades?tab=deals",
+      },
+    ],
+  },
+  {
     id: "2026-12-18",
     date: "2026-12-18",
     title: "Keine doppelt vereinbarten Karten mehr",
