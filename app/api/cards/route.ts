@@ -93,6 +93,18 @@ export async function PATCH(request: Request) {
     existing ?? null,
   );
 
+  // Druck/Foil gewechselt: offene und vereinbarte Trades mitnehmen, sonst passt der Trade nicht mehr zum Bestand
+  const followTrades = async () => {
+    if (targetId === row.scryfall_id && targetFoil === row.foil) return;
+    await supabase.rpc("trade_items_follow_print", {
+      p_old_sid: row.scryfall_id,
+      p_old_foil: row.foil,
+      p_new_sid: targetId,
+      p_new_foil: targetFoil,
+      p_image_url: (updates.image_url as string | null | undefined) ?? null,
+    });
+  };
+
   if (plan.kind === "merge") {
     // 1) Menge ins Ziel buchen, 2) alte Zeile löschen. Schlägt 2) fehl,
     // wird 1) zurückgenommen – so entsteht nie eine doppelt gezählte Karte.
@@ -115,6 +127,7 @@ export async function PATCH(request: Request) {
       await supabase.from("cards").update({ quantity: existing!.quantity }).eq("id", plan.targetId).eq("user_id", user.id);
       return NextResponse.json({ error: delErr.message }, { status: 500 });
     }
+    await followTrades();
     const { data: merged } = await supabase.from("cards").select("*").eq("id", plan.targetId).maybeSingle();
     await supabase.rpc("snapshot_collection_value");
     return NextResponse.json({ ok: true, mergedInto: plan.targetId, card: merged });
@@ -128,6 +141,7 @@ export async function PATCH(request: Request) {
     .select("*")
     .maybeSingle();
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+  await followTrades();
 
   if (updates.price_eur !== undefined) {
     await supabase.rpc("record_card_price", {
