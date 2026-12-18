@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildTradeMarkIndex, competingFor, competingTrades, freeByPrint, isHandled, markFor, type MarkTradeRow } from "@/lib/tradeMarks";
+import { buildTradeMarkIndex, competingFor, competingTrades, freeByPrint, isHandled, markFor, ownedByPrint, shortage, stockByPrint, stockFor, type MarkTradeRow } from "@/lib/tradeMarks";
 
 const ME = "me", NILS = "nils-id", RENE = "rene-id";
 const t = (o: Partial<MarkTradeRow> & { id: string; status: string; partner_id: string; items: MarkTradeRow["items"] }): MarkTradeRow => ({
@@ -98,5 +98,44 @@ describe("Konkurrierende Anfragen für den Besitzer", () => {
         { label: "vom 05.12.2026", agreed: false },
       ],
     });
+  });
+});
+
+describe("Überbuchte Karten (Bestand gegen alle Vereinbarungen)", () => {
+  const mine = (q = 1) => ({ name: "Laughing Mad", from_user_id: ME, scryfall_id: "lm", foil: false, quantity: q });
+  const lm = { scryfall_id: "lm", foil: false };
+
+  it("1 Exemplar in zwei vereinbarten Trades → überbucht; offener Trade nicht mehr frei", () => {
+    const trades = [
+      t({ id: "a", status: "accepted", partner_id: RENE, items: [mine()] }),
+      t({ id: "b", status: "accepted", partner_id: RENE, items: [mine()] }),
+      t({ id: "c", status: "pending", partner_id: NILS, items: [mine()] }),
+    ];
+    const stock = stockByPrint(trades, ME, ownedByPrint([{ scryfall_id: "lm", foil: false, quantity: 1 }]));
+    expect(stockFor(stock, lm)).toEqual({ owned: 1, bound: 2 });
+    expect(shortage(stockFor(stock, lm), "accepted", 1)).toEqual({ owned: 1, bound: 2 });
+    expect(shortage(stockFor(stock, lm), "pending", 1)).not.toBeNull();
+  });
+
+  it("genug Exemplare → kein Engpass, auch wenn die Karte in mehreren Trades steckt", () => {
+    const trades = [
+      t({ id: "a", status: "accepted", partner_id: RENE, items: [mine()] }),
+      t({ id: "b", status: "accepted", partner_id: NILS, items: [mine()] }),
+      t({ id: "c", status: "pending", partner_id: NILS, items: [mine()] }),
+    ];
+    const stock = stockByPrint(trades, ME, ownedByPrint([{ scryfall_id: "lm", foil: false, quantity: 2 }, { scryfall_id: "lm", foil: false, quantity: 1 }]));
+    expect(shortage(stockFor(stock, lm), "accepted", 1)).toBeNull();
+    expect(shortage(stockFor(stock, lm), "pending", 1)).toBeNull();
+    expect(shortage(stockFor(stock, lm), "pending", 2)).not.toBeNull();
+  });
+
+  it("Foil und nicht-Foil getrennt; abgeschlossene Trades zählen nicht", () => {
+    const trades = [
+      t({ id: "a", status: "completed", partner_id: RENE, items: [mine()] }),
+      t({ id: "b", status: "accepted", partner_id: RENE, items: [{ ...mine(), foil: true }] }),
+    ];
+    const stock = stockByPrint(trades, ME, ownedByPrint([{ scryfall_id: "lm", foil: false, quantity: 1 }]));
+    expect(stockFor(stock, lm)).toBeUndefined();
+    expect(shortage(stockFor(stock, { scryfall_id: "lm", foil: true }), "accepted", 1)).toEqual({ owned: 0, bound: 1 });
   });
 });

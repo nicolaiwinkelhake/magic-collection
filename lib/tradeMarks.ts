@@ -185,3 +185,41 @@ export function competingTrades(trades: MarkTradeRow[], me: string, currentTrade
   return out;
 }
 export const competingFor = (map: Map<string, Competing>, i: { scryfall_id?: string | null; foil?: boolean | null }) => map.get(printKey(i.scryfall_id, i.foil));
+
+/** Bestand je Druck (scryfall_id + Foil), z. B. aus meinen Sammlungseinträgen */
+export function ownedByPrint(cards: Array<{ scryfall_id?: string | null; foil?: boolean | null; quantity: number }>): Map<string, number> {
+  const out = new Map<string, number>();
+  for (const c of cards) out.set(printKey(c.scryfall_id, c.foil), (out.get(printKey(c.scryfall_id, c.foil)) ?? 0) + c.quantity);
+  return out;
+}
+
+/** Bestand und in vereinbarten Trades gebundene Menge eines meiner Drucke */
+export type PrintStock = { owned: number; bound: number };
+/** Je Druck meiner Karten: wie viele Exemplare alle vereinbarten Trades zusammen binden (gegen den Bestand). */
+export function stockByPrint(trades: MarkTradeRow[], me: string, owned: Map<string, number>): Map<string, PrintStock> {
+  const out = new Map<string, PrintStock>();
+  for (const t of trades) {
+    if (!open(t.status)) continue;
+    for (const it of t.items ?? []) {
+      if (it.from_user_id !== me) continue;
+      const k = printKey(it.scryfall_id, it.foil);
+      const s = out.get(k) ?? { owned: owned.get(k) ?? 0, bound: 0 };
+      if (t.status === "accepted") s.bound += it.quantity ?? 1;
+      out.set(k, s);
+    }
+  }
+  return out;
+}
+export const stockFor = (map: Map<string, PrintStock>, i: { scryfall_id?: string | null; foil?: boolean | null }) => map.get(printKey(i.scryfall_id, i.foil));
+
+/**
+ * Echter Engpass einer meiner Karten in einem Trade:
+ * - vereinbart: alle Vereinbarungen zusammen brauchen mehr, als ich habe (überbucht)
+ * - offen: nach den Vereinbarungen bleibt nicht genug für diesen Trade (kann nicht angenommen werden)
+ */
+export function shortage(stock: PrintStock | undefined, status: string, quantity: number): { owned: number; bound: number } | null {
+  if (!stock) return null;
+  if (status === "accepted") return stock.bound > stock.owned ? stock : null;
+  if (status === "pending") return stock.owned - stock.bound < quantity ? stock : null;
+  return null;
+}
