@@ -3,6 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { COLLECTION_PACE_MS, fetchCollectionWithRetry, getPrices, sleep } from "@/lib/scryfall";
 import { cardValue } from "@/lib/valuation";
+import { deckSnapshotValues } from "@/lib/deckOverview";
 import { catalogCardmarketIds, catalogEnglishPrints, catalogPrices } from "@/lib/catalogLookup";
 import { applyTrendPrices, fetchPriceGuide } from "@/lib/cardmarket";
 
@@ -50,6 +51,7 @@ export async function GET(request: Request) {
     // 1) Alle Drucke (aller Nutzer), seitenweise
     const cards = await selectAll<{
       user_id: string;
+      name: string;
       scryfall_id: string;
       quantity: number;
       foil: boolean;
@@ -58,7 +60,7 @@ export async function GET(request: Request) {
       price_eur_foil: number | null;
       set_code: string | null;
       collector_number: string | null;
-    }>(supabase, "cards", "id, user_id, scryfall_id, quantity, foil, condition, price_eur, price_eur_foil, set_code, collector_number");
+    }>(supabase, "cards", "id, user_id, name, scryfall_id, quantity, foil, condition, price_eur, price_eur_foil, set_code, collector_number");
     // auch Deck-Karten und Wunschliste (nicht nur, was in Sammlungen liegt)
     const [deckIds, wishIds] = await Promise.all([
       selectAll<{ scryfall_id: string | null; set_code: string | null; collector_number: string | null }>(supabase, "deck_cards", "id, scryfall_id, set_code, collector_number"),
@@ -188,14 +190,18 @@ export async function GET(request: Request) {
       if (error) throw new Error(`Sammlungs-Snapshot fehlgeschlagen: ${error.message}`);
     }
 
-    // 5) Deckwert-Snapshot je Deck
-    const deckCards = await selectAll<{ deck_id: string; price_eur: number | null }>(
-      supabase,
-      "deck_cards",
-      "id, deck_id, price_eur"
-    );
-    const byDeck = new Map<string, number>();
-    for (const c of deckCards) byDeck.set(c.deck_id, (byDeck.get(c.deck_id) ?? 0) + (c.price_eur ?? 0));
+    // 5) Deckwert-Snapshot je Deck (Testdecks: nur Karten aus der Sammlung)
+    const [deckCards, decks] = await Promise.all([
+      selectAll<{ deck_id: string; name: string; price_eur: number | null }>(supabase, "deck_cards", "id, deck_id, name, price_eur"),
+      selectAll<{ id: string; user_id: string; is_test: boolean | null }>(supabase, "decks", "id, user_id, is_test"),
+    ]);
+    const ownedByUser = new Map<string, Set<string>>();
+    for (const c of cards) {
+      const names = ownedByUser.get(c.user_id) ?? new Set<string>();
+      names.add(c.name.toLowerCase());
+      ownedByUser.set(c.user_id, names);
+    }
+    const byDeck = deckSnapshotValues(deckCards, decks, ownedByUser);
     if (byDeck.size) {
       const { error } = await supabase.from("deck_value_history").upsert(
         Array.from(byDeck, ([deck_id, total]) => ({ deck_id, total_value_eur: total })),

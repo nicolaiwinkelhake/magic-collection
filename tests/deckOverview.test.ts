@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { deckStats, filterSortDecks, groupDecksByColors } from "@/lib/deckOverview";
+import { deckCardsValue, deckSnapshotValues, deckStats, filterSortDecks, groupDecksByColors } from "@/lib/deckOverview";
 import type { Deck } from "@/lib/deckTypes";
 
 const deck = (id: string, name: string, cmdr: string, ci: string[], created: string) =>
@@ -17,6 +17,32 @@ describe("deckStats", () => {
     const s = deckStats(cards, new Set(["sol ring", "island"]));
     expect(s.a).toEqual({ cards: 3, value: 155.5, missing: 1 });
     expect(s.b).toEqual({ cards: 1, value: 0.1, missing: 0 });
+  });
+  it("zählt im Testdeck nur den Wert von Karten aus der Sammlung (auch beim Commander)", () => {
+    const owned = new Set(["sol ring"]);
+    const s = deckStats(cards, owned, true);
+    expect(s.a).toEqual({ cards: 3, value: 3.5, missing: 1 });
+    expect(s.b).toEqual({ cards: 1, value: 0, missing: 1 });
+    expect(deckCardsValue(cards.slice(0, 3), true, owned)).toBe(3.5);
+    expect(deckCardsValue(cards.slice(0, 3), false, owned)).toBe(155.5);
+  });
+});
+
+describe("deckSnapshotValues", () => {
+  it("rechnet Testdecks nur mit Karten des Besitzers, normale Decks voll", () => {
+    const list = [
+      { deck_id: "t", name: "Sol Ring", price_eur: 1 },
+      { deck_id: "t", name: "Mana Crypt", price_eur: 150 },
+      { deck_id: "n", name: "Mana Crypt", price_eur: 150 },
+      { deck_id: "leer", name: "Mana Crypt", price_eur: 150 },
+    ];
+    const decks = [
+      { id: "t", user_id: "u1", is_test: true },
+      { id: "n", user_id: "u1", is_test: false },
+      { id: "leer", user_id: "u3", is_test: true },
+    ];
+    const owned = new Map([["u1", new Set(["sol ring"])], ["u2", new Set(["mana crypt"])]]);
+    expect([...deckSnapshotValues(list, decks, owned)]).toEqual([["t", 1], ["n", 150], ["leer", 0]]);
   });
 });
 

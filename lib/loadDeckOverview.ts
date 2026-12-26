@@ -23,5 +23,5 @@ export async function loadDeckOverview(
     ),
     selectAll<{ name: string }>(() => supabase.from("cards").select("name").eq("user_id", userId).order("id")),
   ]);
-  return { decks, stats: deckStats(cards, new Set(owned.map((c) => c.name.toLowerCase()))) };
+  return { decks, stats: deckStats(cards, new Set(owned.map((c) => c.name.toLowerCase())), test) };
 }
