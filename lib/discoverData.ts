@@ -170,11 +170,12 @@ export async function loadCardInfo(supabase: SupabaseClient, names: string[]): P
   }
   const missing = unique.filter((n) => !out.has(n));
   if (missing.length) {
-    const found = await fetchCardsCollection(missing.map((name) => ({ name }))).catch(() => new Map<string, ScryfallCard>());
+    const found = await fetchCardsCollection(Array.from(new Set(missing.map((n) => n.split(" // ")[0])), (name) => ({ name }))).catch(() => new Map<string, ScryfallCard>());
     const saves: Array<PromiseLike<unknown>> = [];
     for (const c of found.values()) {
       const info = toInfo(c);
-      // Doppelseitige Karten: Scryfall liefert "A // B", EDHREC meist "A // B" oder "A"
+      // Doppelseitige Karten: Scryfall findet sie hier nur über die Vorderseite,
+      // liefert aber "A // B"; gefragt sein kann beides
       for (const n of [c.name, c.name.split(" // ")[0]]) {
         if (missing.includes(n) && !out.has(n)) {
           out.set(n, info);

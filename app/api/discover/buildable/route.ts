@@ -2,6 +2,7 @@ import { requireUser, unauthorized } from "@/lib/apiAuth";
 import { selectAll } from "@/lib/supabase/selectAll";
 import { cachedCommanderSlugs, commanderSlug, getCommander, type EdhrecCommander } from "@/lib/edhrec";
 import { loadFriendCards } from "@/lib/discoverData";
+import { nameAligner } from "@/lib/edhrecNames";
 
 export const maxDuration = 60;
 
@@ -35,6 +36,7 @@ export async function GET() {
   const { data: decks } = await supabase.from("decks").select("commander_name").eq("user_id", user.id);
   const withDeck = new Set((decks ?? []).map((d) => d.commander_name as string));
   const friends = await loadFriendCards(supabase);
+  const align = nameAligner(ownedNames, friends.byName.keys());
 
   const cached = await cachedCommanderSlugs(supabase, legends.map((l) => commanderSlug([l.name])));
   let fetched = 0;
@@ -52,7 +54,7 @@ export async function GET() {
       continue;
     }
     if (!page || !page.cards.length) continue;
-    const top = page.cards
+    const top = align(page.cards)
       .filter((c) => !/^(Plains|Island|Swamp|Mountain|Forest|Wastes)$/.test(c.name) && c.name !== l.name)
       .sort((a, b) => b.inclusion - a.inclusion)
       .slice(0, TOP);

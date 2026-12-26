@@ -1,5 +1,6 @@
 import { requireUser, unauthorized } from "@/lib/apiAuth";
 import { getCommander } from "@/lib/edhrec";
+import { alignNames } from "@/lib/edhrecNames";
 import { commandersOf, loadFriendCards, loadMyCards, loadMyDecks, ownership } from "@/lib/discoverData";
 
 export const maxDuration = 60;
@@ -20,7 +21,7 @@ export async function GET() {
     const edh = await getCommander(supabase, commandersOf(deck));
     if (!edh) continue;
     const inDeck = new Set(deck.cards.map((c) => c.name));
-    const items = edh.cards
+    const items = alignNames(edh.cards, inDeck, own.keys(), friends.byName.keys())
       .filter((e) => !inDeck.has(e.name) && friends.byName.has(e.name) && !(own.get(e.name)?.free))
       .map((e) => {
         const why = [`in ${Math.round(e.inclusion * 100)} % der Decks`];
