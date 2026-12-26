@@ -22,6 +22,19 @@ export type Release = {
 
 export const RELEASES: Release[] = [
   {
+    id: "2026-12-26b",
+    date: "2026-12-26",
+    title: "Deck-Check erkennt doppelseitige Karten",
+    items: [
+      {
+        icon: "🛠️",
+        title: "Keine falschen Rauswürfe mehr",
+        text: "Karten mit zwei Seiten (z. B. Werwölfe wie Kessig Naturalist) galten im Deck-Check als „selten gespielt“ und sollten raus – selbst wenn fast jedes Deck sie spielt. Jetzt zählen sie richtig: bei Tauschvorschlägen, Stimmigkeit, Zusammenspiel, Karten von Freunden und Salt.",
+        href: "/decks",
+      },
+    ],
+  },
+  {
     id: "2026-12-26",
     date: "2026-12-26",
     title: "Decks nach Farben geordnet",

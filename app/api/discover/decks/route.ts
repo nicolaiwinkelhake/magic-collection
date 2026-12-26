@@ -1,6 +1,7 @@
 import { requireUser, unauthorized } from "@/lib/apiAuth";
 import { commandersOf, loadMyDecks, loadRoles } from "@/lib/discoverData";
 import { getCommander } from "@/lib/edhrec";
+import { alignNames } from "@/lib/edhrecNames";
 import { deckSynergy } from "@/lib/deckSynergy";
 import { manaBase, nextSteps, overallScore } from "@/lib/deckPlan";
 import { ROLE_TARGETS } from "@/lib/cardRoles";
@@ -23,7 +24,7 @@ export async function GET() {
   const out = decks.map((d, i) => {
     const health = deckHealth(d.cards, roles);
     const page = pages[i];
-    const synergy = page?.cards.length ? deckSynergy(d.cards, page.cards, []) : null;
+    const synergy = page?.cards.length ? deckSynergy(d.cards, alignNames(page.cards, d.cards.map((c) => c.name)), []) : null;
     const overall = overallScore(health, synergy);
     return {
       id: d.id,

@@ -1,5 +1,6 @@
 import { requireUser, unauthorized } from "@/lib/apiAuth";
 import { getCommander, type EdhrecCommander } from "@/lib/edhrec";
+import { nameAligner } from "@/lib/edhrecNames";
 import { availabilityFor, commandersOf, loadCardInfo, loadFriendCards, loadMyCards, loadMyDecks, loadRoles, ownership } from "@/lib/discoverData";
 import { deckHealth, healthLabel, planSwaps } from "@/lib/deckDoctor";
 import { deckSynergy, pickStrategy, strategyFit, type StrategyFit } from "@/lib/deckSynergy";
@@ -28,10 +29,16 @@ export async function GET(req: Request, { params }: { params: { id: string } }) 
   const maxEur = budget && budget !== "own" && Number.isFinite(Number(budget)) ? Number(budget) : null;
 
   const commanders = commandersOf(deck);
-  const [base, myCards, friends] = await Promise.all([getCommander(supabase, commanders), loadMyCards(supabase, user.id), loadFriendCards(supabase)]);
+  const [rawBase, myCards, friends] = await Promise.all([getCommander(supabase, commanders), loadMyCards(supabase, user.id), loadFriendCards(supabase)]);
   const own = ownership(myCards, decks);
 
+  // EDHREC-Namen auf die Schreibweise aus Deck/Sammlung bringen (doppelseitige Karten)
+  const deckNames = deck.cards.map((c) => c.name);
+  const alignCards = nameAligner(deckNames, own.keys(), friends.byName.keys());
+  const align = (page: EdhrecCommander): EdhrecCommander => ({ ...page, cards: alignCards(page.cards) });
+
   // Strategien: allgemeine Statistik + die häufigsten Themen des Commanders
+  const base = rawBase && align(rawBase);
   const pages = new Map<string, EdhrecCommander>();
   const fits: StrategyFit[] = [];
   if (base) {
@@ -40,8 +47,9 @@ export async function GET(req: Request, { params }: { params: { id: string } }) 
     const themed = await Promise.all(
       base.themes.slice(0, THEMES_CHECKED).map(async (t) => ({ t, page: await getCommander(supabase, commanders, { theme: t.slug }) })),
     );
-    for (const { t, page } of themed) {
-      if (!page || !page.cards.length) continue;
+    for (const { t, page: raw } of themed) {
+      if (!raw || !raw.cards.length) continue;
+      const page = align(raw);
       pages.set(t.slug, page);
       fits.push({ slug: t.slug, name: t.name, fit: strategyFit(deck.cards, page.cards), numDecks: page.numDecks });
     }
@@ -51,7 +59,7 @@ export async function GET(req: Request, { params }: { params: { id: string } }) 
   const edh = chosen ? pages.get(chosen.slug)! : null;
 
   // Kandidaten: die relevantesten EDHREC-Karten, die noch nicht im Deck sind
-  const inDeck = new Set(deck.cards.map((c) => c.name));
+  const inDeck = new Set(deckNames);
   const pool = (edh?.cards ?? []).filter((c) => !inDeck.has(c.name));
   const landLists = new Set(["lands", "utilitylands"]);
   const candidates = [
@@ -68,7 +76,7 @@ export async function GET(req: Request, { params }: { params: { id: string } }) 
   const candNames = candidates.map((c) => c.name);
   const [info, roles] = await Promise.all([
     loadCardInfo(supabase, candNames),
-    loadRoles(supabase, [...deck.cards.map((c) => c.name), ...candNames], 60),
+    loadRoles(supabase, [...deckNames, ...candNames], 60),
   ]);
   const health = deckHealth(deck.cards, roles);
   const themeNames = (base?.themes ?? []).map((t) => t.name);
