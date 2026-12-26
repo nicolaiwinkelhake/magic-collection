@@ -22,6 +22,19 @@ export type Release = {
 
 export const RELEASES: Release[] = [
   {
+    id: "2026-12-26b",
+    date: "2026-12-26",
+    title: "Testdecks: Wert nur für eigene Karten",
+    items: [
+      {
+        icon: "🧪",
+        title: "Testdeck-Wert korrigiert",
+        text: "Der Wert eines Testdecks zählt jetzt nur noch Karten, die in deiner Sammlung sind. Fehlende Karten rechnen nicht mehr mit – in der Übersicht, im Deck und ab der nächsten Nacht auch im Wertverlauf des Decks.",
+        href: "/testdecks",
+      },
+    ],
+  },
+  {
     id: "2026-12-26",
     date: "2026-12-26",
     title: "Decks nach Farben geordnet",

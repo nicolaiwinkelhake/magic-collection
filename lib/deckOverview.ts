@@ -15,13 +15,45 @@ export type DeckStats = { cards: number; value: number; missing: number };
 export const cardPrice = (c: Pick<DeckCardLite, "foil" | "price_eur" | "price_eur_foil">) =>
   (c.foil ? c.price_eur_foil ?? c.price_eur : c.price_eur) ?? 0;
 
-/** Karten, Wert und fehlende Karten (nicht in der Sammlung, ohne Commander) je Deck. */
-export function deckStats(cards: DeckCardLite[], ownedNames: Set<string>): Record<string, DeckStats> {
+/**
+ * Zählt die Karte zum Deckwert? In Testdecks nur, wenn sie (nach Name) in der
+ * Sammlung liegt – auch der Commander. In normalen Decks zählt jede Karte.
+ */
+export const countsForValue = (name: string, isTest: boolean, ownedNames: Set<string>) =>
+  !isTest || ownedNames.has(name.toLowerCase());
+
+/** Deckwert zum aktuellen Preis (Testdeck: nur Karten aus der Sammlung). */
+export const deckCardsValue = (
+  cards: Pick<DeckCardLite, "name" | "foil" | "price_eur" | "price_eur_foil">[],
+  isTest: boolean,
+  ownedNames: Set<string>,
+) => cards.reduce((sum, c) => sum + (countsForValue(c.name, isTest, ownedNames) ? cardPrice(c) : 0), 0);
+
+/** Nächtlicher Schnappschuss: Wert je Deck. Decks ohne eigene Karten stehen mit 0 drin. */
+export function deckSnapshotValues(
+  cards: { deck_id: string; name: string; price_eur: number | null }[],
+  decks: { id: string; user_id: string; is_test: boolean | null }[],
+  ownedByUser: Map<string, Set<string>>,
+): Map<string, number> {
+  const deckOf = new Map(decks.map((d) => [d.id, d]));
+  const none = new Set<string>();
+  const out = new Map<string, number>();
+  for (const c of cards) {
+    const d = deckOf.get(c.deck_id);
+    if (!d) continue; // Deck wurde währenddessen gelöscht
+    const counts = countsForValue(c.name, !!d.is_test, ownedByUser.get(d.user_id) ?? none);
+    out.set(c.deck_id, (out.get(c.deck_id) ?? 0) + (counts ? c.price_eur ?? 0 : 0));
+  }
+  return out;
+}
+
+/** Karten, Wert (Testdecks: nur Karten aus der Sammlung) und fehlende Karten (nicht in der Sammlung, ohne Commander) je Deck. */
+export function deckStats(cards: DeckCardLite[], ownedNames: Set<string>, isTest = false): Record<string, DeckStats> {
   const out: Record<string, DeckStats> = {};
   for (const c of cards) {
     const s = (out[c.deck_id] ??= { cards: 0, value: 0, missing: 0 });
     s.cards += 1;
-    s.value += cardPrice(c);
+    if (countsForValue(c.name, isTest, ownedNames)) s.value += cardPrice(c);
     if (!c.is_commander && !ownedNames.has(c.name.toLowerCase())) s.missing += 1;
   }
   for (const s of Object.values(out)) s.value = Math.round(s.value * 100) / 100;

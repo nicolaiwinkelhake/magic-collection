@@ -3,6 +3,7 @@ import { labelFolders } from "@/lib/folderLabels";
 import { redirect, notFound } from "next/navigation";
 import { DeckDetailClient } from "@/components/DeckDetailClient";
 import { selectAll } from "@/lib/supabase/selectAll";
+import { deckCardsValue } from "@/lib/deckOverview";
 
 export const dynamic = "force-dynamic";
 
@@ -68,6 +69,7 @@ export default async function DeckDetailPage({
       initialCards={deckCards ?? []}
       sideCards={sideCards ?? []}
       missing={missing}
+      totalValue={deckCardsValue(deckCards ?? [], !!deck.is_test, ownedNames)}
       valueHistory={valueHistory ?? []}
       folders={labelFolders(folders ?? [])}
       initialTab={searchParams?.tab}

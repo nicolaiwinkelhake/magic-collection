@@ -112,6 +112,7 @@ export function DeckDetailClient({
   initialCards,
   sideCards = [],
   missing = [],
+  totalValue,
   valueHistory = [],
   folders = [],
   initialTab,
@@ -121,6 +122,8 @@ export function DeckDetailClient({
   /** Side Deck (Migration 059) – zählt nicht zum Deck */
   sideCards?: SideCard[];
   missing?: DeckCard[];
+  /** Deckwert; im Testdeck nur Karten aus der Sammlung */
+  totalValue: number;
   valueHistory?: { captured_on: string; total_value_eur: number }[];
   /** eigene Ordner der Sammlung – Ziel für importierte Karten */
   folders?: { id: string; name: string }[];
@@ -567,10 +570,6 @@ export function DeckDetailClient({
     [initialCards, deck.color_identity, roles]
   );
 
-  const totalValue = useMemo(() => {
-    return initialCards.reduce((sum, c) => sum + ((c.foil ? c.price_eur_foil ?? c.price_eur : c.price_eur) ?? 0), 0);
-  }, [initialCards]);
-
   const categories = useMemo(
     () => categorizeDeck(initialCards, roles),
     [initialCards, roles]
@@ -1016,7 +1015,7 @@ export function DeckDetailClient({
               <p className="text-lg font-semibold text-emerald-400">
                 {formattedValue}
               </p>
-              <p className="text-zinc-500 text-xs">Deckwert</p>
+              <p className="text-zinc-500 text-xs">{deck.is_test ? "Wert vorhandener Karten" : "Deckwert"}</p>
             </div>
           </div>
 
@@ -1433,7 +1432,8 @@ export function DeckDetailClient({
         {/* Deckwert-Verlauf */}
         {valueHistory.length >= 2 && (
           <div className="surface p-4">
-            <h2 className="font-medium mb-3">Deckwert-Verlauf</h2>
+            <h2 className={`font-medium ${deck.is_test ? "mb-1" : "mb-3"}`}>Deckwert-Verlauf</h2>
+            {deck.is_test && <p className="mb-3 text-xs text-zinc-500">Im Testdeck zählen nur Karten, die in deiner Sammlung sind.</p>}
             <div className="h-48">
               <ResponsiveContainer width="100%" height="100%">
                 <LineChart
