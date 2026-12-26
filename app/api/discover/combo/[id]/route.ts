@@ -1,6 +1,7 @@
 import { requireUser, unauthorized } from "@/lib/apiAuth";
 import { loadCombo } from "@/lib/comboData";
 import { getCommander } from "@/lib/edhrec";
+import { alignNames } from "@/lib/edhrecNames";
 import { commandersOf, loadCardInfo, loadFriendCards, loadMyCards, loadMyDecks, loadRoles, ownership } from "@/lib/discoverData";
 import { comboCuts, comboFits } from "@/lib/comboPlan";
 
@@ -48,7 +49,7 @@ export async function GET(req: Request, { params }: { params: { id: string } }) 
     candidates.slice(0, DECKS_PLANNED).map(async (fit) => {
       const deck = decks.find((d) => d.id === fit.deckId)!;
       const [edh, roles] = await Promise.all([getCommander(supabase, commandersOf(deck)), loadRoles(supabase, deck.cards.map((c) => c.name), 40)]);
-      const cuts = comboCuts(deck.cards, edh?.cards ?? [], roles, names, fit.missing.length + EXTRA_CUTS);
+      const cuts = comboCuts(deck.cards, alignNames(edh?.cards ?? [], deck.cards.map((c) => c.name)), roles, names, fit.missing.length + EXTRA_CUTS);
       return {
         ...fit,
         commander: commandersOf(deck).join(" & "),

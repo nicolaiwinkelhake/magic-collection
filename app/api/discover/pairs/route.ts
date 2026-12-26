@@ -1,5 +1,6 @@
 import { requireUser, unauthorized } from "@/lib/apiAuth";
 import { getCardPairs } from "@/lib/edhrec";
+import { alignNames } from "@/lib/edhrecNames";
 import { loadMyDecks } from "@/lib/discoverData";
 import { pairFit } from "@/lib/deckSynergy";
 
@@ -24,7 +25,7 @@ export async function GET(req: Request) {
     names.map(async (n) => {
       const pairs = await getCardPairs(supabase, n);
       // die angefragten Karten selbst nicht als Partner zählen (Tausch-Paar)
-      result[n] = pairFit(pairs, deckNames, names);
+      result[n] = pairFit(pairs && { ...pairs, partners: alignNames(pairs.partners, deckNames) }, deckNames, names);
     }),
   );
   return Response.json({ cards: result, deckSize: deckNames.length });

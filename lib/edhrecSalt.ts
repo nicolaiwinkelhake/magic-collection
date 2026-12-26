@@ -2,6 +2,7 @@
 // Mitspieler nervt – Durchschnitt einer EDHREC-Umfrage auf einer Skala von
 // 0 (gar nicht) bis 4 (sehr). Quelle: Salt-Liste aller bewerteten Karten.
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { getByName } from "@/lib/edhrecNames";
 
 export const SALT_URL = "https://json.edhrec.com/pages/top/salt-1.json";
 
@@ -42,11 +43,17 @@ export function deckSaltLevel(total: number): { label: string; tone: "low" | "mi
 
 /** Salt je Kartenname aus der Tabelle card_salt (Migration 045). */
 export async function loadSalt(supabase: SupabaseClient, names: string[]): Promise<Map<string, number>> {
-  const out = new Map<string, number>();
-  const unique = Array.from(new Set(names));
+  const found = new Map<string, number>();
+  // Doppelseitige Karten stehen bei EDHREC nur mit der Vorderseite
+  const unique = Array.from(new Set(names.flatMap((n) => [n, n.split(" // ")[0]])));
   for (let i = 0; i < unique.length; i += 300) {
     const { data } = await supabase.from("card_salt").select("name, salt").in("name", unique.slice(i, i + 300));
-    for (const r of data ?? []) out.set(r.name as string, Number(r.salt));
+    for (const r of data ?? []) found.set(r.name as string, Number(r.salt));
+  }
+  const out = new Map<string, number>();
+  for (const n of names) {
+    const salt = getByName(found, n);
+    if (salt !== undefined) out.set(n, salt);
   }
   return out;
 }

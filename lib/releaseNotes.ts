@@ -22,7 +22,7 @@ export type Release = {
 
 export const RELEASES: Release[] = [
   {
-    id: "2026-12-26b",
+    id: "2026-12-26c",
     date: "2026-12-26",
     title: "Testdecks: Wert nur für eigene Karten",
     items: [
@@ -31,6 +31,19 @@ export const RELEASES: Release[] = [
         title: "Testdeck-Wert korrigiert",
         text: "Der Wert eines Testdecks zählt jetzt nur noch Karten, die in deiner Sammlung sind. Fehlende Karten rechnen nicht mehr mit – in der Übersicht, im Deck und ab der nächsten Nacht auch im Wertverlauf des Decks.",
         href: "/testdecks",
+      },
+    ],
+  },
+  {
+    id: "2026-12-26b",
+    date: "2026-12-26",
+    title: "Deck-Check erkennt doppelseitige Karten",
+    items: [
+      {
+        icon: "🛠️",
+        title: "Keine falschen Rauswürfe mehr",
+        text: "Karten mit zwei Seiten (z. B. Werwölfe wie Kessig Naturalist) galten im Deck-Check als „selten gespielt“ und sollten raus – selbst wenn fast jedes Deck sie spielt. Jetzt zählen sie richtig: bei Tauschvorschlägen, Stimmigkeit, Zusammenspiel, Karten von Freunden und Salt.",
+        href: "/decks",
       },
     ],
   },
