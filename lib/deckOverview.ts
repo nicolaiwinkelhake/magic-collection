@@ -63,3 +63,34 @@ export function filterSortDecks(
   };
   return [...list].sort(by[opts.sort ?? "new"]);
 }
+
+const WUBRG = ["W", "U", "B", "R", "G"];
+
+// Schlüssel in WUBRG-Reihenfolge; die Reihenfolge hier ist auch die der Ordner.
+const COMBO_NAMES: Record<string, string> = {
+  W: "Mono-Weiß", U: "Mono-Blau", B: "Mono-Schwarz", R: "Mono-Rot", G: "Mono-Grün",
+  WU: "Azorius", UB: "Dimir", BR: "Rakdos", RG: "Gruul", WG: "Selesnya",
+  WB: "Orzhov", UR: "Izzet", BG: "Golgari", WR: "Boros", UG: "Simic",
+  WUB: "Esper", UBR: "Grixis", BRG: "Jund", WRG: "Naya", WUG: "Bant",
+  WBG: "Abzan", WUR: "Jeskai", UBG: "Sultai", WBR: "Mardu", URG: "Temur",
+  UBRG: "Ohne Weiß", WBRG: "Ohne Blau", WURG: "Ohne Schwarz", WUBG: "Ohne Rot", WUBR: "Ohne Grün",
+  WUBRG: "Fünffarbig",
+  C: "Farblos",
+};
+const COMBO_ORDER = Object.keys(COMBO_NAMES);
+
+export type DeckFolder = { key: string; name: string; colors: string[]; decks: Deck[]; value: number };
+
+/** Decks nach Farbkombination (Dimir, Esper …) bündeln; die Reihenfolge der Decks bleibt erhalten. */
+export function groupDecksByColors(decks: Deck[], stats: Record<string, DeckStats>): DeckFolder[] {
+  const folders = new Map<string, DeckFolder>();
+  for (const d of decks) {
+    const colors = WUBRG.filter((c) => d.color_identity?.includes(c));
+    const key = colors.join("") || "C";
+    let f = folders.get(key);
+    if (!f) folders.set(key, (f = { key, name: COMBO_NAMES[key], colors, decks: [], value: 0 }));
+    f.decks.push(d);
+    f.value += stats[d.id]?.value ?? 0;
+  }
+  return [...folders.values()].sort((a, b) => COMBO_ORDER.indexOf(a.key) - COMBO_ORDER.indexOf(b.key));
+}

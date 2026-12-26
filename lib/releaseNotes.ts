@@ -22,6 +22,19 @@ export type Release = {
 
 export const RELEASES: Release[] = [
   {
+    id: "2026-12-26",
+    date: "2026-12-26",
+    title: "Decks nach Farben geordnet",
+    items: [
+      {
+        icon: "📁",
+        title: "Farb-Ordner für deine Decks",
+        text: "Tippe bei den Decks oben auf „Farb-Ordner“: Deine Decks liegen dann nach Farbkombination in Ordnern – Dimir, Golgari, Esper, Mono-Blau … Die Zuordnung passiert automatisch über den Commander. Sortierung, Suche und Farbfilter gelten auch dort.",
+        href: "/decks",
+      },
+    ],
+  },
+  {
     id: "2026-12-18c",
     date: "2026-12-18",
     title: "Trades folgen dem Druckwechsel",

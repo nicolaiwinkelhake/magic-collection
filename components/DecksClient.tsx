@@ -6,7 +6,7 @@ import Link from "next/link";
 import Image from "next/image";
 import type { Deck } from "@/lib/deckTypes";
 import { ColorIdentity, ManaPip } from "@/components/ui/Mana";
-import { DECK_SORTS, filterSortDecks, type DeckSort, type DeckStats } from "@/lib/deckOverview";
+import { DECK_SORTS, filterSortDecks, groupDecksByColors, type DeckSort, type DeckStats } from "@/lib/deckOverview";
 import { formatEur } from "@/lib/format";
 import { PageHeader } from "@/components/ui/PageHeader";
 
@@ -29,13 +29,34 @@ export function DecksClient({
   const [query, setQuery] = useState("");
   const [colors, setColors] = useState<string[]>([]);
   const [sort, setSortState] = useState<DeckSort>("new");
+  // Ansicht: alle Decks oder Ordner je Farbkombination (Dimir, Esper …)
+  const [view, setViewState] = useState<"list" | "folders">("list");
+  const [openFolders, setOpenFolders] = useState<string[]>([]);
+  const openKey = test ? "testdecks-folders-open" : "decks-folders-open";
+  const noun = test ? "Testdeck" : "Deck";
   // gemerkte Sortierung erst nach dem ersten Rendern lesen (kein Hydration-Unterschied)
   useEffect(() => {
     try {
       const v = window.localStorage.getItem("decks-sort");
       if (DECK_SORTS.some((o) => o.key === v)) setSortState(v as DeckSort);
+      if (window.localStorage.getItem("decks-view") === "folders") setViewState("folders");
+      const open = JSON.parse(window.localStorage.getItem(openKey) ?? "[]");
+      if (Array.isArray(open)) setOpenFolders(open);
     } catch {}
-  }, []);
+  }, [openKey]);
+  const setView = (v: "list" | "folders") => {
+    setViewState(v);
+    try {
+      window.localStorage.setItem("decks-view", v);
+    } catch {}
+  };
+  const toggleFolder = (key: string) => {
+    const next = openFolders.includes(key) ? openFolders.filter((k) => k !== key) : [...openFolders, key];
+    setOpenFolders(next);
+    try {
+      window.localStorage.setItem(openKey, JSON.stringify(next));
+    } catch {}
+  };
   const setSort = (v: DeckSort) => {
     setSortState(v);
     try {
@@ -43,6 +64,7 @@ export function DecksClient({
     } catch {}
   };
   const shown = useMemo(() => filterSortDecks(initialDecks, stats, { query, colors, sort }), [initialDecks, stats, query, colors, sort]);
+  const folders = useMemo(() => groupDecksByColors(shown, stats), [shown, stats]);
   const totals = useMemo(
     () =>
       initialDecks.reduce(
@@ -168,6 +190,19 @@ export function DecksClient({
         <>
         {initialDecks.length > 1 && (
           <div className="space-y-2">
+            <div className="segmented" role="group" aria-label="Ansicht">
+              {([["list", "Alle Decks"], ["folders", "Farb-Ordner"]] as const).map(([key, label]) => (
+                <button
+                  key={key}
+                  type="button"
+                  onClick={() => setView(key)}
+                  aria-pressed={view === key}
+                  className={`segment ${view === key ? "segment-active" : ""}`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
             <div className="flex items-center gap-2">
               <div className="relative min-w-0 flex-1">
                 <svg viewBox="0 0 24 24" className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-zinc-500" fill="none" stroke="currentColor" strokeWidth={2} aria-hidden>
@@ -232,52 +267,94 @@ export function DecksClient({
           </div>
         )}
         {shown.length === 0 && <p className="surface p-4 text-sm text-zinc-400">Kein Deck passt zu deiner Suche.</p>}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-          {shown.map((deck) => {
-            const st = stats[deck.id];
-            return (
-            <Link
-              key={deck.id}
-              href={`/decks/${deck.id}`}
-              className="surface group relative block h-40 sm:h-48 overflow-hidden transition hover:border-white/25 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400"
-            >
-              {deck.commander_image_url && (
-                <Image
-                  src={artCrop(deck.commander_image_url)}
-                  alt=""
-                  fill
-                  sizes="(min-width: 1024px) 33vw, (min-width: 640px) 50vw, 100vw"
-                  className="object-cover object-[center_25%] transition duration-500 group-hover:scale-105"
-                />
-              )}
-              <div className="absolute inset-0 bg-gradient-to-t from-black/95 via-black/50 to-black/0" aria-hidden />
-              <div className="absolute top-3 right-3 rounded-full bg-black/70 px-1.5 py-1">
-                <ColorIdentity colors={deck.color_identity} />
-              </div>
-              <div className="absolute inset-x-0 bottom-0 p-4">
-                <p className="font-semibold text-lg leading-tight truncate drop-shadow">{deck.name}</p>
-                <p className="text-sm text-zinc-300 truncate">
-                  {deck.commander_name}
-                  {deck.partner_name && ` + ${deck.partner_name}`}
-                </p>
-                {st && (
-                  <p className="mt-1 flex items-center gap-x-2 gap-y-1 flex-wrap text-xs tabular-nums">
-                    <span className={st.cards === 100 ? "text-zinc-300" : "text-amber-300"} title={st.cards === 100 ? "Deck vollständig" : "Ein Commander-Deck hat 100 Karten"}>
-                      {st.cards}/100 Karten
-                    </span>
-                    <span className="text-emerald-400 font-medium">{formatEur(st.value)}</span>
-                    {st.missing > 0 && (
-                      <span className="rounded bg-amber-500/15 border border-amber-400/30 px-1.5 text-amber-300">{st.missing} fehlen</span>
-                    )}
-                  </p>
-                )}
-              </div>
-            </Link>
-            );
-          })}
-        </div>
+        {view === "list" || initialDecks.length < 2 ? (
+          <DeckGrid decks={shown} stats={stats} />
+        ) : (
+          <div className="space-y-3">
+            {folders.map((f) => {
+              // Beim Suchen/Filtern sind alle Ordner offen, damit Treffer sichtbar sind
+              const open = filtered || openFolders.includes(f.key);
+              return (
+                <section key={f.key} className="space-y-3">
+                  <h2>
+                    <button
+                      type="button"
+                      onClick={() => toggleFolder(f.key)}
+                      disabled={filtered}
+                      aria-expanded={open}
+                      className="surface flex w-full items-center gap-3 px-4 py-3 text-left transition enabled:hover:border-white/25"
+                    >
+                      <span className="min-w-0 flex-1">
+                        <span className="block font-semibold truncate">{f.name}</span>
+                        <span className="block text-xs text-zinc-400 tabular-nums">
+                          {f.decks.length} {f.decks.length === 1 ? noun : `${noun}s`} · <span className="text-emerald-400">{formatEur(f.value)}</span>
+                        </span>
+                      </span>
+                      <ColorIdentity colors={f.colors} />
+                      {!filtered && (
+                        <span className={`text-xs text-zinc-500 transition-transform ${open ? "rotate-180" : ""}`} aria-hidden>▼</span>
+                      )}
+                    </button>
+                  </h2>
+                  {open && <DeckGrid decks={f.decks} stats={stats} />}
+                </section>
+              );
+            })}
+          </div>
+        )}
         </>
       )}
     </main>
+  );
+}
+
+function DeckGrid({ decks, stats }: { decks: Deck[]; stats: Record<string, DeckStats> }) {
+  return (
+    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+      {decks.map((deck) => (
+        <DeckTile key={deck.id} deck={deck} st={stats[deck.id]} />
+      ))}
+    </div>
+  );
+}
+
+function DeckTile({ deck, st }: { deck: Deck; st?: DeckStats }) {
+  return (
+    <Link
+      href={`/decks/${deck.id}`}
+      className="surface group relative block h-40 sm:h-48 overflow-hidden transition hover:border-white/25 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400"
+    >
+      {deck.commander_image_url && (
+        <Image
+          src={artCrop(deck.commander_image_url)}
+          alt=""
+          fill
+          sizes="(min-width: 1024px) 33vw, (min-width: 640px) 50vw, 100vw"
+          className="object-cover object-[center_25%] transition duration-500 group-hover:scale-105"
+        />
+      )}
+      <div className="absolute inset-0 bg-gradient-to-t from-black/95 via-black/50 to-black/0" aria-hidden />
+      <div className="absolute top-3 right-3 rounded-full bg-black/70 px-1.5 py-1">
+        <ColorIdentity colors={deck.color_identity} />
+      </div>
+      <div className="absolute inset-x-0 bottom-0 p-4">
+        <p className="font-semibold text-lg leading-tight truncate drop-shadow">{deck.name}</p>
+        <p className="text-sm text-zinc-300 truncate">
+          {deck.commander_name}
+          {deck.partner_name && ` + ${deck.partner_name}`}
+        </p>
+        {st && (
+          <p className="mt-1 flex items-center gap-x-2 gap-y-1 flex-wrap text-xs tabular-nums">
+            <span className={st.cards === 100 ? "text-zinc-300" : "text-amber-300"} title={st.cards === 100 ? "Deck vollständig" : "Ein Commander-Deck hat 100 Karten"}>
+              {st.cards}/100 Karten
+            </span>
+            <span className="text-emerald-400 font-medium">{formatEur(st.value)}</span>
+            {st.missing > 0 && (
+              <span className="rounded bg-amber-500/15 border border-amber-400/30 px-1.5 text-amber-300">{st.missing} fehlen</span>
+            )}
+          </p>
+        )}
+      </div>
+    </Link>
   );
 }

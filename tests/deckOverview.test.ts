@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { deckStats, filterSortDecks } from "@/lib/deckOverview";
+import { deckStats, filterSortDecks, groupDecksByColors } from "@/lib/deckOverview";
 import type { Deck } from "@/lib/deckTypes";
 
 const deck = (id: string, name: string, cmdr: string, ci: string[], created: string) =>
@@ -35,5 +35,24 @@ describe("filterSortDecks", () => {
     expect(filterSortDecks(decks, stats, {}).map((d) => d.id)).toEqual(["b", "a", "c"]);
     expect(filterSortDecks(decks, stats, { sort: "name" }).map((d) => d.id)).toEqual(["c", "a", "b"]);
     expect(filterSortDecks(decks, stats, { sort: "value" })[0].id).toBe("a");
+  });
+});
+
+describe("groupDecksByColors", () => {
+  it("bündelt nach Farbkombination, unabhängig von der Farbreihenfolge", () => {
+    const decks = [deck("a", "A", "x", ["B", "U"], ""), deck("b", "B", "x", [], ""), deck("c", "C", "x", ["U", "B"], ""), deck("d", "D", "x", ["G"], "")];
+    const st = { cards: 100, value: 10, missing: 0 };
+    const f = groupDecksByColors(decks, { a: st, c: st });
+    expect(f.map((x) => [x.name, x.decks.map((d) => d.id), x.value])).toEqual([
+      ["Mono-Grün", ["d"], 0],
+      ["Dimir", ["a", "c"], 20],
+      ["Farblos", ["b"], 0],
+    ]);
+  });
+  it("kennt für alle 32 Kombinationen einen eigenen Namen", () => {
+    const all = Array.from({ length: 32 }, (_, i) => deck(String(i), "", "", ["G", "R", "B", "U", "W"].filter((_, b) => i & (1 << b)), ""));
+    const f = groupDecksByColors(all, {});
+    expect(f).toHaveLength(32);
+    expect(new Set(f.map((x) => x.name).filter(Boolean)).size).toBe(32);
   });
 });
