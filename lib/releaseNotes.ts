@@ -22,7 +22,7 @@ export type Release = {
 
 export const RELEASES: Release[] = [
   {
-    id: "2026-12-26",
+    id: "2026-12-26b",
     date: "2026-12-26",
     title: "Deck-Check erkennt doppelseitige Karten",
     items: [
@@ -30,6 +30,19 @@ export const RELEASES: Release[] = [
         icon: "🛠️",
         title: "Keine falschen Rauswürfe mehr",
         text: "Karten mit zwei Seiten (z. B. Werwölfe wie Kessig Naturalist) galten im Deck-Check als „selten gespielt“ und sollten raus – selbst wenn fast jedes Deck sie spielt. Jetzt zählen sie richtig: bei Tauschvorschlägen, Stimmigkeit, Zusammenspiel, Karten von Freunden und Salt.",
+        href: "/decks",
+      },
+    ],
+  },
+  {
+    id: "2026-12-26",
+    date: "2026-12-26",
+    title: "Decks nach Farben geordnet",
+    items: [
+      {
+        icon: "📁",
+        title: "Farb-Ordner für deine Decks",
+        text: "Tippe bei den Decks oben auf „Farb-Ordner“: Deine Decks liegen dann nach Farbkombination in Ordnern – Dimir, Golgari, Esper, Mono-Blau … Die Zuordnung passiert automatisch über den Commander. Sortierung, Suche und Farbfilter gelten auch dort.",
         href: "/decks",
       },
     ],
