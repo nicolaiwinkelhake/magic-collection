@@ -5,6 +5,7 @@
 // (zum Tausch markiert / frei / in Deck X / im Side Deck). Antippen legt die
 // Karte in den Entwurf für diesen Freund; Entwürfe stehen oben und öffnen
 // mit einem Tipp den neuen Trade (vorbefüllt).
+import { useCardViewer } from "@/components/ui/useCardViewer";
 import { useEffect, useMemo, useState } from "react";
 import Image from "next/image";
 import { createClient } from "@/lib/supabase/client";
@@ -74,6 +75,7 @@ export function TradeWishesTab({
   const [failed, setFailed] = useState(false);
   const [filter, setFilter] = useState<WishFilter>({ onlyTrade: false, decks: false, side: false });
   const [limit, setLimit] = useState(PAGE);
+  const zoom = useCardViewer();
 
   useEffect(() => {
     let alive = true;
@@ -129,18 +131,23 @@ export function TradeWishesTab({
           <ul className="space-y-2">
             {rows.slice(0, limit).map((r) => (
               <li key={r.key} className="surface p-3 space-y-2">
-                <div className="flex items-center gap-3">
+                <button
+                  type="button"
+                  onClick={() => zoom.open(rows.slice(0, limit).map((x) => ({ key: x.key, name: x.name, image_url: x.image_url, price_eur: x.price_eur, scryfall_id: x.scryfall_id })), r.key)}
+                  aria-label={`${r.name} ansehen`}
+                  className="flex w-full items-center gap-3 rounded-lg text-left active:bg-white/5"
+                >
                   <span className="relative w-10 h-14 shrink-0 rounded-[4px] overflow-hidden bg-zinc-800" aria-hidden>
                     {r.image_url && <Image src={r.image_url} alt="" width={40} height={56} className="w-full h-full object-cover" />}
                   </span>
-                  <div className="min-w-0 flex-1">
-                    <p className="font-semibold truncate">{r.name}</p>
-                    <p className="text-xs text-zinc-400">
+                  <span className="min-w-0 flex-1">
+                    <span className="block font-semibold truncate">{r.name}</span>
+                    <span className="block text-xs text-zinc-400">
                       {r.price_eur != null ? `${formatEur(r.price_eur)} · ` : ""}
                       {r.offers.length === 1 ? "1 Freund hat sie" : `${r.offers.length} Freunde haben sie`}
-                    </p>
-                  </div>
-                </div>
+                    </span>
+                  </span>
+                </button>
                 <ul className="space-y-1">
                   {r.offers.map((o) => {
                     const on = inDraft(o);
@@ -168,6 +175,7 @@ export function TradeWishesTab({
               </li>
             ))}
           </ul>
+          {zoom.viewer}
           {rows.length > limit && (
             <button type="button" onClick={() => setLimit((l) => l + PAGE)} className="btn-secondary w-full">
               Weitere {Math.min(PAGE, rows.length - limit)} zeigen

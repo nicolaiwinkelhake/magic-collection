@@ -1,5 +1,6 @@
 "use client";
 
+import { useCardViewer } from "@/components/ui/useCardViewer";
 import { CardViewToggle } from "@/components/ui/CardView";
 import { ActiveChips, FilterButton, FilterSection, FilterSheetFrame, Segmented, chipCls } from "@/components/ui/FilterKit";
 import { useEffect, useMemo, useState } from "react";
@@ -203,6 +204,7 @@ export function CommanderClient({
       if (localStorage.getItem("commander-view") === "list") setViewState("list");
     } catch {}
   }, []);
+  const zoom = useCardViewer();
   const setView = (v: "grid" | "list") => {
     setViewState(v);
     try {
@@ -335,9 +337,17 @@ export function CommanderClient({
         <div className="flex gap-2 shrink-0">
           {[c, c.partner].filter(Boolean).map((cmd) =>
             cmd!.image ? (
-              <Image key={cmd!.name} src={cmd!.image} alt={cmd!.name} width={146} height={204} className="rounded-lg" />
+              <button
+                key={cmd!.name}
+                type="button"
+                onClick={() => zoom.open([c, c.partner].flatMap((x) => (x ? [{ key: x.name, name: x.name, image_url: x.image }] : [])), cmd!.name)}
+                aria-label={`${cmd!.name} ansehen`}
+              >
+                <Image src={cmd!.image} alt={cmd!.name} width={146} height={204} className="rounded-lg" />
+              </button>
             ) : null
           )}
+          {zoom.viewer}
         </div>
         <div className="space-y-2 min-w-0">
           <h1 className="text-2xl font-semibold">

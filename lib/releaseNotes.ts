@@ -22,6 +22,24 @@ export type Release = {
 
 export const RELEASES: Release[] = [
   {
+    id: "2026-12-29g",
+    date: "2026-12-29",
+    title: "Karten überall groß ansehen",
+    items: [
+      {
+        icon: "🔍",
+        title: "Smart Match und Meine Wünsche",
+        text: "Tippe in den Trades auf Bild oder Name, um die Karte groß zu sehen und durch die Liste zu wischen. Das Häkchen wählt weiterhin nur aus.",
+        href: "/trades",
+      },
+      {
+        icon: "🃏",
+        title: "Auch an allen übrigen Stellen",
+        text: "Durchschnitts-Deck, Combo-Seite, Commander-Seite, Neues Deck, Testhand, Kartensuche und Scan-Stapel öffnen die Großansicht jetzt ebenfalls. Wo ein Tipp die Karte auswählt (Druckauswahl, Commander-Auswahl, Side Deck), gibt es dafür eine Lupe auf dem Bild. Im Scan-Stapel änderst du den Druck über „Druck ändern“.",
+      },
+    ],
+  },
+  {
     id: "2026-12-29f",
     date: "2026-12-29",
     title: "Deck-Check aufgeräumt",

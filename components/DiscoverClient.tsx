@@ -1,5 +1,6 @@
 "use client";
 
+import { useCardViewer } from "@/components/ui/useCardViewer";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import Image from "next/image";
@@ -583,6 +584,7 @@ type Buildable = {
 
 function NewDeck() {
   const [list, setList] = useState<Buildable[] | null>(null);
+  const zoom = useCardViewer();
   const [pending, setPending] = useState(0);
   const [error, setError] = useState<string | null>(null);
 
@@ -614,13 +616,16 @@ function NewDeck() {
       </p>
       {error && <p className="text-sm text-red-400">{error}</p>}
       {!list && !error && <Loading text="Werte deine Legenden aus …" />}
+      {zoom.viewer}
       {pending > 0 && <p className="text-xs text-indigo-300 animate-pulse">Analysiere weitere Commander … noch {pending}</p>}
       {list && list.length === 0 && pending === 0 && <Hint>Keine Legenden mit EDHREC-Statistik in deiner Sammlung gefunden.</Hint>}
       {list && list.length > 0 && (
         <ul className="grid gap-3 sm:grid-cols-2">
           {list.map((c) => (
             <li key={c.name} className="surface flex gap-3 p-3 min-w-0">
-              <Thumb src={c.image} alt={c.name} w={64} />
+              <button type="button" onClick={() => zoom.open(list.map((x) => ({ key: x.name, name: x.name, image_url: x.image })), c.name)} aria-label={`${c.name} ansehen`} className="press flex shrink-0 self-start">
+                <Thumb src={c.image} alt={c.name} w={64} />
+              </button>
               <div className="min-w-0 flex-1 space-y-1">
                 <div className="flex items-start justify-between gap-2">
                   <Link href={commanderHref(c.name)} className="font-semibold leading-tight hover:text-indigo-300">

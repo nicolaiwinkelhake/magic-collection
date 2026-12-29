@@ -5,6 +5,7 @@
 // andere Seite zuletzt geändert hat, Bilanz und beide Kartenlisten. Bis zur
 // Vereinbarung können beide Seiten Karten entfernen und hinzufügen – nur aus
 // echten Sammlungen; danach muss die andere Seite den neuen Stand annehmen.
+import { useCardViewer } from "@/components/ui/useCardViewer";
 import { useEffect, useMemo, useState } from "react";
 import Image from "next/image";
 import { formatDate, formatEur } from "@/lib/format";
@@ -108,6 +109,7 @@ export function TradeView({
   const [error, setError] = useState<string | null>(null);
   const [picker, setPicker] = useState<"give" | "receive" | null>(null);
   const [viewing, setViewing] = useState<number | null>(null);
+  const zoom = useCardViewer();
 
   // Sammlungen: für Auswahl, Deck-Warnungen, „Hast du schon“ und Wiederherstellen
   const live = stage !== "done" && stage !== "ended";
@@ -261,6 +263,11 @@ export function TradeView({
     const setBasket = mineSide ? setGive : setReceive;
     const declined = (trade?.declined_items ?? []).filter((i) => (i.from_user_id === me) === mineSide);
     const gone = partnerRemoved.filter((r) => (r.from_user_id === me) === mineSide);
+    // Entfernte und abgelehnte Karten: eigene Liste für die Großansicht
+    const crossedOut = [
+      ...gone.map((r, i) => ({ key: `g${i}`, name: r.name, image_url: r.image_url ?? null, foil: !!r.foil })),
+      ...declined.map((r, i) => ({ key: `d${i}`, name: r.name, image_url: r.image_url, foil: r.foil })),
+    ];
     const count = list.filter((i) => !(i.id && removed.has(i.id))).reduce((n, i) => n + i.quantity, 0) + basket.reduce((n, b) => n + b.qty, 0);
     const why = (n: string) => (!mineSide && wished(n) ? "★ Auf deiner Wunschliste" : null);
     const avail = (i: { scryfall_id?: string | null; foil?: boolean | null; from_user_id: string }) => {
@@ -423,7 +430,7 @@ export function TradeView({
             const can = !!entryFor(r);
             return (
               <li key={`g${idx}`} className="flex items-center gap-2 py-1.5 opacity-75">
-                <span className="min-w-0 flex-1 flex items-center gap-3 px-1 py-1">
+                <button type="button" onClick={() => zoom.open(crossedOut, `g${idx}`)} aria-label={`${r.name} ansehen`} className="min-w-0 flex-1 flex items-center gap-3 px-1 py-1 text-left">
                   <Thumb url={r.image_url ?? null} foil={!!r.foil} gray />
                   <span className="min-w-0 flex-1">
                     <span className="block text-sm line-through">
@@ -432,7 +439,7 @@ export function TradeView({
                     </span>
                     <span className="block text-xs text-zinc-400">von {p} entfernt</span>
                   </span>
-                </span>
+                </button>
                 {can && (
                   <button type="button" onClick={() => restore(r)} aria-label={`${r.name} wieder hinzufügen`} className="icon-btn shrink-0">
                     ↺
@@ -442,7 +449,8 @@ export function TradeView({
             );
           })}
           {declined.map((i, idx) => (
-            <li key={`d${idx}`} className="flex items-center gap-3 px-1 py-2 opacity-60">
+            <li key={`d${idx}`} className="opacity-60">
+              <button type="button" onClick={() => zoom.open(crossedOut, `d${idx}`)} aria-label={`${i.name} ansehen`} className="flex w-full items-center gap-3 px-1 py-2 text-left">
               <Thumb url={i.image_url} foil={i.foil} gray />
               <span className="min-w-0 flex-1">
                 <span className="block text-sm line-through">
@@ -451,6 +459,7 @@ export function TradeView({
                 </span>
                 <span className="block text-xs text-zinc-400">bei der Annahme abgelehnt</span>
               </span>
+              </button>
             </li>
           ))}
           {list.length === 0 && basket.length === 0 && gone.length === 0 && <li className="px-1 py-2 text-sm text-zinc-400">Noch nichts.</li>}
@@ -612,6 +621,7 @@ export function TradeView({
           onClose={() => setPicker(null)}
         />
       )}
+      {zoom.viewer}
       {viewing !== null && viewerCards[viewing] && (
         <CardViewer cards={viewerCards} index={viewing} onIndexChange={setViewing} onClose={() => setViewing(null)} />
       )}

@@ -1,5 +1,6 @@
 "use client";
 
+import { useCardViewer } from "@/components/ui/useCardViewer";
 import { useEffect, useRef, useState } from "react";
 import { catalogPrint, catalogSearch, type CatalogPrint } from "@/lib/catalogClient";
 import { parseSearchQuery } from "@/lib/cardSearchQuery";
@@ -33,6 +34,7 @@ export function CardSearch({
   const [results, setResults] = useState<CatalogPrint[]>([]);
   const [loading, setLoading] = useState(false);
   const seq = useRef(0);
+  const zoom = useCardViewer();
 
   useEffect(() => {
     const q = value.trim();
@@ -99,14 +101,17 @@ export function CardSearch({
       {results.length > 0 && (
         <ul className="surface divide-y divide-white/5 overflow-hidden" aria-label="Suchergebnisse">
           {results.map((m) => (
-            <li key={m.id} className="flex items-center gap-2 pr-2">
-              <button onClick={() => pick(m, false)} className="flex min-w-0 flex-1 items-center gap-3 px-3 py-2 text-left hover:bg-white/[0.04]">
+            <li key={m.id} className="flex items-center pr-2">
+              {/* Bild = Großansicht, Rest der Zeile = hinzufügen */}
+              <button type="button" onClick={() => zoom.open(results.map(viewerCard), m.id)} aria-label={`${m.name} ansehen`} className="shrink-0 py-2 pl-3">
                 {m.imageUrl ? (
                   // eslint-disable-next-line @next/next/no-img-element
                   <img src={m.imageUrl} alt="" className="w-9 h-[50px] shrink-0 rounded-[3px] object-cover bg-zinc-800" loading="lazy" />
                 ) : (
-                  <span className="w-9 h-[50px] shrink-0 rounded-[3px] bg-zinc-800" />
+                  <span className="w-9 h-[50px] shrink-0 rounded-[3px] block bg-zinc-800" />
                 )}
+              </button>
+              <button onClick={() => pick(m, false)} aria-label={`${m.name} hinzufügen`} className="mr-2 flex min-w-0 flex-1 items-center gap-3 px-3 py-2 text-left hover:bg-white/[0.04]">
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-sm font-medium">{m.name}</span>
                   {m.nameDe && m.nameDe !== m.name && <span className="block truncate text-xs text-zinc-500">{m.nameDe}</span>}
@@ -130,6 +135,7 @@ export function CardSearch({
           ))}
         </ul>
       )}
+      {zoom.viewer}
       {!tooShort && !loading && results.length === 0 && value.trim().length >= 3 && (
         <p className="text-xs text-zinc-500">Im Katalog nichts gefunden – „Hinzufügen“ sucht bei Scryfall.</p>
       )}
@@ -147,6 +153,18 @@ export function CardSearch({
     </div>
   );
 }
+
+const viewerCard = (m: CatalogPrint) => ({
+  key: m.id,
+  name: m.name,
+  name_de: m.nameDe !== m.name ? m.nameDe : null,
+  image_url: m.imageUrl,
+  type_line: m.typeLine,
+  set_code: m.set,
+  collector_number: m.collectorNumber,
+  price_eur: m.eur,
+  price_eur_foil: m.eurFoil,
+});
 
 /** Set-Symbol von Scryfall (hell eingefärbt); ohne Bild das Kürzel */
 function SetSymbol({ set }: { set: string }) {

@@ -1,5 +1,6 @@
 "use client";
 
+import { useCardViewer } from "@/components/ui/useCardViewer";
 import { useState } from "react";
 import Image from "next/image";
 import {
@@ -13,6 +14,7 @@ import {
 
 export function PlaytestClient({ cards }: { cards: PlaytestCard[] }) {
   const [game, setGame] = useState<GameState | null>(null);
+  const zoom = useCardViewer();
 
   function start() {
     setGame(newGame(cards));
@@ -108,9 +110,12 @@ export function PlaytestClient({ cards }: { cards: PlaytestCard[] }) {
 
           <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-7 gap-2">
             {game.hand.map((c, i) => (
-              <div
+              <button
+                type="button"
                 key={`${c.id}-${i}`}
-                className="rounded-md overflow-hidden bg-zinc-950 border border-zinc-800"
+                onClick={() => zoom.open(game.hand.map((x, j) => ({ key: `${x.id}-${j}`, name: x.name, image_url: x.image_url, type_line: x.type_line })), `${c.id}-${i}`)}
+                aria-label={`${c.name} ansehen`}
+                className="block rounded-md overflow-hidden bg-zinc-950 border border-zinc-800"
               >
                 {c.image_url ? (
                   <Image
@@ -125,9 +130,10 @@ export function PlaytestClient({ cards }: { cards: PlaytestCard[] }) {
                     {c.name}
                   </div>
                 )}
-              </div>
+              </button>
             ))}
           </div>
+          {zoom.viewer}
         </div>
       )}
     </div>
