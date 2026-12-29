@@ -8,12 +8,9 @@ type Result = {
   available: boolean;
   included: Combo[];
   almost: Array<Combo & { missing: string[]; missingOwned: number }>;
-  comparable: number;
-  staples: Array<{ name: string; decks: number; owned: number }>;
 };
 
-// Combos im Deck, "eine Karte fehlt" und Karten aus vergleichbaren Decks der
-// Gruppe – auf Klick geladen (externe API, kann ein paar Sekunden dauern).
+// Combos im Deck und "eine Karte fehlt" – auf Klick geladen (externe API, kann ein paar Sekunden dauern).
 export function DeckCombosPanel({ deckId }: { deckId: string }) {
   const router = useRouter();
   const [data, setData] = useState<Result | null>(null);
@@ -50,7 +47,7 @@ export function DeckCombosPanel({ deckId }: { deckId: string }) {
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between">
-        <h2 className="font-medium text-lg">Combos & Gruppenvergleich</h2>
+        <h2 className="font-medium text-lg">Combos</h2>
         <button
           onClick={load}
           disabled={loading}
@@ -98,29 +95,6 @@ export function DeckCombosPanel({ deckId }: { deckId: string }) {
               </ul>
             </section>
           )}
-
-          <section className="space-y-1">
-            <h3 className="font-medium">Häufig in vergleichbaren Decks eurer Gruppe</h3>
-            {data.comparable === 0 ? (
-              <p className="text-sm text-zinc-500">
-                Keine vergleichbaren Decks (gleicher Commander oder gleiche Farben) bei dir oder deinen Freunden.
-              </p>
-            ) : (
-              <ul className="text-sm space-y-1">
-                {data.staples.map((s) => (
-                  <li key={s.name} className="flex items-baseline gap-2">
-                    <span>{s.name}</span>
-                    <span className="text-zinc-500">
-                      in {s.decks} von {data.comparable} Decks
-                    </span>
-                    <button onClick={() => add(s.name, s.owned > 0)} className="text-indigo-400 hover:underline">
-                      {s.owned > 0 ? "+ Deck" : "+ Wunschliste"}
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </section>
         </>
       )}
     </div>
