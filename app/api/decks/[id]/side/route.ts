@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { getPrices, type ScryfallCard } from "@/lib/scryfall";
 import { resolveCards, ResolveUnavailableError } from "@/lib/resolveCards";
+import { deleteInChunks } from "@/lib/deleteInChunks";
 
 export const maxDuration = 60;
 
@@ -157,7 +158,9 @@ export async function DELETE(request: Request, { params }: { params: { id: strin
   const body = await request.json().catch(() => ({}));
   const list = ids(body.ids);
   if (!list.length) return NextResponse.json({ error: "Keine Karten angegeben" }, { status: 400 });
-  const { error } = await a.supabase.from("deck_side_cards").delete().in("id", list).eq("deck_id", params.id).eq("user_id", a.user.id);
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+  const { error } = await deleteInChunks(list, (chunk) =>
+    a.supabase.from("deck_side_cards").delete().in("id", chunk).eq("deck_id", params.id).eq("user_id", a.user.id),
+  );
+  if (error) return NextResponse.json({ error }, { status: 500 });
   return NextResponse.json({ ok: true });
 }

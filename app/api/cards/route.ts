@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { requireUser, unauthorized } from "@/lib/apiAuth";
 import { fetchCollectionWithRetry, getPrices } from "@/lib/scryfall";
 import { planMove, samePrintFamily } from "@/lib/cardMove";
+import { deleteInChunks } from "@/lib/deleteInChunks";
 
 // Menge/Foil/Zustand/Sprache/Druck einer Sammlungskarte ändern.
 export async function PATCH(request: Request) {
@@ -169,13 +170,11 @@ export async function DELETE(request: Request) {
     return NextResponse.json({ error: "Keine IDs angegeben" }, { status: 400 });
   }
 
-  const { error } = await supabase
-    .from("cards")
-    .delete()
-    .in("id", ids)
-    .eq("user_id", user.id);
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
-
-  await supabase.rpc("snapshot_collection_value");
-  return NextResponse.json({ deleted: ids.length });
+  const { done, error } = await deleteInChunks(ids, (chunk) =>
+    supabase.from("cards").delete().in("id", chunk).eq("user_id", user.id),
+  );
+  // Auch nach einem Abbruch mittendrin den Sammlungswert nachziehen
+  if (done > 0) await supabase.rpc("snapshot_collection_value");
+  if (error) return NextResponse.json({ error, deleted: done }, { status: 500 });
+  return NextResponse.json({ deleted: done });
 }

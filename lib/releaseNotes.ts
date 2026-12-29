@@ -22,7 +22,7 @@ export type Release = {
 
 export const RELEASES: Release[] = [
   {
-    id: "2026-12-29",
+    id: "2026-12-29b",
     date: "2026-12-29",
     title: "Decks: mehrere Formate",
     items: [
@@ -36,6 +36,19 @@ export const RELEASES: Release[] = [
         icon: "⚖️",
         title: "Regelprüfung je Format",
         text: "Der Check prüft Deckgröße, Commander, Kartenpool und Bannliste des gewählten Formats. In der Deck-Übersicht kannst du nach Format filtern.",
+      },
+    ],
+  },
+  {
+    id: "2026-12-29",
+    date: "2026-12-29",
+    title: "Viele Karten auf einmal löschen",
+    items: [
+      {
+        icon: "🗑",
+        title: "Löschen großer Auswahlen repariert",
+        text: "Waren mehrere hundert Karten ausgewählt, schlug das Entfernen aus der Sammlung fehl und alle Karten waren wieder da. Jetzt klappt es unabhängig von der Anzahl – genauso auf der Wunschliste, in Decks und beim Verkaufen.",
+        href: "/collection",
       },
     ],
   },

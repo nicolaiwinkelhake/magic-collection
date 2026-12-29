@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { fetchCardByName, getPrices, sleep } from "@/lib/scryfall";
 import { parseDeckList } from "@/lib/parseDeckList";
+import { deleteInChunks } from "@/lib/deleteInChunks";
 
 export async function POST(request: Request) {
   const supabase = createClient();
@@ -57,7 +58,7 @@ export async function DELETE(request: Request) {
   const body = await request.json().catch(() => ({}));
   const ids: string[] = Array.isArray(body.ids) ? body.ids : body.id ? [body.id] : [];
   if (!ids.length) return NextResponse.json({ error: "Keine Einträge angegeben" }, { status: 400 });
-  const { error } = await supabase.from("wishlist").delete().in("id", ids).eq("user_id", user.id);
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
-  return NextResponse.json({ ok: true, deleted: ids.length });
+  const { done, error } = await deleteInChunks(ids, (chunk) => supabase.from("wishlist").delete().in("id", chunk).eq("user_id", user.id));
+  if (error) return NextResponse.json({ error, deleted: done }, { status: 500 });
+  return NextResponse.json({ ok: true, deleted: done });
 }
