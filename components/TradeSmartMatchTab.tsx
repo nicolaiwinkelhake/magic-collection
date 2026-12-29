@@ -5,6 +5,7 @@
 // dessen Wunschliste, die du hast. Tauschkarten zuerst, nichts aus Decks oder Side Decks,
 // wertmäßig ausgeglichen vorausgewählt. „Als Trade öffnen“ öffnet die
 // Trade-Ansicht mit dieser Auswahl als neuen Trade.
+import { useCardViewer } from "@/components/ui/useCardViewer";
 import { useEffect, useMemo, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
@@ -187,6 +188,7 @@ function MatchList({
   onToggle: (key: string) => void;
 }) {
   const [all, setAll] = useState(false);
+  const zoom = useCardViewer();
   if (!list.length) return null;
   // Ausgewählte immer zeigen, sonst die ersten SHOW
   const shown = all ? list : list.filter((c, i) => i < SHOW || sel.has(c.key));
@@ -196,9 +198,17 @@ function MatchList({
       <h3 className={`text-sm font-semibold ${tone}`}>{title}</h3>
       <ul className="divide-y divide-white/5">
         {shown.map((c) => (
-          <li key={c.key}>
-            <label className="flex items-center gap-3 py-1.5 cursor-pointer">
-              <input type="checkbox" checked={sel.has(c.key)} onChange={() => onToggle(c.key)} className="h-5 w-5 shrink-0 accent-indigo-500" />
+          <li key={c.key} className="flex items-stretch">
+            {/* Häkchen wählt aus, Bild/Name öffnet die Großansicht */}
+            <label className="-ml-3 flex w-11 shrink-0 cursor-pointer items-center pl-3">
+              <input type="checkbox" checked={sel.has(c.key)} onChange={() => onToggle(c.key)} aria-label={`${c.card.name} auswählen`} className="h-5 w-5 shrink-0 accent-indigo-500" />
+            </label>
+            <button
+              type="button"
+              onClick={() => zoom.open(shown.map((x) => ({ ...x.card, key: x.key, quantity: undefined })), c.key)}
+              aria-label={`${c.card.name} ansehen`}
+              className="flex min-w-0 flex-1 items-center gap-3 rounded-lg py-1.5 text-left active:bg-white/5"
+            >
               <span className="relative shrink-0 w-9 h-[3.2rem] rounded-[4px] overflow-hidden bg-zinc-800">
                 {c.card.image_url && <Image src={c.card.image_url} alt="" width={36} height={50} className="w-full h-full object-cover" />}
                 {c.card.foil && <span className="absolute inset-0 bg-gradient-to-tr from-fuchsia-500/30 via-transparent to-cyan-300/30" aria-hidden />}
@@ -212,7 +222,7 @@ function MatchList({
                 {formatEur(c.value)}
                 {c.card.foil && <span className="block text-right text-[11px] font-normal text-fuchsia-300">Foil</span>}
               </span>
-            </label>
+            </button>
           </li>
         ))}
       </ul>
@@ -221,6 +231,7 @@ function MatchList({
           Alle {list.length} zeigen
         </button>
       )}
+      {zoom.viewer}
     </div>
   );
 }

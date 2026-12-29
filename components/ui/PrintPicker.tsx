@@ -1,5 +1,6 @@
 "use client";
 
+import { useCardViewer, ZoomButton } from "@/components/ui/useCardViewer";
 import { useEffect, useMemo, useRef, useState } from "react";
 import Image from "next/image";
 import { formatEur } from "@/lib/format";
@@ -32,6 +33,17 @@ type Raw = {
 };
 
 export type Print = ScanMatch & { releasedAt?: string; setType?: string | null };
+
+const viewerCard = (p: Print) => ({
+  key: p.id,
+  name: p.name,
+  image_url: p.imageUrl,
+  type_line: p.typeLine,
+  set_code: p.set,
+  collector_number: p.collectorNumber,
+  price_eur: p.eur,
+  price_eur_foil: p.eurFoil,
+});
 
 const MAX_PAGES = 6; // 6 × 175 Drucke
 
@@ -226,6 +238,7 @@ export function PrintPicker({
     return [...filtered].sort((a, b) => (a.id === currentId ? -1 : b.id === currentId ? 1 : 0));
   }, [prints, filter, currentId, reference, dist]);
 
+  const zoom = useCardViewer();
   const compared = Object.keys(dist).length;
   const toCompare = Math.min(prints?.length ?? 0, MAX_COMPARE);
 
@@ -244,6 +257,7 @@ export function PrintPicker({
         }`}
         onClick={(e) => e.stopPropagation()}
       >
+        {zoom.viewer}
         <div className="p-4 pb-3 space-y-3 border-b border-white/5">
           <div className="flex items-center justify-between gap-3">
             <div className="min-w-0">
@@ -312,12 +326,12 @@ export function PrintPicker({
               {shown.map((p, i) => {
                 const current = p.id === currentId;
                 return (
+                  <div key={p.id} className="relative">
                   <button
-                    key={p.id}
                     onClick={() => !current && onPick(p)}
                     disabled={busy}
                     aria-current={current || undefined}
-                    className={`text-left rounded-lg overflow-hidden border disabled:opacity-60 ${
+                    className={`flex flex-col w-full h-full text-left rounded-lg overflow-hidden border disabled:opacity-60 ${
                       current ? "border-emerald-400 ring-2 ring-emerald-500/50" : "border-white/10 hover:border-white/30"
                     }`}
                   >
@@ -326,7 +340,7 @@ export function PrintPicker({
                     ) : (
                       <div className="aspect-[63/88] bg-zinc-800" />
                     )}
-                    <span className="block px-1.5 py-1 text-[10px] leading-tight">
+                    <span className="block w-full px-1.5 py-1 text-[10px] leading-tight">
                       <span className="block truncate text-zinc-300">{p.setName}</span>
                       <span className="text-zinc-500 uppercase">
                         {p.set} #{p.collectorNumber}
@@ -342,6 +356,8 @@ export function PrintPicker({
                       )}
                     </span>
                   </button>
+                  {p.imageUrl && <ZoomButton name={`${p.name} – ${p.setName ?? p.set}`} onClick={() => zoom.open(shown.map(viewerCard), p.id)} />}
+                  </div>
                 );
               })}
             </div>

@@ -3,6 +3,7 @@
 // Sammlung (eigene oder geteilte des Partners) aus dem Trade-Fenster heraus
 // durchstöbern: Suche + Filter wie in der Sammlung, Antippen legt die Karte
 // direkt in den Trade, aus dem man kommt.
+import { useCardViewer, ZoomButton } from "@/components/ui/useCardViewer";
 import { useCallback, useMemo, useState } from "react";
 import Image from "next/image";
 import { Filters, type FilterState } from "@/components/Filters";
@@ -56,6 +57,7 @@ export function TradeCollectionBrowser({
   const [filters, setFilters] = useState<FilterState>({ ...DEFAULT_FILTERS, sort: "name" });
   const [limit, setLimit] = useState(PAGE);
   const [onlyWished, setOnlyWished] = useState(false);
+  const zoom = useCardViewer();
   const wished = useMemo(() => (cards && wishlistNames ? cards.filter((c) => wishlistNames.has(wishKey(c.name))) : []), [cards, wishlistNames]);
   const base = onlyWished ? wished : cards;
   const visible = useMemo(() => (base ? filterAndSortCards(base, filters) : []), [base, filters]);
@@ -116,7 +118,7 @@ export function TradeCollectionBrowser({
             const full = n >= c.quantity;
             const price = c.foil ? c.price_eur_foil ?? c.price_eur : c.price_eur ?? c.price_eur_foil;
             return (
-              <li key={c.id} className="min-w-0">
+              <li key={c.id} className="relative min-w-0">
                 <button
                   type="button"
                   onClick={() => {
@@ -152,10 +154,15 @@ export function TradeCollectionBrowser({
                     </span>
                   </span>
                 </button>
+                {/* unten links auf dem Bild – oben sitzen Tausch- und Anzahl-Marke */}
+                <span className="pointer-events-none absolute inset-x-0 top-0 aspect-[244/340]">
+                  <ZoomButton name={c.name} onClick={() => zoom.open(visible.slice(0, limit).map((x) => ({ ...x, key: x.id })), c.id)} className="pointer-events-auto bottom-0 right-0" />
+                </span>
               </li>
             );
           })}
         </ul>
+        {zoom.viewer}
         {visible.length > limit && (
           <button onClick={() => setLimit((l) => l + PAGE)} className="btn-secondary w-full">
             Mehr anzeigen ({visible.length - limit})

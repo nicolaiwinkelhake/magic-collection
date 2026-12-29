@@ -1,5 +1,6 @@
 "use client";
 
+import { ZoomButton } from "@/components/ui/useCardViewer";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
@@ -523,10 +524,10 @@ export function AIDeckGeneratorClient() {
               {!loadingCommanders && commanderOptions && commanderOptions.length > 0 && (
                 <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 lg:grid-cols-8 gap-3">
                   {commanderOptions.map((c) => (
+                    <div key={c.name} className="relative">
                     <button
-                      key={c.name}
                       onClick={() => setCommanderName(c.name)}
-                      className={`relative rounded-lg overflow-hidden border text-left transition ${
+                      className={`relative block w-full rounded-lg overflow-hidden border text-left transition ${
                         commanderName === c.name
                           ? "border-indigo-400 ring-2 ring-indigo-500/60"
                           : "border-zinc-800 hover:border-indigo-500"
@@ -545,6 +546,12 @@ export function AIDeckGeneratorClient() {
                         </span>
                       )}
                     </button>
+                    <ZoomButton
+                      name={c.name}
+                      onClick={() => setView({ cards: commanderOptions.map((x) => ({ key: x.name, name: x.name, image_url: x.imageUrl })), index: commanderOptions.indexOf(c) })}
+                      className="bottom-0 right-0"
+                    />
+                    </div>
                   ))}
                 </div>
               )}

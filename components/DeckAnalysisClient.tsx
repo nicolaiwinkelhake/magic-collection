@@ -1,5 +1,6 @@
 "use client";
 
+import { useCardViewer } from "@/components/ui/useCardViewer";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import type { CardRole } from "@/lib/cardRoles";
 import { roleTags } from "@/lib/roleTag";
@@ -72,6 +73,7 @@ function Help({ children }: { children: ReactNode }) {
 /** Deck-Check – sitzt im Deck unter dem Reiter „Check“. `onChanged` meldet, dass Karten ins Deck kamen. */
 export function DeckAnalysisClient({ id, onChanged }: { id: string; onChanged?: () => void }) {
   const [data, setData] = useState<Analysis | null>(null);
+  const zoom = useCardViewer();
   const [error, setError] = useState<string | null>(null);
   const [tab, setTab] = useState<StepTab>("tausche");
   const [theme, setTheme] = useState<string | null | undefined>(undefined);
@@ -399,6 +401,7 @@ export function DeckAnalysisClient({ id, onChanged }: { id: string; onChanged?: 
 
       {tab === "tausche" && (
         <section className="space-y-3" aria-label="Karten">
+          {zoom.viewer}
           <div className="flex flex-wrap items-center gap-1.5">
             {BUDGETS.map((b) => (
               <button key={b.key || "all"} onClick={() => chooseBudget(b.key)} aria-pressed={budget === b.key} className={`chip ${budget === b.key ? "chip-active" : ""}`}>
@@ -484,11 +487,18 @@ export function DeckAnalysisClient({ id, onChanged }: { id: string; onChanged?: 
               <ul className="mt-2 space-y-1.5">
                 {data.swaps.map((x) => (
                   <li key={x.out.name} className="flex items-center gap-2 rounded-xl bg-white/[0.04] px-2 py-1.5 min-w-0">
-                    <Thumb src={x.out.image} alt={x.out.name} w={28} />
-                    <span className="min-w-0 flex-1">
-                      <span className="block text-sm truncate">{x.out.name}</span>
-                      <span className="block text-xs text-zinc-500 truncate">{x.out.reason}</span>
-                    </span>
+                    <button
+                      type="button"
+                      onClick={() => zoom.open(data.swaps.map((y) => ({ key: y.out.name, name: y.out.name, image_url: y.out.image, type_line: y.out.typeLine })), x.out.name)}
+                      aria-label={`${x.out.name} ansehen`}
+                      className="press flex min-w-0 flex-1 items-center gap-2 text-left"
+                    >
+                      <Thumb src={x.out.image} alt="" w={28} />
+                      <span className="min-w-0 flex-1">
+                        <span className="block text-sm truncate">{x.out.name}</span>
+                        <span className="block text-xs text-zinc-500 truncate">{x.out.reason}</span>
+                      </span>
+                    </button>
                     <button onClick={() => setKeep(x.out.id, x.out.name, true)} disabled={!!busy || !x.out.id} className="hit relative btn-ghost h-8 px-2.5 text-xs">
                       Behalten
                     </button>

@@ -1,5 +1,6 @@
 "use client";
 
+import { useCardViewer } from "@/components/ui/useCardViewer";
 import { actionSheet, confirmDialog, showError, showToast } from "@/lib/dialogs";
 import { CardSearch } from "@/components/CardSearch";
 import { BASIC_LAND } from "@/lib/deckUsage";
@@ -179,6 +180,7 @@ export function DeckDetailClient({
   }, [tabKey, initialTab]);
   // Kartendetail zum Durchwischen: Deckliste bzw. Vorschläge einer Kategorie
   const [viewKey, setViewKey] = useState<string | null>(null);
+  const zoom = useCardViewer();
   // Druck einer Deckkarte ändern (Migration 017)
   const [printFor, setPrintFor] = useState<DeckCard | null>(null);
   const [printBusy, setPrintBusy] = useState(false);
@@ -761,6 +763,7 @@ export function DeckDetailClient({
 
   return (
     <main className="max-w-6xl mx-auto px-4 py-4 sm:py-8 space-y-4">
+      {zoom.viewer}
       {/* Kopfbereich: Commander-Artwork als Banner */}
       <header className="relative -mx-4 sm:mx-0 overflow-hidden sm:rounded-2xl border-y sm:border border-white/10 bg-zinc-900">
         {deck.commander_image_url && (
@@ -794,13 +797,20 @@ export function DeckDetailClient({
         </div>
         <div className="relative flex items-end gap-4 px-4 pb-4 pt-10 sm:pt-16">
           {deck.commander_image_url && (
-            <Image
-              src={deck.commander_image_url}
-              alt={deck.commander_name ?? ""}
-              width={96}
-              height={134}
-              className="hidden sm:block w-24 h-auto rounded-[6px] shadow-xl shadow-black/60 ring-1 ring-white/10"
-            />
+            <button
+              type="button"
+              onClick={() => zoom.open([{ key: "commander", name: deck.commander_name ?? deck.name, image_url: deck.commander_image_url }], "commander")}
+              aria-label={`${deck.commander_name ?? "Commander"} ansehen`}
+              className="hidden sm:block shrink-0"
+            >
+              <Image
+                src={deck.commander_image_url}
+                alt=""
+                width={96}
+                height={134}
+                className="w-24 h-auto rounded-[6px] shadow-xl shadow-black/60 ring-1 ring-white/10"
+              />
+            </button>
           )}
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">

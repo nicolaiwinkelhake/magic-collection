@@ -1,5 +1,6 @@
 "use client";
 
+import { useCardViewer } from "@/components/ui/useCardViewer";
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
@@ -53,6 +54,7 @@ export function ComboDetailClient({ id, deckId }: { id: string; deckId?: string 
   const [busy, setBusy] = useState<string | null>(null);
   const [note, setNote] = useState<{ text: string; bad: boolean } | null>(null);
   const [wished, setWished] = useState<Set<string>>(new Set());
+  const zoom = useCardViewer();
 
   const load = useCallback(async () => {
     const r = await getJson<ComboData>(`/api/discover/combo/${encodeURIComponent(id)}${deckId ? `?deck=${encodeURIComponent(deckId)}` : ""}`);
@@ -122,6 +124,7 @@ export function ComboDetailClient({ id, deckId }: { id: string; deckId?: string 
   return (
     <main className="page max-w-3xl">
       {back}
+      {zoom.viewer}
       <header className="surface-strong p-4 space-y-2">
         <h1 className="text-xl font-bold tracking-tight break-words">{data.cards.map((c) => c.name).join(" + ")}</h1>
         <div className="flex flex-wrap items-center gap-1.5">
@@ -140,12 +143,19 @@ export function ComboDetailClient({ id, deckId }: { id: string; deckId?: string 
         <ul className="grid grid-cols-3 gap-2">
           {data.cards.map((c) => (
             <li key={c.name} className="surface p-1.5 min-w-0 space-y-1">
-              {c.image ? (
-                <Image src={c.image} alt={c.name} width={244} height={340} className="w-full h-auto rounded-lg" />
-              ) : (
-                <div className="aspect-[488/680] rounded-lg bg-white/[0.04] grid place-items-center p-2 text-center text-xs text-zinc-400">{c.name}</div>
-              )}
-              <p className="text-xs font-medium truncate">{c.name}</p>
+              <button
+                type="button"
+                onClick={() => zoom.open(data.cards.map((x) => ({ key: x.name, name: x.name, image_url: x.image, type_line: x.typeLine, price_eur: x.eur })), c.name)}
+                aria-label={`${c.name} ansehen`}
+                className="block w-full space-y-1 text-left"
+              >
+                {c.image ? (
+                  <Image src={c.image} alt={c.name} width={244} height={340} className="w-full h-auto rounded-lg" />
+                ) : (
+                  <span className="aspect-[488/680] rounded-lg bg-white/[0.04] grid place-items-center p-2 text-center text-xs text-zinc-400">{c.name}</span>
+                )}
+                <span className="block text-xs font-medium truncate">{c.name}</span>
+              </button>
               <CardStatus card={c} />
             </li>
           ))}

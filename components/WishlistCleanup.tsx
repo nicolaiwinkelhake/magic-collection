@@ -2,6 +2,7 @@
 
 // Nach dem Hinzufügen zur Sammlung: Stehen dieselben Karten (auch in anderer
 // Version) auf der Wunschliste, fragen, ob sie dort entfernt werden sollen.
+import { useCardViewer } from "@/components/ui/useCardViewer";
 import { useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { selectAll } from "@/lib/supabase/selectAll";
@@ -17,6 +18,7 @@ export function WishlistCleanup({ names, onDone }: { names: string[]; onDone: ()
   const [checked, setChecked] = useState<Set<string>>(new Set());
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const zoom = useCardViewer();
 
   useEffect(() => {
     let cancelled = false;
@@ -84,14 +86,21 @@ export function WishlistCleanup({ names, onDone }: { names: string[]; onDone: ()
           {Array.from(groups.entries()).map(([name, rows]) => {
             const on = rows.every((r) => checked.has(r.id));
             return (
-              <li key={name}>
-                <button type="button" role="checkbox" aria-checked={on} onClick={() => toggle(rows)} className="w-full flex items-center gap-3 px-3 py-2.5 text-left hover:bg-white/5">
+              <li key={name} className="flex items-stretch hover:bg-white/5">
+                <button
+                  type="button"
+                  onClick={() => zoom.open(Array.from(groups.entries()).map(([n, r]) => ({ key: n, name: n, image_url: r[0].image_url })), name)}
+                  aria-label={`${name} ansehen`}
+                  className="shrink-0 py-2.5 pl-3"
+                >
                   {rows[0].image_url ? (
                     // eslint-disable-next-line @next/next/no-img-element
-                    <img src={rows[0].image_url} alt="" className="w-8 h-11 shrink-0 rounded object-cover bg-zinc-800" />
+                    <img src={rows[0].image_url} alt="" className="w-8 h-11 rounded object-cover bg-zinc-800" />
                   ) : (
-                    <span className="w-8 h-11 shrink-0 rounded bg-zinc-800" />
+                    <span className="block w-8 h-11 rounded bg-zinc-800" />
                   )}
+                </button>
+                <button type="button" role="checkbox" aria-checked={on} onClick={() => toggle(rows)} className="min-w-0 flex-1 flex items-center gap-3 px-3 py-2.5 text-left">
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-sm">{name}</span>
                     {rows.length > 1 && <span className="block text-xs text-zinc-500">{rows.length} Versionen auf der Wunschliste</span>}
@@ -109,6 +118,7 @@ export function WishlistCleanup({ names, onDone }: { names: string[]; onDone: ()
             );
           })}
         </ul>
+        {zoom.viewer}
         {error && <p className="text-sm text-red-400">{error}</p>}
         <div className="grid grid-cols-2 gap-2">
           <button type="button" onClick={onDone} className="btn-secondary">

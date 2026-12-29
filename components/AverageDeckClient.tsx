@@ -3,6 +3,7 @@
 // EDHREC-Durchschnitts-Deck in der App: typische 100-Karten-Liste eines
 // Commanders, abgeglichen mit der eigenen Sammlung – als Deck übernehmen,
 // fehlende Karten auf die Wunschliste setzen oder als Liste kopieren.
+import { useCardViewer } from "@/components/ui/useCardViewer";
 import { useEffect, useMemo, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
@@ -28,6 +29,7 @@ export function AverageDeckClient({ name, partner, initialSub }: { name: string;
   const [data, setData] = useState<AvgData | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [filter, setFilter] = useState<Filter>("all");
+  const zoom = useCardViewer();
   const [busy, setBusy] = useState<string | null>(null);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
 
@@ -120,8 +122,12 @@ export function AverageDeckClient({ name, partner, initialSub }: { name: string;
 
   const visible = (c: AvgCard) => (filter === "owned" ? c.owned >= c.qty : filter === "missing" ? missingQty(c) > 0 : true);
 
+  // Durchwischen durch die ganze (gefilterte) Liste
+  const viewerCards = all.filter(visible).map((c) => ({ key: c.name, name: c.name, image_url: c.image, type_line: c.typeLine, price_eur: c.eur, quantity: c.qty }));
+
   return (
     <main className="page max-w-3xl space-y-4">
+      {zoom.viewer}
       <Link href={commanderHref} className="text-sm text-zinc-400 hover:text-white">← {title}</Link>
       <header className="space-y-1">
         <h1 className="text-2xl font-semibold">Durchschnitts-Deck</h1>
@@ -202,7 +208,8 @@ export function AverageDeckClient({ name, partner, initialSub }: { name: string;
                   {cards.map((c) => {
                     const have = c.owned >= c.qty;
                     return (
-                      <li key={c.name} className="flex items-center gap-3 p-2">
+                      <li key={c.name}>
+                        <button type="button" onClick={() => zoom.open(viewerCards, c.name)} aria-label={`${c.name} ansehen`} className="flex w-full items-center gap-3 p-2 text-left hover:bg-white/5">
                         <span className="shrink-0 w-9 h-[50px] rounded overflow-hidden bg-white/5">
                           {c.image && <Image src={c.image} alt="" width={36} height={50} className="w-full h-full object-cover" />}
                         </span>
@@ -220,6 +227,7 @@ export function AverageDeckClient({ name, partner, initialSub }: { name: string;
                         <span className={`shrink-0 text-xs font-medium tabular-nums ${have ? "text-emerald-400" : c.owned > 0 ? "text-amber-300" : "text-zinc-500"}`}>
                           {have ? "✔ hast du" : c.owned > 0 ? `${c.owned}/${c.qty}` : "fehlt"}
                         </span>
+                        </button>
                       </li>
                     );
                   })}

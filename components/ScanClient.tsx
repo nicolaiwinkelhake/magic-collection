@@ -1,5 +1,6 @@
 "use client";
 
+import { useCardViewer } from "@/components/ui/useCardViewer";
 import { confirmDialog } from "@/lib/dialogs";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { WishlistCleanup } from "@/components/WishlistCleanup";
@@ -1074,6 +1075,7 @@ export function ScanClient({
 
   const totals = stackTotals(stack);
   const last = stack[0];
+  const zoom = useCardViewer();
   const targetLabel =
     prefs.target.kind === "collection"
       ? (() => {
@@ -1542,9 +1544,16 @@ export function ScanClient({
           <div className="bg-zinc-950 border-t border-white/10 px-3 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] space-y-3">
             {last ? (
               <div className="flex items-center gap-3">
-                <span className="relative shrink-0 w-11 h-[61px] rounded-[4px] overflow-hidden bg-zinc-800">
+                <button
+                  type="button"
+                  disabled={!last.imageUrl}
+                  onClick={() => zoom.open(viewable(stack), last.key)}
+                  aria-label={`${last.name} ansehen`}
+                  className="relative shrink-0 w-11 h-[61px] rounded-[4px] overflow-hidden bg-zinc-800"
+                >
                   {last.imageUrl && <Image src={last.imageUrl} alt="" width={44} height={61} className="w-full h-full object-cover" />}
-                </span>
+                </button>
+                {zoom.viewer}
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-sm font-medium">
                     {last.quantity > 1 && <span className="text-zinc-400">{last.quantity}× </span>}
@@ -1683,6 +1692,23 @@ function Toggle({ on, onClick, label }: { on: boolean; onClick: () => void; labe
   );
 }
 
+/** Stapel für die Großansicht (ohne noch ladende/nicht gefundene Karten) */
+const viewable = (stack: ScanItem[]) =>
+  stack
+    .filter((s) => s.imageUrl)
+    .map((s) => ({
+      key: s.key,
+      name: s.name,
+      image_url: s.imageUrl,
+      type_line: s.typeLine,
+      set_code: s.set,
+      collector_number: s.collectorNumber,
+      price_eur: s.eur,
+      price_eur_foil: s.eurFoil,
+      foil: s.foil,
+      quantity: s.quantity,
+    }));
+
 function StackList({
   stack,
   onQty,
@@ -1709,7 +1735,10 @@ function StackList({
   selected?: Set<string>;
   onToggle?: (key: string) => void;
 }) {
+  const zoom = useCardViewer();
   return (
+    <>
+    {zoom.viewer}
     <ul className="surface divide-y divide-white/5 overflow-hidden">
       {stack.map((s) => (
         <li
@@ -1723,15 +1752,18 @@ function StackList({
         >
           {selectMode && <SelectCheck selected={!!selected?.has(s.key)} className="shrink-0" />}
           <button
-            onClick={() => !s.pending && !s.failed && onPrints(s)}
+            onClick={() => zoom.open(viewable(stack), s.key)}
+            disabled={!s.imageUrl}
             className={`relative shrink-0 w-10 h-14 rounded-[4px] overflow-hidden bg-zinc-800 ${s.pending ? "animate-pulse" : ""}`}
-            aria-label={`Druck von ${s.name} ändern`}
+            aria-label={`${s.name} ansehen`}
           >
             {s.imageUrl && <Image src={s.imageUrl} alt="" width={40} height={56} className="w-full h-full object-cover" />}
             {s.foil && <span className="absolute inset-0 bg-gradient-to-tr from-fuchsia-500/30 via-transparent to-cyan-300/30" aria-hidden />}
           </button>
           <div className="min-w-0 flex-1">
-            <p className="truncate text-sm font-medium">{s.name}</p>
+            <button type="button" onClick={() => zoom.open(viewable(stack), s.key)} disabled={!s.imageUrl} className="block max-w-full truncate text-left text-sm font-medium">
+              {s.name}
+            </button>
             {s.pending ? (
               <p className="text-xs text-indigo-300 animate-pulse">Lade Druck &amp; Preis …</p>
             ) : s.failed ? (
@@ -1791,5 +1823,6 @@ function StackList({
         </li>
       ))}
     </ul>
+    </>
   );
 }
