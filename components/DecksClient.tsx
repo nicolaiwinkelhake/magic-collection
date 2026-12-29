@@ -6,7 +6,8 @@ import Link from "next/link";
 import Image from "next/image";
 import type { Deck } from "@/lib/deckTypes";
 import { ColorIdentity, ManaPip } from "@/components/ui/Mana";
-import { DECK_SORTS, filterSortDecks, groupDecksByColors, type DeckSort, type DeckStats } from "@/lib/deckOverview";
+import { DECK_FORMATS, deckFormat, type DeckFormatKey } from "@/lib/deckFormats";
+import { DECK_SORTS, filterSortDecks, groupDecksByColors, usedFormats, type DeckSort, type DeckStats } from "@/lib/deckOverview";
 import { formatEur } from "@/lib/format";
 import { PageHeader } from "@/components/ui/PageHeader";
 
@@ -28,6 +29,7 @@ export function DecksClient({
   const router = useRouter();
   const [query, setQuery] = useState("");
   const [colors, setColors] = useState<string[]>([]);
+  const [format, setFormat] = useState<DeckFormatKey | null>(null);
   const [sort, setSortState] = useState<DeckSort>("new");
   // Ansicht: alle Decks oder Ordner je Farbkombination (Dimir, Esper …)
   const [view, setViewState] = useState<"list" | "folders">("list");
@@ -63,7 +65,8 @@ export function DecksClient({
       window.localStorage.setItem("decks-sort", v);
     } catch {}
   };
-  const shown = useMemo(() => filterSortDecks(initialDecks, stats, { query, colors, sort }), [initialDecks, stats, query, colors, sort]);
+  const shown = useMemo(() => filterSortDecks(initialDecks, stats, { query, colors, format, sort }), [initialDecks, stats, query, colors, format, sort]);
+  const formats = useMemo(() => usedFormats(initialDecks), [initialDecks]);
   const folders = useMemo(() => groupDecksByColors(shown, stats), [shown, stats]);
   const totals = useMemo(
     () =>
@@ -73,10 +76,11 @@ export function DecksClient({
       ),
     [initialDecks, stats],
   );
-  const filtered = query.trim() !== "" || colors.length > 0;
+  const filtered = query.trim() !== "" || colors.length > 0 || format !== null;
   const toggleColor = (c: string) =>
     setColors((list) => (c === "C" ? (list.includes("C") ? [] : ["C"]) : list.includes(c) ? list.filter((x) => x !== c) : [...list.filter((x) => x !== "C"), c]));
   const [name, setName] = useState("");
+  const [newFormat, setNewFormat] = useState<DeckFormatKey>("commander");
   const [commanderName, setCommanderName] = useState("");
   const [partnerName, setPartnerName] = useState("");
   const [loading, setLoading] = useState(false);
@@ -93,7 +97,7 @@ export function DecksClient({
     const res = await fetch("/api/decks", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ name, commanderName, partnerName: partnerName.trim() || undefined, isTest: test || undefined, commanderToCollection: test ? cmdrOwned : undefined }),
+      body: JSON.stringify({ name, format: newFormat, commanderName, partnerName: partnerName.trim() || undefined, isTest: test || undefined, commanderToCollection: test ? cmdrOwned : undefined }),
     });
 
     const data = await res.json();
@@ -144,6 +148,21 @@ export function DecksClient({
               required
               className="h-11 rounded-xl bg-white/5 border border-white/10 px-3 outline-none focus:border-indigo-400/70"
             />
+            <label className="relative">
+              <span className="sr-only">Format</span>
+              <select
+                value={newFormat}
+                onChange={(e) => setNewFormat(e.target.value as DeckFormatKey)}
+                className="input appearance-none pr-8"
+              >
+                {DECK_FORMATS.map((f) => (
+                  <option key={f.key} value={f.key}>
+                    {f.label}
+                  </option>
+                ))}
+              </select>
+              <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs text-zinc-500" aria-hidden>▼</span>
+            </label>
             <input
               placeholder="Commander (exakter Kartenname)"
               aria-label="Commander"
@@ -178,6 +197,9 @@ export function DecksClient({
               {loading ? "Erstelle..." : test ? "Testdeck anlegen" : "Deck anlegen"}
             </button>
           </div>
+          <p className="text-xs text-zinc-500">
+            {deckFormat(newFormat).label}: {deckFormat(newFormat).hint}.
+          </p>
           {error && <p className="text-red-400 text-sm">{error}</p>}
         </form>
       )}
@@ -234,6 +256,21 @@ export function DecksClient({
                 <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs text-zinc-500" aria-hidden>▼</span>
               </label>
             </div>
+            {formats.length > 1 && (
+              <div className="flex flex-wrap gap-1.5" role="group" aria-label="Nach Format filtern">
+                {formats.map(({ format: f, count }) => (
+                  <button
+                    key={f.key}
+                    type="button"
+                    onClick={() => setFormat(format === f.key ? null : f.key)}
+                    aria-pressed={format === f.key}
+                    className={`chip ${format === f.key ? "chip-active" : ""}`}
+                  >
+                    {f.label} <span className="opacity-60 tabular-nums">{count}</span>
+                  </button>
+                ))}
+              </div>
+            )}
             <div className="flex items-center gap-1.5 flex-wrap" role="group" aria-label="Nach Farben filtern">
               {COLORS.map((c) => {
                 const on = colors.includes(c);
@@ -257,6 +294,7 @@ export function DecksClient({
                   onClick={() => {
                     setQuery("");
                     setColors([]);
+                    setFormat(null);
                   }}
                   className="ml-auto h-10 px-2 text-sm text-indigo-300 hover:underline"
                 >
@@ -319,6 +357,7 @@ function DeckGrid({ decks, stats }: { decks: Deck[]; stats: Record<string, DeckS
 }
 
 function DeckTile({ deck, st }: { deck: Deck; st?: DeckStats }) {
+  const format = deckFormat(deck.format);
   return (
     <Link
       href={`/decks/${deck.id}`}
@@ -334,6 +373,9 @@ function DeckTile({ deck, st }: { deck: Deck; st?: DeckStats }) {
         />
       )}
       <div className="absolute inset-0 bg-gradient-to-t from-black/95 via-black/50 to-black/0" aria-hidden />
+      {format.key !== "commander" && (
+        <span className="absolute top-3 left-3 rounded-full bg-black/70 px-2.5 py-1 text-xs font-medium text-zinc-200">{format.label}</span>
+      )}
       <div className="absolute top-3 right-3 rounded-full bg-black/70 px-1.5 py-1">
         <ColorIdentity colors={deck.color_identity} />
       </div>
@@ -345,8 +387,8 @@ function DeckTile({ deck, st }: { deck: Deck; st?: DeckStats }) {
         </p>
         {st && (
           <p className="mt-1 flex items-center gap-x-2 gap-y-1 flex-wrap text-xs tabular-nums">
-            <span className={st.cards === 100 ? "text-zinc-300" : "text-amber-300"} title={st.cards === 100 ? "Deck vollständig" : "Ein Commander-Deck hat 100 Karten"}>
-              {st.cards}/100 Karten
+            <span className={st.cards === format.size ? "text-zinc-300" : "text-amber-300"} title={st.cards === format.size ? "Deck vollständig" : `Ein ${format.label}-Deck hat ${format.size} Karten`}>
+              {st.cards}/{format.size} Karten
             </span>
             <span className="text-emerald-400 font-medium">{formatEur(st.value)}</span>
             {st.missing > 0 && (

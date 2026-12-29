@@ -1,5 +1,6 @@
 // Kennzahlen, Suche und Sortierung für die Deck-Übersicht (/decks, /testdecks).
 import type { Deck } from "@/lib/deckTypes";
+import { DECK_FORMATS, deckFormat, type DeckFormat, type DeckFormatKey } from "@/lib/deckFormats";
 
 export type DeckCardLite = {
   deck_id: string;
@@ -70,16 +71,22 @@ export const DECK_SORTS: { key: DeckSort; label: string }[] = [
 
 const EMPTY: DeckStats = { cards: 0, value: 0, missing: 0 };
 
-/** Suche (Deckname, Commander, Partner) + Farbfilter (Deck muss alle Farben enthalten) + Sortierung. */
+/** Formate, die in der Liste vorkommen, mit Anzahl (für die Filter-Chips). */
+export function usedFormats(decks: Deck[]): { format: DeckFormat; count: number }[] {
+  return DECK_FORMATS.map((format) => ({ format, count: decks.filter((d) => deckFormat(d.format).key === format.key).length })).filter((f) => f.count > 0);
+}
+
+/** Suche (Deckname, Commander, Partner) + Format + Farbfilter (Deck muss alle Farben enthalten) + Sortierung. */
 export function filterSortDecks(
   decks: Deck[],
   stats: Record<string, DeckStats>,
-  opts: { query?: string; colors?: string[]; sort?: DeckSort },
+  opts: { query?: string; colors?: string[]; format?: DeckFormatKey | null; sort?: DeckSort },
 ): Deck[] {
   const q = (opts.query ?? "").trim().toLowerCase();
   const colors = opts.colors ?? [];
   const list = decks.filter((d) => {
     if (q && ![d.name, d.commander_name, d.partner_name].some((s) => s?.toLowerCase().includes(q))) return false;
+    if (opts.format && deckFormat(d.format).key !== opts.format) return false;
     if (colors.length) {
       const ci = d.color_identity ?? [];
       if (colors.includes("C") ? ci.length > 0 : !colors.every((c) => ci.includes(c))) return false;

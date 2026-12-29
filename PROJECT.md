@@ -91,7 +91,8 @@ supabase/
 - **friend_invites**: Einmal-Einladungscodes (14 Tage); `create_friend_invite()`,
   `redeem_friend_invite()` → Freundschaft beidseitig bestätigt. `find_user_by_email`
   findet nur noch bestehende Freunde (keine E-Mail-Enumeration mehr).
-- **decks** / **deck_cards**: Commander-Decks und ihre Karten.
+- **decks** / **deck_cards**: Decks mit Commander und ihre Karten.
+- **decks.format** (Migration 072): Format, Schlüssel wie bei Scryfall (`commander` Standard, `brawl`, `standardbrawl`, `paupercommander`, `duel`; per Check-Constraint begrenzt). Größe, Bezeichnung und ob EDHREC-Daten passen: `lib/deckFormats.ts`. Neues Format = dort eintragen + Constraint erweitern.
 - **deck_side_cards** (Migration 059): Side Deck je Deck, gleiche Kartenspalten wie `deck_cards` (ohne Commander).
 - **decks.is_test** (Migration 060): Testdeck-Kennzeichen (Wert zählt dort nur Karten aus der Sammlung); `/decks` zeigt nur `false`, `/testdecks` nur `true`. RPC `shared_deck_usage(p_owner)` (security definer) liefert Deck-/Side-/Testdeck-Belegung des Besitzers selbst oder eines Freundes mit Freigabe (`collection_shares`) – nur Name, Druck, Foil, Deckname.
   Zählt nicht zu Anzahl/Analyse/Legalität/Deckwert. Verschieben atomar per RPC `move_deck_cards(p_deck, p_ids, p_to)`.
@@ -308,6 +309,10 @@ pro Deck (nach Farbidentität und schwächsten Kategorien). Dazu Unit-Tests
 
 ## Backlog / offen
 
+- **Deck-Formate** (Nutzerwunsch vom 29.12.2026): ✓ 1 Commander-Varianten · 2 60-Karten-Formate
+  (Standard, Pioneer, Modern, Legacy, Vintage, Pauper): Decks ohne Commander, bis zu 4 Kopien mit
+  Mengenauswahl, Sideboard mit 15 Karten; Commander-Funktionen dort ausblenden · 3 danach passende
+  Gegenstücke (Kartenvorschläge und KI-Decks je Format).
 - **Katalog: fehlende Versionen** (z. B. Tormods Krypta „The Dark Italian“) – prüfen.
 - **Trades neu** (Mock-ups/Prototyp vom 15.12.2026, Claude-Leinwand „Trades – Mock-ups“):
   ✓ 1 Trade-Ansicht (`TradeView`) · ✓ 2 Reiter „Meine Wünsche“ (von der Wunschliste aus
@@ -322,12 +327,12 @@ pro Deck (nach Farbidentität und schwächsten Kategorien). Dazu Unit-Tests
 ### Bewusst nicht geplant
 - Native iOS-/Android-App (Apple-Entwicklerkonto 99 €/Jahr) – PWA mit Web-Push reicht.
 - Prozent-Gewinn im Katalog (bräuchte täglichen Preisverlauf für ~100 000 Drucke).
-- Mengen in Decks: es wird nur Commander gespielt (Singleton).
 - Wunschlisten-Frage bei angenommenen Trades.
 - Binder-Ansicht (Sammelalbum 3×3) – gebaut, auf Wunsch wieder entfernt (Revert von PR #140).
 
 ## Änderungsprotokoll (neueste zuerst)
 
+- **2026-12-29** Deck-Formate, Teil 1 (Nutzerwunsch): Format je Deck beim Anlegen und unter „Bearbeiten“ (Migration 072 angewendet, rückwärtskompatibel). `checkDeckLegality` (`lib/commanderLegality.ts`) prüft Größe, Commander, Singleton, Farbidentität, Bannliste und Kartenpool je Format; Kartenstatus über `POST /api/legality/cards` (Scryfall `legalities`), Commander weiter nur über die gecachte Bannliste (Vorschau-Karten sind dort sonst `not_legal`). Merke: Scryfalls `restricted` heißt bei Duel Commander „als Commander verboten“; Pauper Commander führt Uncommon-Commander als `not_legal`, deshalb eigene Suche nach einem Uncommon-Druck. Solange der Kartenpool fehlt, steht im Abzeichen „Wird geprüft …“ bzw. „Bannliste ungeprüft“ statt „legal“. Bracket und Salt nur bei Commander, EDHREC-Check nicht bei Standard Brawl/Pauper Commander (`edhrec` in `lib/deckFormats.ts`). Richtwerte und Vorschläge richten sich nach Größe und Format. Übersicht: Format-Chips als Filter, Format auf der Kachel. Geprüft bei 360/390 px.
 - **2026-12-26** Fix Testdeck-Wert (Nutzerwunsch): In Testdecks zählt eine Karte nur zum Wert, wenn sie (nach Name, wie bei „fehlt“) in der Sammlung liegt – auch der Commander. Gilt für Übersicht/Farb-Ordner (`deckStats`), Deckseite (`deckCardsValue`) und den nächtlichen Schnappschuss in `deck_value_history` (`deckSnapshotValues` im Preis-Cron), alles über `countsForValue` in `lib/deckOverview.ts`. Normale Decks unverändert; der Sammlungswert (`collection_value_history`) zählte Testdecks nie mit. Keine Migration; die gespeicherten Tageswerte der Testdecks bis 26.12. per Daten-Fix aus `card_price_history` umgerechnet (35 Einträge in 5 Decks; Kartenbestand nach `cards.created_at`, daher Näherung – ein am 23.12. neu importiertes Deck rechnet davor mit der heutigen Liste). Die von der App nicht genutzte RPC `snapshot_deck_value` rechnet weiter mit allen Karten.
 - **2026-12-26** Fix Deck-Check warf doppelseitige Karten raus (gemeldet: Kessig Naturalist im Tovolar-Deck, bei EDHREC in 91 % der Decks): EDHREC führt sie nur mit der Vorderseite, unsere Decks/Sammlungen als „A // B“, verglichen wurde exakt. `alignNames` (`lib/edhrecNames.ts`) bringt EDHREC-Listen auf die Schreibweise aus Deck → Sammlung → Freunde; genutzt in allen `/api/discover`-Routen mit EDHREC-Daten (Deck-Check, Übersicht, Freunde, Combo, Zusammenspiel, Neues Deck bauen). `loadCardInfo` fragt Scryfall jetzt nach der Vorderseite (`/cards/collection` findet „A // B“ nicht). `loadSalt` findet Salt-Werte jetzt auch über die Vorderseite. Merke: EDHREC-Namen nie direkt mit Kartennamen aus der DB vergleichen. Betroffen waren 81 Karten in 33 Decks; keine Migration.
 - **2026-12-26** Deck-Übersicht (/decks, /testdecks): Umschalter „Alle Decks“ · „Farb-Ordner“ (Nutzerwunsch, ähnlich ManaBox). Ordner entstehen automatisch aus der Farbidentität (`groupDecksByColors` in `lib/deckOverview.ts`: Mono-Farben, Gilden, Shards/Wedges, „Ohne <Farbe>“, Fünffarbig, Farblos), mit Deckzahl und Gesamtwert; auf-/zuklappbar, bei Suche/Farbfilter alle offen. Keine Migration: Ansicht (`decks-view`) und offene Ordner (`decks-folders-open`/`testdecks-folders-open`) merkt sich das Gerät in `localStorage`. Geprüft bei 360/390 px.

@@ -9,6 +9,8 @@ export type Deck = {
   created_at: string;
   /** Testdeck (Migration 060): eigener Menüpunkt, Markierung "Test Deck XY" */
   is_test?: boolean | null;
+  /** Format (Migration 072), Schlüssel siehe lib/deckFormats.ts */
+  format?: string | null;
 };
 
 export type DeckCard = {

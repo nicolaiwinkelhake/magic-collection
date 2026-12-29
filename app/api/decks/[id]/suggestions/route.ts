@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { fetchSuggestions, sleep } from "@/lib/scryfall";
 import { weakCategories } from "@/lib/deckAnalysis";
+import { deckFormat } from "@/lib/deckFormats";
 import type { CardRole } from "@/lib/cardRoles";
 import {
   buildSuggestionUrl,
@@ -21,7 +22,7 @@ export async function GET(
 
   const { data: deck } = await supabase
     .from("decks")
-    .select("id, color_identity")
+    .select("id, color_identity, format")
     .eq("id", params.id)
     .eq("user_id", user.id)
     .single();
@@ -32,6 +33,7 @@ export async function GET(
     .select("name, type_line, oracle_text, cmc, colors, is_commander")
     .eq("deck_id", params.id);
 
+  const format = deckFormat(deck.format);
   const cards = deckCards ?? [];
   const excludeNames = cards.map((c) => c.name);
 
@@ -52,7 +54,8 @@ export async function GET(
       colors: c.colors,
       is_commander: c.is_commander,
     })),
-    roles
+    roles,
+    format.size
   ).slice(0, 3);
 
   const rawResult: Array<{
@@ -62,7 +65,7 @@ export async function GET(
   }> = [];
 
   for (const category of weak) {
-    const url = buildSuggestionUrl(category, deck.color_identity ?? []);
+    const url = buildSuggestionUrl(category, deck.color_identity ?? [], format.key);
     const suggestions = await fetchSuggestions(url, excludeNames, 6);
     rawResult.push({ category, label: CATEGORY_LABEL[category], cards: suggestions });
     await sleep(120); // Scryfall-freundliches Tempo

@@ -111,6 +111,16 @@ export const ROLE_TARGETS: Partial<Record<CardRole | "lands", { min: number; tar
   wipe: { min: 1, target: 3 },
 };
 
+// 60-Karten-Decks (Standard Brawl): gleiche Anteile, etwas mehr Länder.
+const ROLE_TARGETS_60: typeof ROLE_TARGETS = {
+  lands: { min: 22, target: 24 },
+  ramp: { min: 5, target: 6 },
+  draw: { min: 5, target: 6 },
+  removal: { min: 4, target: 5 },
+  wipe: { min: 1, target: 2 },
+};
+export const roleTargets = (deckSize: number) => (deckSize === 60 ? ROLE_TARGETS_60 : ROLE_TARGETS);
+
 export function isLand(card: { type_line: string | null }): boolean {
   // Rückseiten zählen nicht: "Instant // Land" (MDFC) bleibt ein Zauber.
   const front = (card.type_line ?? "").split(" // ")[0].toLowerCase();

@@ -22,6 +22,24 @@ export type Release = {
 
 export const RELEASES: Release[] = [
   {
+    id: "2026-12-29",
+    date: "2026-12-29",
+    title: "Decks: mehrere Formate",
+    items: [
+      {
+        icon: "🎴",
+        title: "Neue Formate für deine Decks",
+        text: "Beim Anlegen wählst du jetzt das Format: Commander, Brawl, Standard Brawl, Pauper Commander oder Duel Commander. Bei bestehenden Decks änderst du es unter „Bearbeiten“.",
+        href: "/decks",
+      },
+      {
+        icon: "⚖️",
+        title: "Regelprüfung je Format",
+        text: "Der Check prüft Deckgröße, Commander, Kartenpool und Bannliste des gewählten Formats. In der Deck-Übersicht kannst du nach Format filtern.",
+      },
+    ],
+  },
+  {
     id: "2026-12-26c",
     date: "2026-12-26",
     title: "Testdecks: Wert nur für eigene Karten",

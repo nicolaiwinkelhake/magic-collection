@@ -1,10 +1,11 @@
-// Commander-Legalität eines Decks (rein, getestet). Geprüft werden die
-// offiziellen Deckbau-Regeln: genau 100 Karten inkl. Commander, gültige(r)
+// Legalität eines Decks mit Commander (rein, getestet) – für alle Formate aus
+// lib/deckFormats.ts. Geprüft werden: genaue Deckgröße inkl. Commander, gültige(r)
 // Commander (auch Partner-Paare und Background), jede Karte nur einmal
 // (außer Standardländern und Karten mit eigener Ausnahme), Farbidentität
-// und die Bannliste.
+// und der Kartenpool samt Bannliste.
 
 import { unionIdentity, withinIdentity } from "@/lib/colorIdentity";
+import { deckFormat, type DeckFormatKey } from "@/lib/deckFormats";
 
 export type LegalityCard = {
   name: string;
@@ -16,7 +17,7 @@ export type LegalityCard = {
 };
 
 export type LegalityCheck = {
-  key: "size" | "commander" | "singleton" | "identity" | "banned";
+  key: "size" | "commander" | "singleton" | "identity" | "banned" | "pool";
   label: string;
   ok: boolean;
   /** kurze Erklärung, was nicht passt (oder dass es passt) */
@@ -24,6 +25,9 @@ export type LegalityCheck = {
   /** betroffene Karten */
   cards?: string[];
 };
+
+/** Status je Kartenname im Format; fehlende Namen gelten als erlaubt. */
+export type CardPool = Map<string, string>;
 
 export type LegalityResult = { legal: boolean; checks: LegalityCheck[] };
 
@@ -52,7 +56,10 @@ const isBackground = (c: LegalityCard) => /\bLegendary\b/.test(front(c.type_line
 const canBeCommanderText = (c: LegalityCard) => /can be your commander/i.test(text(c));
 
 /** Kann die Karte allein Commander sein? */
-export function canBeCommander(c: LegalityCard): boolean {
+export function canBeCommander(c: LegalityCard, format: DeckFormatKey = "commander"): boolean {
+  // Pauper Commander: jede Kreatur, auch nicht legendär (Seltenheit prüft der Kartenpool)
+  if (format === "paupercommander" && /\bCreature\b/.test(front(c.type_line))) return true;
+  if ((format === "brawl" || format === "standardbrawl") && /\bLegendary\b.*\bPlaneswalker\b/.test(front(c.type_line))) return true;
   return isLegendaryCreature(c) || canBeCommanderText(c);
 }
 
@@ -81,7 +88,7 @@ export function validPair(a: LegalityCard, b: LegalityCard): boolean {
   return false;
 }
 
-function commanderCheck(commanders: LegalityCard[]): LegalityCheck {
+function commanderCheck(commanders: LegalityCard[], format: DeckFormatKey): LegalityCheck {
   const base = { key: "commander" as const, label: "Commander" };
   if (commanders.length === 0) return { ...base, ok: false, detail: "Kein Commander festgelegt." };
   if (commanders.length > 2) {
@@ -89,39 +96,40 @@ function commanderCheck(commanders: LegalityCard[]): LegalityCheck {
   }
   if (commanders.length === 1) {
     const [c] = commanders;
-    return canBeCommander(c)
+    return canBeCommander(c, format)
       ? { ...base, ok: true, detail: `${c.name} darf Commander sein.` }
-      : { ...base, ok: false, detail: `${c.name} ist keine legendäre Kreatur und darf nicht Commander sein.`, cards: [c.name] };
+      : { ...base, ok: false, detail: `${c.name} ist keine ${format === "paupercommander" ? "Kreatur" : "legendäre Kreatur"} und darf nicht Commander sein.`, cards: [c.name] };
   }
   const [a, b] = commanders;
   if (!validPair(a, b)) {
     return { ...base, ok: false, detail: "Zwei Commander gehen nur mit Partner, „Partner with“, „Friends forever“, Background oder Doctor's companion.", cards: [a.name, b.name] };
   }
   // Background ist selbst keine Kreatur, darf aber als Partner dabei sein
-  const bad = commanders.filter((c) => !canBeCommander(c) && !isBackground(c));
+  const bad = commanders.filter((c) => !canBeCommander(c, format) && !isBackground(c));
   return bad.length
     ? { ...base, ok: false, detail: `${bad.map((c) => c.name).join(", ")} darf nicht Commander sein.`, cards: bad.map((c) => c.name) }
     : { ...base, ok: true, detail: `${a.name} und ${b.name} dürfen zusammen Commander sein.` };
 }
 
-export function checkCommanderLegality(cards: LegalityCard[], banned: Set<string> | null): LegalityResult {
+export function checkDeckLegality(cards: LegalityCard[], pool: CardPool | null, format: DeckFormatKey = "commander"): LegalityResult {
+  const { size, label } = deckFormat(format);
   const commanders = cards.filter((c) => c.is_commander);
   const checks: LegalityCheck[] = [];
 
   // 1) Deckgröße
   checks.push(
-    cards.length === 100
-      ? { key: "size", label: "100 Karten", ok: true, detail: "Genau 100 Karten inklusive Commander." }
+    cards.length === size
+      ? { key: "size", label: `${size} Karten`, ok: true, detail: `Genau ${size} Karten inklusive Commander.` }
       : {
           key: "size",
-          label: "100 Karten",
+          label: `${size} Karten`,
           ok: false,
-          detail: cards.length < 100 ? `${cards.length} Karten – es fehlen ${100 - cards.length}.` : `${cards.length} Karten – ${cards.length - 100} zu viel.`,
+          detail: cards.length < size ? `${cards.length} Karten – es fehlen ${size - cards.length}.` : `${cards.length} Karten – ${cards.length - size} zu viel.`,
         },
   );
 
   // 2) Commander
-  checks.push(commanderCheck(commanders));
+  checks.push(commanderCheck(commanders, format));
 
   // 3) Jede Karte nur einmal
   const counts = new Map<string, { n: number; card: LegalityCard }>();
@@ -138,23 +146,40 @@ export function checkCommanderLegality(cards: LegalityCard[], banned: Set<string
 
   // 4) Farbidentität
   const identity = unionIdentity(commanders.map((c) => c.color_identity ?? c.colors ?? []));
-  const outside = commanders.length
+  let outside = commanders.length
     ? cards.filter((c) => !c.is_commander && !withinIdentity(c.color_identity ?? c.colors ?? [], identity))
     : [];
+  // Brawl: Ein farbloser Commander darf Standardländer eines beliebigen Typs spielen
+  if ((format === "brawl" || format === "standardbrawl") && !identity.length) {
+    const basics = new Set(outside.filter(isBasicLand).map((c) => c.name));
+    if (basics.size === 1) outside = outside.filter((c) => !isBasicLand(c));
+  }
   checks.push(
     outside.length
       ? { key: "identity", label: "Farbidentität", ok: false, detail: "Diese Karten haben Farben (auch in Manasymbolen im Text), die der Commander nicht hat.", cards: Array.from(new Set(outside.map((c) => c.name))) }
       : { key: "identity", label: "Farbidentität", ok: true, detail: commanders.length ? "Alle Karten passen zur Farbidentität des Commanders." : "Ohne Commander nicht prüfbar." },
   );
 
-  // 5) Bannliste
-  if (banned) {
-    const hits = Array.from(new Set(cards.filter((c) => banned.has(c.name)).map((c) => c.name)));
+  // 5) Kartenpool und Bannliste
+  if (pool) {
+    const names = (match: (status: string | undefined, c: LegalityCard) => boolean) =>
+      Array.from(new Set(cards.filter((c) => match(pool.get(c.name), c)).map((c) => c.name)));
+    // "restricted" gibt es bei Duel Commander: im Deck erlaubt, als Commander verboten
+    const banned = names((s, c) => s === "banned" || (s === "restricted" && c.is_commander));
     checks.push(
-      hits.length
-        ? { key: "banned", label: "Bannliste", ok: false, detail: "Diese Karten sind in Commander verboten.", cards: hits }
+      banned.length
+        ? { key: "banned", label: "Bannliste", ok: false, detail: `Diese Karten sind in ${label} verboten.`, cards: banned }
         : { key: "banned", label: "Bannliste", ok: true, detail: "Keine verbotene Karte im Deck." },
     );
+    // Commander kennt nur die Bannliste (Vorschau-Karten wären sonst „nicht erlaubt“)
+    if (format !== "commander") {
+      const outsidePool = names((s) => s === "not_legal");
+      checks.push(
+        outsidePool.length
+          ? { key: "pool", label: "Kartenpool", ok: false, detail: `Diese Karten gehören nicht zum Kartenpool von ${label}.`, cards: outsidePool }
+          : { key: "pool", label: "Kartenpool", ok: true, detail: `Alle Karten gehören zum Kartenpool von ${label}.` },
+      );
+    }
   }
 
   // ohne Commander ist die Identität nicht prüfbar, aber das Deck trotzdem nicht legal

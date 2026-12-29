@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { requireUser, unauthorized } from "@/lib/apiAuth";
+import { isDeckFormat } from "@/lib/deckFormats";
 import { unionIdentity } from "@/lib/colorIdentity";
 import {
   addCommanderToCollection,
@@ -9,14 +10,14 @@ import {
   type ResolvedCommander,
 } from "@/lib/deckCommanders";
 
-// Erwartet { name, commanderName, partnerName?, isTest? }. partnerName = zweiter
+// Erwartet { name, commanderName, partnerName?, isTest?, format? }. partnerName = zweiter
 // Commander (Partner, Background, "Friends forever" …).
 export async function POST(request: Request) {
   const { supabase, user } = await requireUser();
   if (!user) return unauthorized();
 
   const body = await request.json();
-  const { name, commanderName, partnerName, isTest, commanderToCollection } = body as {
+  const { name, commanderName, partnerName, isTest, commanderToCollection, format = "commander" } = body as {
     name: string;
     commanderName: string;
     partnerName?: string;
@@ -24,11 +25,15 @@ export async function POST(request: Request) {
     isTest?: boolean;
     /** Testdeck: Commander trotzdem in die Sammlung eintragen (besitze ich) */
     commanderToCollection?: boolean;
+    /** Format (Migration 072) */
+    format?: string;
   };
 
   if (!name?.trim() || !commanderName?.trim()) {
     return NextResponse.json({ error: "Deckname und Commander-Name sind erforderlich" }, { status: 400 });
   }
+
+  if (!isDeckFormat(format)) return NextResponse.json({ error: "Unbekanntes Format" }, { status: 400 });
 
   const commanders: ResolvedCommander[] = [];
   for (const n of [commanderName, partnerName].filter((x): x is string => Boolean(x?.trim()))) {
@@ -43,6 +48,7 @@ export async function POST(request: Request) {
     .insert({
       user_id: user.id,
       name: name.trim(),
+      format,
       commander_name: main.card.name,
       partner_name: partner?.card.name ?? null,
       commander_image_url: main.imageUrl,
