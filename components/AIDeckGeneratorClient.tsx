@@ -4,6 +4,10 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import Image from "next/image";
+import { CardViewer, type ViewerCard } from "@/components/ui/CardViewer";
+import { FormatOptions } from "@/components/ui/FormatOptions";
+import { ManaPip } from "@/components/ui/Mana";
+import { DECK_FORMATS, deckFormat, SIDEBOARD_MAX, type DeckFormatKey } from "@/lib/deckFormats";
 import { PageHeader } from "@/components/ui/PageHeader";
 
 type GeneratedCard = {
@@ -13,6 +17,8 @@ type GeneratedCard = {
   type_line: string | null;
   cmc: number | null;
   colors: string[] | null;
+  scryfall_id?: string | null;
+  image_url?: string | null;
 };
 
 type Combo = {
@@ -31,12 +37,19 @@ type AlternativeCommander = {
 };
 
 type GenerateResult = {
-  commander: { name: string; imageUrl: string | null; colorIdentity: string[] };
+  /** fehlt bei älteren Vorschlägen = Commander */
+  format?: string;
+  /** null = 60-Karten-Format */
+  commander: { name: string; imageUrl: string | null; colorIdentity: string[] } | null;
+  colors?: string[];
+  sideboard?: GeneratedCard[];
+  /** ergänzte Standardländer, damit das Deck 60 Karten hat */
+  addedLands?: number;
   deckName: string;
   strategy: string;
-  targetBracket: number;
-  bracketJustification: string;
-  bracketCheck: {
+  targetBracket?: number | null;
+  bracketJustification?: string;
+  bracketCheck?: {
     bracket: number;
     label: string;
     gameChangers: string[];
@@ -52,7 +65,7 @@ type GenerateResult = {
   savedAt?: string | null;
 };
 
-type SavedGeneration = { id: string; createdAt: string; title: string | null; params: { bracket?: number } };
+type SavedGeneration = { id: string; createdAt: string; title: string | null; params: { bracket?: number; format?: string } };
 
 function formatDateTime(iso: string): string {
   return new Date(iso).toLocaleString("de-DE", { dateStyle: "medium", timeStyle: "short" });
@@ -65,7 +78,9 @@ type CommanderOption = {
   hasDeck: boolean;
 };
 
-const CATEGORY_ORDER = ["Land", "Ramp", "Removal", "Kartenvorteil", "Wincon", "Synergie", "Sonstiges"];
+const COLOR_LABEL: [string, string][] = [["W", "Weiß"], ["U", "Blau"], ["B", "Schwarz"], ["R", "Rot"], ["G", "Grün"]];
+
+const CATEGORY_ORDER = ["Land", "Kreatur", "Ramp", "Removal", "Kartenvorteil", "Wincon", "Synergie", "Sonstiges"];
 
 const BRACKETS: { value: number; label: string; description: string }[] = [
   {
@@ -105,6 +120,11 @@ function describeError(e: unknown, fallback: string): string {
 export function AIDeckGeneratorClient() {
   const router = useRouter();
   const [bracket, setBracket] = useState(3);
+  const [formatKey, setFormatKey] = useState<DeckFormatKey>("commander");
+  const format = deckFormat(formatKey);
+  const isCommander = format.key === "commander"; // nur hier gibt es Brackets
+  const [colors, setColors] = useState<string[]>([]);
+  const [view, setView] = useState<{ cards: ViewerCard[]; index: number } | null>(null);
   const [commanderName, setCommanderName] = useState("");
   const [showCommanderPicker, setShowCommanderPicker] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -204,11 +224,18 @@ export function AIDeckGeneratorClient() {
   }
 
   useEffect(() => {
-    fetch("/api/ai-deck-generator/commanders")
+    if (!deckFormat(formatKey).commander) return;
+    let stale = false; // Format inzwischen gewechselt
+    setLoadingCommanders(true);
+    fetch(`/api/ai-deck-generator/commanders?format=${formatKey}`)
       .then((r) => r.json())
-      .then((d) => setCommanderOptions(d.commanders ?? []))
-      .finally(() => setLoadingCommanders(false));
-  }, []);
+      .then((d) => !stale && setCommanderOptions(d.commanders ?? []))
+      .catch(() => !stale && setCommanderOptions([]))
+      .finally(() => !stale && setLoadingCommanders(false));
+    return () => {
+      stale = true;
+    };
+  }, [formatKey]);
 
   // Die Generierung läuft in zwei getrennten Requests (Commander-Wahl, dann
   // Deckbau), damit jeder einzelne unter Vercels Zeitlimit bleibt. Ist ein
@@ -234,16 +261,23 @@ export function AIDeckGeneratorClient() {
       );
 
     try {
+      if (!format.commander) {
+        const deck = (await post({ format: format.key, colors })) as unknown as GenerateResult;
+        setAlternatives([]);
+        setResult({ ...deck, alternativeCommanders: [] });
+        return;
+      }
+      const base = isCommander ? { bracket } : { format: format.key };
       let alts = overrideCommander
         ? alternatives.filter((a) => a.name !== overrideCommander)
         : [];
       if (!chosenCommander) {
-        const phase1 = await post({ bracket });
+        const phase1 = await post(base);
         chosenCommander = (phase1?.commander as { name: string }).name;
         alts = (phase1?.alternativeCommanders as AlternativeCommander[]) ?? [];
         setGenerateStatus(`Commander gewählt: ${chosenCommander} - baue jetzt das Deck...`);
       }
-      const phase2 = await post({ bracket, commanderName: chosenCommander });
+      const phase2 = await post({ ...base, commanderName: chosenCommander });
       setAlternatives(alts);
       const finalResult = phase2 as unknown as GenerateResult;
       finalResult.alternativeCommanders = alts;
@@ -265,35 +299,36 @@ export function AIDeckGeneratorClient() {
     if (!result) return;
     setCreating(true);
     setError(null);
-
-    const deckRes = await fetch("/api/decks", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        name: result.deckName || `${result.commander.name} (KI-Deck)`,
-        commanderName: result.commander.name,
-      }),
-    });
-    const deckData = await deckRes.json();
-    if (!deckRes.ok) {
+    const fail = (message: string) => {
       setCreating(false);
-      setError(deckData.error ?? "Deck konnte nicht angelegt werden");
-      return;
-    }
-
-    const cardsRes = await fetch(`/api/decks/${deckData.deck.id}/cards`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        nameEntries: result.cards.map((c) => ({ name: c.name, quantity: c.quantity })),
-      }),
+      setError(message);
+    };
+    const send = (url: string, body: unknown) =>
+      fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }).catch(() => null);
+    // Karten stammen aus der Sammlung: nur ins Deck legen, nicht noch einmal buchen
+    const entries = (cards: GeneratedCard[]) => ({
+      entries: cards.map((c) => ({ name: c.name, quantity: c.quantity, scryfallId: c.scryfall_id ?? undefined })),
+      addToCollection: false,
     });
-    setCreating(false);
-    if (!cardsRes.ok) {
-      const cardsData = await cardsRes.json().catch(() => ({}));
-      setError(cardsData.error ?? "Karten konnten nicht importiert werden");
-      return;
+
+    const deckRes = await send("/api/decks", {
+      name: result.deckName || `${result.commander?.name ?? deckFormat(result.format).label} (KI-Deck)`,
+      format: deckFormat(result.format).key,
+      ...(result.commander ? { commanderName: result.commander.name } : {}),
+    });
+    const deckData = await deckRes?.json().catch(() => null);
+    if (!deckRes?.ok) return fail(deckData?.error ?? "Deck konnte nicht angelegt werden");
+
+    const cardsRes = await send(`/api/decks/${deckData.deck.id}/cards`, entries(result.cards));
+    if (!cardsRes?.ok) {
+      const cardsData = await cardsRes?.json().catch(() => null);
+      return fail(`Das Deck ist angelegt, aber noch leer: ${cardsData?.error ?? "Karten konnten nicht importiert werden"}`);
     }
+    if (result.sideboard?.length) {
+      const sideRes = await send(`/api/decks/${deckData.deck.id}/side`, entries(result.sideboard));
+      if (!sideRes?.ok) return fail("Das Deck ist angelegt, aber das Sideboard konnte nicht übernommen werden.");
+    }
+    setCreating(false);
 
     router.push(`/decks/${deckData.deck.id}`);
     router.refresh();
@@ -306,12 +341,33 @@ export function AIDeckGeneratorClient() {
       })).filter((g) => g.cards.length > 0)
     : [];
 
+  // Alle Karten des Vorschlags in Anzeigereihenfolge – zum Durchwischen
+  const viewerCards: ViewerCard[] = [
+    ...(result?.commander ? [{ key: "commander", name: result.commander.name, image_url: result.commander.imageUrl }] : []),
+    ...grouped.flatMap((g) => g.cards).map((c) => ({ ...c, key: `main:${c.name}`, image_url: c.image_url ?? null })),
+    ...(result?.sideboard ?? []).map((c) => ({ ...c, key: `side:${c.name}`, image_url: c.image_url ?? null })),
+  ];
+  const openCard = (key: string) => setView({ cards: viewerCards, index: viewerCards.findIndex((c) => c.key === key) });
+  const cardTile = (c: GeneratedCard, section: "main" | "side") => (
+    <button
+      key={c.name}
+      type="button"
+      onClick={() => openCard(`${section}:${c.name}`)}
+      aria-label={`${c.name} ansehen`}
+      className="surface min-w-0 rounded-xl px-2 py-1.5 text-left text-xs text-zinc-300 hover:border-indigo-500 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400"
+    >
+      {c.quantity > 1 ? `${c.quantity}x ` : ""}
+      {c.name}
+    </button>
+  );
+  const resultFormat = deckFormat(result?.format);
+
   return (
     <main className="page max-w-5xl">
       <PageHeader
         eyebrow="Mit Claude"
         title="AI Deck Generator"
-        subtitle="Wähle dein Ziel-Bracket – Claude sucht den besten Commander aus deiner Sammlung und baut daraus das stärkste Deck aus deinen freien Karten (nicht in anderen Decks verbaut). Einen Commander vorgeben ist optional."
+        subtitle="Wähle ein Format – Claude baut daraus das stärkste Deck aus deinen freien Karten (nicht in anderen Decks verbaut)."
       />
 
       {savedList.length > 0 && (
@@ -325,6 +381,7 @@ export function AIDeckGeneratorClient() {
                   <span className="text-xs text-zinc-500">
                     {" "}
                     · {formatDateTime(g.createdAt)}
+                    {g.params?.format && g.params.format !== "commander" ? ` · ${deckFormat(g.params.format).label}` : ""}
                     {g.params?.bracket ? ` · Bracket ${g.params.bracket}` : ""}
                   </span>
                 </span>
@@ -344,6 +401,54 @@ export function AIDeckGeneratorClient() {
 
       <div className="surface p-4 space-y-4">
         <div>
+          <label htmlFor="ai-format" className="block text-sm font-medium text-indigo-300 mb-2">
+            Format
+          </label>
+          <select
+            id="ai-format"
+            value={formatKey}
+            disabled={loading}
+            onChange={(e) => {
+              setFormatKey(e.target.value as DeckFormatKey);
+              setCommanderName("");
+              setCommanderOptions(null);
+            }}
+            className="input max-w-md"
+          >
+            <FormatOptions formats={DECK_FORMATS} />
+          </select>
+          <p className="mt-1.5 text-xs text-zinc-500">{format.hint}</p>
+        </div>
+        {!format.commander && (
+          <div>
+            <p className="text-sm font-medium text-indigo-300 mb-2">Farben (bis zu drei, optional)</p>
+            <div className="flex flex-wrap gap-2">
+              {COLOR_LABEL.map(([c, label]) => {
+                const on = colors.includes(c);
+                return (
+                  <button
+                    key={c}
+                    type="button"
+                    aria-pressed={on}
+                    aria-label={label}
+                    disabled={loading || (!on && colors.length >= 3)}
+                    onClick={() => setColors(on ? colors.filter((x) => x !== c) : [...colors, c])}
+                    className={`grid h-11 w-11 place-items-center rounded-full border transition disabled:opacity-40 ${
+                      on ? "border-indigo-400 bg-indigo-500/20 ring-2 ring-indigo-500/60" : "border-white/10 bg-white/[0.04]"
+                    }`}
+                  >
+                    <ManaPip symbol={c} size="md" />
+                  </button>
+                );
+              })}
+            </div>
+            <p className="mt-1.5 text-xs text-zinc-500">
+              {colors.length ? "Claude nutzt nur diese Farben." : "Ohne Auswahl: die zwei Farben, in denen du die meisten passenden Karten frei hast."}
+            </p>
+          </div>
+        )}
+        {isCommander && (
+        <div>
           <p className="text-sm font-medium text-indigo-300 mb-2">Ziel-Bracket</p>
           <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
             {BRACKETS.map((b) => (
@@ -362,6 +467,7 @@ export function AIDeckGeneratorClient() {
             ))}
           </div>
         </div>
+        )}
 
         <div className="flex flex-wrap items-center gap-3">
           <button
@@ -395,7 +501,7 @@ export function AIDeckGeneratorClient() {
         {error && <p className="text-sm text-red-400">{error}</p>}
       </div>
 
-      {!result && (
+      {!result && format.commander && (
         <div className="surface p-4 space-y-3">
           <button
             onClick={() => setShowCommanderPicker((v) => !v)}
@@ -412,7 +518,7 @@ export function AIDeckGeneratorClient() {
                 className="input max-w-md"
               />
               {loadingCommanders && (
-                <p className="text-sm text-zinc-500">Suche legendäre Kreaturen/Planeswalker in deiner Sammlung…</p>
+                <p className="text-sm text-zinc-500">Suche mögliche Commander in deiner Sammlung…</p>
               )}
               {!loadingCommanders && commanderOptions && commanderOptions.length > 0 && (
                 <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 lg:grid-cols-8 gap-3">
@@ -456,23 +562,28 @@ export function AIDeckGeneratorClient() {
             </p>
           )}
           <div className="surface p-4 flex gap-4 items-start">
-            {result.commander.imageUrl && (
-              <Image
-                src={result.commander.imageUrl}
-                alt={result.commander.name}
-                width={100}
-                height={140}
-                className="rounded-md shrink-0"
-              />
+            {result.commander?.imageUrl && (
+              <button type="button" onClick={() => openCard("commander")} aria-label={`${result.commander.name} ansehen`} className="shrink-0">
+                <Image src={result.commander.imageUrl} alt={result.commander.name} width={100} height={140} className="rounded-md" />
+              </button>
             )}
-            <div className="space-y-2">
+            <div className="min-w-0 space-y-2">
               <h2 className="text-lg font-medium">
-                {result.deckName || result.commander.name}
-                <span className="text-zinc-400 font-normal"> · {result.commander.name}</span>
+                {result.deckName || result.commander?.name || resultFormat.label}
+                {result.commander && <span className="text-zinc-400 font-normal"> · {result.commander.name}</span>}
               </h2>
+              {(result.colors || resultFormat.key !== "commander") && (
+                <p className="flex flex-wrap items-center gap-1.5 text-sm text-zinc-300">
+                  {resultFormat.label}
+                  {result.colors?.map((c) => <ManaPip key={c} symbol={c} />)}
+                </p>
+              )}
               <p className="text-sm text-zinc-400">{result.strategy}</p>
               <p className="text-sm text-zinc-500">
-                {result.totalCount} Karten (aus deiner Sammlung, aktuell frei verfügbar)
+                {result.totalCount} Karten
+                {result.sideboard && ` + ${result.sideboard.reduce((n, c) => n + c.quantity, 0)} im Sideboard`} (aus deiner Sammlung, aktuell
+                frei verfügbar)
+                {result.sideboard && ". Standardländer sind immer eingeplant, auch wenn du sie nicht erfasst hast."}
               </p>
               <button
                 onClick={handleCreateDeck}
@@ -484,9 +595,16 @@ export function AIDeckGeneratorClient() {
             </div>
           </div>
 
+          {!!result.totalCount && resultFormat.commander === false && result.totalCount < resultFormat.size && (
+            <p className="text-sm text-rose-300">
+              Es fehlen noch {resultFormat.size - result.totalCount} Karten bis {resultFormat.size}: Deine freien Karten reichen in diesen Farben nicht aus.
+            </p>
+          )}
+
+          {result.bracketJustification && (
           <div className="surface p-4 space-y-2">
             <p className="text-sm font-medium text-indigo-300">
-              Bracket-Einschätzung (Ziel: Bracket {result.targetBracket})
+              {result.targetBracket ? `Bracket-Einschätzung (Ziel: Bracket ${result.targetBracket})` : "Einschätzung"}
             </p>
             <p className="text-sm text-zinc-400">{result.bracketJustification}</p>
             {result.bracketCheck && (
@@ -503,6 +621,7 @@ export function AIDeckGeneratorClient() {
               </div>
             )}
           </div>
+          )}
 
           {result.improvementAdvice && (
             <p className="text-sm text-amber-300 bg-amber-900/20 border border-amber-800/50 rounded-md px-3 py-2">
@@ -517,7 +636,19 @@ export function AIDeckGeneratorClient() {
                 {result.alternativeCommanders.map((a) => (
                   <div key={a.name} className="flex gap-3 rounded-lg border border-zinc-800 bg-zinc-950/50 p-3">
                     {a.imageUrl && (
-                      <Image src={a.imageUrl} alt={a.name} width={60} height={84} className="rounded-md shrink-0 h-fit" />
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setView({
+                            cards: result.alternativeCommanders.map((x) => ({ key: x.name, name: x.name, image_url: x.imageUrl })),
+                            index: result.alternativeCommanders.indexOf(a),
+                          })
+                        }
+                        aria-label={`${a.name} ansehen`}
+                        className="shrink-0 self-start"
+                      >
+                        <Image src={a.imageUrl} alt={a.name} width={60} height={84} className="rounded-md" />
+                      </button>
                     )}
                     <div className="space-y-1">
                       <p className="font-medium text-sm">{a.name}</p>
@@ -542,18 +673,21 @@ export function AIDeckGeneratorClient() {
                 {group.category} ({group.cards.reduce((sum, c) => sum + c.quantity, 0)})
               </p>
               <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-2">
-                {group.cards.map((c) => (
-                  <div
-                    key={c.name}
-                    className="surface rounded-xl px-2 py-1.5 text-xs text-zinc-300"
-                  >
-                    {c.quantity > 1 ? `${c.quantity}x ` : ""}
-                    {c.name}
-                  </div>
-                ))}
+                {group.cards.map((c) => cardTile(c, "main"))}
               </div>
             </div>
           ))}
+
+          {!!result.sideboard?.length && (
+            <div>
+              <p className="text-sm font-medium text-indigo-300 mb-2">
+                Sideboard ({result.sideboard.reduce((n, c) => n + c.quantity, 0)}/{SIDEBOARD_MAX})
+              </p>
+              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-2">
+                {result.sideboard.map((c) => cardTile(c, "side"))}
+              </div>
+            </div>
+          )}
 
           {result.combos && (result.combos.included.length > 0 || result.combos.almostIncluded.length > 0) && (
             <div className="space-y-4">
@@ -602,6 +736,9 @@ export function AIDeckGeneratorClient() {
             </div>
           )}
         </div>
+      )}
+      {view && view.cards[view.index] && (
+        <CardViewer cards={view.cards} index={view.index} onIndexChange={(index) => setView({ ...view, index })} onClose={() => setView(null)} />
       )}
     </main>
   );
