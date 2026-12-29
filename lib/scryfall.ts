@@ -14,6 +14,8 @@ export type ScryfallCard = {
   colors?: string[];
   // Farbidentität (inkl. Aktivierungs-/Kickerkosten) - relevant für Commander
   color_identity?: string[];
+  // je Format: legal, not_legal, banned, restricted
+  legalities?: Record<string, string>;
   // Farben, die die Karte als Mana erzeugen kann (Länder, Mana-Steine …)
   produced_mana?: string[];
   rarity: string;

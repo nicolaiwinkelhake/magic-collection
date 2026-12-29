@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
+import { isDeckFormat } from "@/lib/deckFormats";
 import { unionIdentity } from "@/lib/colorIdentity";
 import { commanderDeckRow, resolveCommander } from "@/lib/deckCommanders";
 
@@ -23,18 +24,21 @@ export async function PATCH(
   if (!deck) return NextResponse.json({ error: "Deck nicht gefunden" }, { status: 404 });
 
   // partnerName: undefined = unverändert, "" = Partner entfernen
-  const { name, commanderName, partnerName, isTest } = (await request.json()) as {
+  const { name, commanderName, partnerName, isTest, format } = (await request.json()) as {
     name?: string;
     commanderName?: string;
     partnerName?: string;
     /** zwischen Decks und Testdecks verschieben */
     isTest?: boolean;
+    format?: string;
   };
+  if (format !== undefined && !isDeckFormat(format)) return NextResponse.json({ error: "Unbekanntes Format" }, { status: 400 });
   const updates: Record<string, unknown> = {};
   let commandersChanged = false;
 
   if (name?.trim()) updates.name = name.trim();
   if (typeof isTest === "boolean") updates.is_test = isTest;
+  if (format) updates.format = format;
 
   // Eine Commander-Zeile (Haupt-Commander oder Partner) gezielt ersetzen.
   // Früher wurden ALLE Commander-Zeilen gelöscht – ein Partner ging verloren.

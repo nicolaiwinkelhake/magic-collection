@@ -8,8 +8,9 @@ import { Filters } from "@/components/Filters";
 import { chipCls } from "@/components/ui/FilterKit";
 import { DEFAULT_FILTERS, filterAndSortCards, setCodes, type FilterState } from "@/lib/cardFilters";
 import type { AdvField } from "@/lib/advancedFilter";
+import { DECK_FORMATS, deckFormat } from "@/lib/deckFormats";
 import { SaltPanel } from "@/components/SaltPanel";
-import { LegalityBadge, LegalityPanel, useCommanderLegality } from "@/components/LegalityPanel";
+import { LegalityBadge, LegalityPanel, legalityLabel, useDeckLegality } from "@/components/LegalityPanel";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { DeckImport } from "@/components/DeckImport";
@@ -133,7 +134,9 @@ export function DeckDetailClient({
   const router = useRouter();
   const [tab, setTabState] = useState<DeckTab>(() => toTab(initialTab) ?? "cards");
   // „Regeln & Power-Level“ im Check – öffnet sich beim Tippen auf das Legalitäts-Abzeichen
-  const [rulesOpen, setRulesOpen] = useState(false);
+  const format = deckFormat(deck.format);
+  // (ohne EDHREC-Check steht dort sonst nichts Offenes)
+  const [rulesOpen, setRulesOpen] = useState(!format.edhrec);
   // Reiter je Deck merken: router.refresh (z. B. nach einem Import) baut die
   // Seite neu auf – ohne das spränge sie zurück auf „Karten“.
   const tabKey = `deck-tab:${deck.id}`;
@@ -400,6 +403,7 @@ export function DeckDetailClient({
   // --- Deck bearbeiten ---
   const [editOpen, setEditOpen] = useState(false);
   const [newName, setNewName] = useState(deck.name);
+  const [newFormat, setNewFormat] = useState<string>(format.key);
   const [newCommander, setNewCommander] = useState("");
   const [newPartner, setNewPartner] = useState("");
   const [removePartner, setRemovePartner] = useState(false);
@@ -411,6 +415,7 @@ export function DeckDetailClient({
     setEditMsg(null);
     const body: Record<string, string> = {};
     if (newName.trim() && newName.trim() !== deck.name) body.name = newName.trim();
+    if (newFormat !== format.key) body.format = newFormat;
     if (newCommander.trim()) body.commanderName = newCommander.trim();
     if (removePartner) body.partnerName = "";
     else if (newPartner.trim()) body.partnerName = newPartner.trim();
@@ -564,10 +569,10 @@ export function DeckDetailClient({
       .catch(() => {});
   }, [initialCards, deck.id]);
 
-  const legality = useCommanderLegality(initialCards);
+  const legality = useDeckLegality(initialCards, deck.format);
   const { stats, suggestions } = useMemo(
-    () => analyzeDeck(initialCards, deck.color_identity ?? [], roles),
-    [initialCards, deck.color_identity, roles]
+    () => analyzeDeck(initialCards, deck.color_identity ?? [], roles, format.size),
+    [initialCards, deck.color_identity, roles, format.size]
   );
 
   const categories = useMemo(
@@ -704,7 +709,7 @@ export function DeckDetailClient({
               )}
               <ColorIdentity colors={deck.color_identity} />
               <LegalityBadge
-                result={legality.result}
+                legality={legality}
                 onClick={() => {
                   setTab("check");
                   setRulesOpen(true);
@@ -726,6 +731,7 @@ export function DeckDetailClient({
                   {missing.length ? `${missing.length} fehlen dir` : "alles vorhanden"}
                 </span>
               )}
+              {format.edhrec && (
               <Link
                 href={`/commanders/${encodeURIComponent(deck.commander_name)}${
                   deck.partner_name ? `?partner=${encodeURIComponent(deck.partner_name)}` : ""
@@ -734,6 +740,7 @@ export function DeckDetailClient({
               >
                 Empfehlungen →
               </Link>
+              )}
             </div>
           </div>
         </div>
@@ -748,6 +755,17 @@ export function DeckDetailClient({
               onChange={(e) => setNewName(e.target.value)}
               className="input"
             />
+          </div>
+          <div className="space-y-1">
+            <label className="text-sm text-zinc-400" htmlFor="deck-format">Format</label>
+            <select id="deck-format" value={newFormat} onChange={(e) => setNewFormat(e.target.value)} className="input">
+              {DECK_FORMATS.map((f) => (
+                <option key={f.key} value={f.key}>
+                  {f.label}
+                </option>
+              ))}
+            </select>
+            <p className="text-xs text-zinc-500">{deckFormat(newFormat).hint}. Die Karten im Deck bleiben unverändert.</p>
           </div>
           <div className="space-y-1">
             <label className="text-sm text-zinc-400">
@@ -843,19 +861,26 @@ export function DeckDetailClient({
 
       {tab === "check" && (
         <>
-        <DeckAnalysisClient id={deck.id} onChanged={() => router.refresh()} />
+        {format.edhrec && format.key !== "commander" && (
+          <p className="surface p-3 text-sm text-zinc-400">
+            Der Deck-Check nutzt EDHREC-Daten für Commander. Vorgeschlagene Karten können in {format.label} verboten sein – ob dein Deck
+            legal ist, steht unter „Regeln“.
+          </p>
+        )}
+        {format.edhrec && <DeckAnalysisClient id={deck.id} onChanged={() => router.refresh()} />}
 
         <CheckSection
           id="regeln"
-          title="Regeln & Power-Level"
-          badge={legality.result.legal ? "legal" : "nicht legal"}
+          title={format.key === "commander" ? "Regeln & Power-Level" : "Regeln"}
+          badge={legalityLabel(legality).text}
           bad={!legality.result.legal}
           open={rulesOpen}
           onToggle={setRulesOpen}
         >
-        <LegalityPanel result={legality.result} bannedLoaded={legality.bannedLoaded} />
+        <LegalityPanel legality={legality} />
+        {/* Salt und Bracket gibt es nur für Commander */}
+        {format.key === "commander" && <>
         <SaltPanel cards={initialCards} />
-        {/* Commander-Bracket / Power-Level */}
         <div className="surface p-4">
           <div className="flex items-center justify-between">
             <h2 className="font-medium">Power-Level (Commander-Bracket)</h2>
@@ -914,7 +939,7 @@ export function DeckDetailClient({
             </div>
           )}
         </div>
-
+        </>}
         </CheckSection>
 
         <CheckSection title="Combos">
@@ -1019,7 +1044,7 @@ export function DeckDetailClient({
             </div>
           </div>
 
-          <RoleOverview cards={initialCards} roles={roles} pending={rolesPending} />
+          <RoleOverview cards={initialCards} roles={roles} pending={rolesPending} deckSize={format.size} />
 
           <div className="space-y-2">
             {suggestions.map((s, i) => (

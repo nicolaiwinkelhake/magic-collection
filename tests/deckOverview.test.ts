@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { deckCardsValue, deckSnapshotValues, deckStats, filterSortDecks, groupDecksByColors } from "@/lib/deckOverview";
+import { deckCardsValue, deckSnapshotValues, deckStats, filterSortDecks, groupDecksByColors, usedFormats } from "@/lib/deckOverview";
 import type { Deck } from "@/lib/deckTypes";
 
 const deck = (id: string, name: string, cmdr: string, ci: string[], created: string) =>
@@ -80,5 +80,14 @@ describe("groupDecksByColors", () => {
     const f = groupDecksByColors(all, {});
     expect(f).toHaveLength(32);
     expect(new Set(f.map((x) => x.name).filter(Boolean)).size).toBe(32);
+  });
+});
+
+describe("Format-Filter", () => {
+  it("zählt vorkommende Formate und filtert (ohne Format = Commander)", () => {
+    const decks = [deck("a", "A", "x", [], ""), { ...deck("b", "B", "x", [], ""), format: "brawl" }];
+    expect(usedFormats(decks).map((f) => [f.format.key, f.count])).toEqual([["commander", 1], ["brawl", 1]]);
+    expect(filterSortDecks(decks, {}, { format: "brawl" }).map((d) => d.id)).toEqual(["b"]);
+    expect(filterSortDecks(decks, {}, { format: "commander" }).map((d) => d.id)).toEqual(["a"]);
   });
 });

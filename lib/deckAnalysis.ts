@@ -67,11 +67,19 @@ export function hasRole(card: DeckCardLike, role: CardRole, roles?: RolesByName)
   return patterns ? matchesAny(card.oracle_text, patterns) : false;
 }
 
+// Richtwerte je Deckgröße (100 = Commander, 60 = Standard Brawl)
+const guide = (deckSize: number) =>
+  deckSize === 60
+    ? { lands: 22, landsText: "23–26", roles: 5, rolesText: "5–7", rampText: "5–7" }
+    : { lands: 34, landsText: "35–38", roles: 8, rolesText: "8–10", rampText: "8–12" };
+
 export function analyzeDeck(
   cards: DeckCardLike[],
   commanderColorIdentity: string[],
-  roles?: RolesByName
+  roles?: RolesByName,
+  deckSize = 100
 ): { stats: Record<string, number>; suggestions: DeckSuggestion[] } {
+  const t = guide(deckSize);
   const nonCommander = cards.filter((c) => !c.is_commander);
 
   const lands = nonCommander.filter((c) => isLand(c));
@@ -100,44 +108,44 @@ export function analyzeDeck(
 
   const suggestions: DeckSuggestion[] = [];
 
-  if (totalCards > 0 && totalCards < 100) {
+  if (totalCards > 0 && totalCards < deckSize) {
     suggestions.push({
       severity: "warning",
-      message: `Das Deck hat aktuell ${totalCards} Karten – für ein reguläres Commander-Deck fehlen ${
-        100 - totalCards
-      } Karten bis zur Standardgröße von 100.`,
+      message: `Das Deck hat aktuell ${totalCards} Karten – für ein vollständiges Deck fehlen ${
+        deckSize - totalCards
+      } Karten bis zur Deckgröße von ${deckSize}.`,
     });
   }
 
-  if (lands.length < 34 && totalCards >= 60) {
+  if (lands.length < t.lands && totalCards >= deckSize * 0.6) {
     suggestions.push({
       severity: "warning",
-      message: `Nur ${lands.length} Länder erkannt. Empfohlen sind meist 35–38 für ein konsistentes Commander-Deck.`,
+      message: `Nur ${lands.length} Länder erkannt. Empfohlen sind meist ${t.landsText} für ein konsistentes Deck.`,
     });
   }
 
-  if (ramp.length < 8 && totalCards >= 60) {
+  if (ramp.length < t.roles && totalCards >= deckSize * 0.6) {
     suggestions.push({
       severity: "warning",
-      message: `Nur ${ramp.length} Mana-Beschleuniger gefunden. 8–12 Ramp-Karten sorgen für konstantere Starts.`,
+      message: `Nur ${ramp.length} Mana-Beschleuniger gefunden. ${t.rampText} Ramp-Karten sorgen für konstantere Starts.`,
     });
   }
 
-  if (removal.length < 8 && totalCards >= 60) {
+  if (removal.length < t.roles && totalCards >= deckSize * 0.6) {
     suggestions.push({
       severity: "warning",
-      message: `Nur ${removal.length} Removal-/Interaktionskarten gefunden. 8–10 werden empfohlen, um auf Bedrohungen reagieren zu können.`,
+      message: `Nur ${removal.length} Removal-/Interaktionskarten gefunden. ${t.rolesText} werden empfohlen, um auf Bedrohungen reagieren zu können.`,
     });
   }
 
-  if (draw.length < 8 && totalCards >= 60) {
+  if (draw.length < t.roles && totalCards >= deckSize * 0.6) {
     suggestions.push({
       severity: "warning",
-      message: `Nur ${draw.length} Kartenzieh-Effekte gefunden. 8–10 helfen, nicht die Hand leer zu spielen.`,
+      message: `Nur ${draw.length} Kartenzieh-Effekte gefunden. ${t.rolesText} helfen, nicht die Hand leer zu spielen.`,
     });
   }
 
-  if (wipes.length === 0 && totalCards >= 60) {
+  if (wipes.length === 0 && totalCards >= deckSize * 0.6) {
     suggestions.push({
       severity: "info",
       message:
@@ -161,7 +169,7 @@ export function analyzeDeck(
     });
   }
 
-  if (suggestions.length === 0 && totalCards >= 60) {
+  if (suggestions.length === 0 && totalCards >= deckSize * 0.6) {
     suggestions.push({
       severity: "info",
       message:
@@ -187,13 +195,14 @@ export function analyzeDeck(
 // (unterhalb der Richtwerte). Reihenfolge = Priorität.
 export function weakCategories(
   cards: DeckCardLike[],
-  roles?: RolesByName
+  roles?: RolesByName,
+  deckSize = 100
 ): Array<"ramp" | "removal" | "draw" | "wipe"> {
-  const { stats } = analyzeDeck(cards, [], roles);
+  const { stats } = analyzeDeck(cards, [], roles, deckSize);
   const weak: Array<"ramp" | "removal" | "draw" | "wipe"> = [];
-  if (stats.removal < 8) weak.push("removal");
-  if (stats.ramp < 8) weak.push("ramp");
-  if (stats.draw < 8) weak.push("draw");
+  if (stats.removal < guide(deckSize).roles) weak.push("removal");
+  if (stats.ramp < guide(deckSize).roles) weak.push("ramp");
+  if (stats.draw < guide(deckSize).roles) weak.push("draw");
   if (stats.wipes < 1) weak.push("wipe");
   return weak;
 }

@@ -1,6 +1,6 @@
 // Baut Scryfall-Suchqueries für Deck-Vorschläge – rein funktional und damit
 // gut testbar. Nutzt Scryfalls Oracle-Tags (otag:) für hohe Trefferqualität
-// und schränkt auf die Farbidentität des Commanders + Commander-Legalität ein.
+// und schränkt auf die Farbidentität des Commanders + Legalität im Format ein.
 
 export type SuggestionCategory = "ramp" | "removal" | "draw" | "wipe";
 
@@ -30,20 +30,22 @@ export function colorIdentityToken(colorIdentity: string[]): string {
 
 export function buildSuggestionQuery(
   category: SuggestionCategory,
-  colorIdentity: string[]
+  colorIdentity: string[],
+  format = "commander"
 ): string {
   const id = colorIdentityToken(colorIdentity);
   // id<= : Karten, deren Farbidentität in der des Commanders enthalten ist
-  return `otag:${OTAG[category]} id<=${id} legal:commander -is:funny`;
+  return `otag:${OTAG[category]} id<=${id} legal:${format} -is:funny`;
 }
 
 // Vollständige Such-URL inkl. Sortierung nach Popularität (edhrec) und
 // eindeutigen Karten.
 export function buildSuggestionUrl(
   category: SuggestionCategory,
-  colorIdentity: string[]
+  colorIdentity: string[],
+  format = "commander"
 ): string {
-  const q = buildSuggestionQuery(category, colorIdentity);
+  const q = buildSuggestionQuery(category, colorIdentity, format);
   const params = new URLSearchParams({
     q,
     order: "edhrec",

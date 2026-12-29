@@ -1,17 +1,20 @@
 "use client";
 
 import { useState } from "react";
-import { ALL_ROLES, ROLE_LABEL, ROLE_TARGETS, countRoles, type CardRole, type RoleCard } from "@/lib/cardRoles";
+import { ALL_ROLES, ROLE_LABEL, countRoles, roleTargets, type CardRole, type RoleCard } from "@/lib/cardRoles";
 
 // Rollen-Bilanz des Decks (Ist vs. Richtwert) auf Basis der Scryfall-Tags.
 export function RoleOverview<T extends RoleCard & { id: string }>({
   cards,
   roles,
   pending,
+  deckSize = 100,
 }: {
   cards: T[];
   roles: Map<string, CardRole[]>;
   pending: number | null;
+  /** Deckgröße des Formats – bestimmt die Richtwerte */
+  deckSize?: number;
 }) {
   const [openRole, setOpenRole] = useState<string | null>(null);
   const { lands, byRole, unknown } = countRoles(cards, roles);
@@ -35,7 +38,7 @@ export function RoleOverview<T extends RoleCard & { id: string }>({
       </div>
       <ul className="space-y-1.5">
         {rows.map((row) => {
-          const target = ROLE_TARGETS[row.key as CardRole | "lands"];
+          const target = roleTargets(deckSize)[row.key as CardRole | "lands"];
           const count = row.cards.length;
           const low = target && count < target.min;
           const pct = target ? Math.min(100, Math.round((count / target.target) * 100)) : null;
