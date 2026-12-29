@@ -22,6 +22,24 @@ export type Release = {
 
 export const RELEASES: Release[] = [
   {
+    id: "2026-12-29d",
+    date: "2026-12-29",
+    title: "Kartenvorschläge für 60-Karten-Decks",
+    items: [
+      {
+        icon: "💡",
+        title: "Vorschläge je Format",
+        text: "Im Deck unter Check → „Weitere Kennzahlen“: günstige, im Format erlaubte Karten in deinen Farben – auch fürs Sideboard. Was du schon besitzt, steht vorn.",
+        href: "/decks",
+      },
+      {
+        icon: "🛠️",
+        title: "Seite bleibt, wie sie war",
+        text: "Nach dem ersten Speichern oder Hinzufügen sprangen Seiten manchmal auf Anfang: Fenster gingen zu, geladene Listen verschwanden. Das ist behoben.",
+      },
+    ],
+  },
+  {
     id: "2026-12-29c",
     date: "2026-12-29",
     title: "60-Karten-Decks: Standard, Modern & Co.",

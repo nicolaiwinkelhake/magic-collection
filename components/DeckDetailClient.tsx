@@ -326,6 +326,7 @@ export function DeckDetailClient({
   >([]);
   const [loadingSuggest, setLoadingSuggest] = useState(false);
   const [suggestLoaded, setSuggestLoaded] = useState(false);
+  const [suggestEmpty, setSuggestEmpty] = useState(false);
   const [suggestMsg, setSuggestMsg] = useState<{ text: string; type: "success" | "info" | "error" } | null>(null);
 
   async function loadSuggestions() {
@@ -335,12 +336,15 @@ export function DeckDetailClient({
       const res = await fetch(`/api/decks/${deck.id}/suggestions`);
       const data = await res.json();
       setSuggestGroups(data.suggestions ?? []);
+      setSuggestEmpty(!!data.empty);
+      if (data.empty) setSuggestLoaded(false); // nach dem ersten Hinzufügen erneut versuchen
+
     } finally {
       setLoadingSuggest(false);
     }
   }
 
-  async function addSuggestion(name: string) {
+  async function addSuggestion(name: string, toSide = false) {
     setSuggestMsg(null);
 
     // Prüfen ob Karte in Sammlung vorhanden
@@ -349,14 +353,18 @@ export function DeckDetailClient({
 
     if (checkData.owned || deck.is_test) {
       // Karte besitzen (oder Testdeck) → nur zum Deck hinzufügen, Sammlung bleibt unverändert
-      await fetch(`/api/decks/${deck.id}/cards`, {
+      const res = await fetch(`/api/decks/${deck.id}/${toSide ? "side" : "cards"}`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         // Karte ist schon in der Sammlung → nur ins Deck legen, nicht doppelt zählen.
-        body: JSON.stringify({ names: [name], addToCollection: false }),
-      });
+        body: JSON.stringify(toSide ? { entries: [{ name, quantity: 1 }], addToCollection: false } : { names: [name], addToCollection: false }),
+      }).catch(() => null);
       setSuggestMsg(
-        checkData.owned
+        !res?.ok
+          ? { text: `„${name}“ konnte nicht hinzugefügt werden. Bitte noch einmal versuchen.`, type: "error" }
+          : toSide
+          ? { text: `„${name}“ liegt jetzt im Sideboard.${checkData.owned ? "" : " Die Karte ist nicht in deiner Sammlung."}`, type: "success" }
+          : checkData.owned
           ? { text: `„${name}" ist in deiner Sammlung und wurde zum Deck hinzugefügt.`, type: "success" }
           : { text: `„${name}" wurde ins Testdeck gelegt (nicht in deiner Sammlung – als „fehlt“ markiert).`, type: "info" },
       );
@@ -1120,7 +1128,7 @@ export function DeckDetailClient({
 
         </CheckSection>
 
-        <CheckSection title="Weitere Kennzahlen" hint={constructed ? "Rollen, Manabasis, Kurve" : "Rollen, Manabasis, Kurve, Vorschläge von Scryfall"}>
+        <CheckSection title="Weitere Kennzahlen" hint="Rollen, Manabasis, Kurve, Vorschläge von Scryfall">
         {/* Analyse */}
         <div className="surface p-4 space-y-4">
           <h2 className="font-medium text-lg">📊 Deck-Analyse</h2>
@@ -1159,8 +1167,7 @@ export function DeckDetailClient({
           <ManaBasePanel cards={initialCards} />
         </div>
         <DeckCharts cards={initialCards} />
-        {/* Scryfall-basierte Kartenvorschläge (nach Farbidentität des Commanders) */}
-        {!constructed && (
+        {/* Scryfall-basierte Kartenvorschläge */}
         <div className="surface p-4">
           <div className="flex items-center justify-between">
             <h2 className="font-medium">Kartenvorschläge</h2>
@@ -1174,8 +1181,9 @@ export function DeckDetailClient({
             )}
           </div>
           <p className="text-xs text-zinc-500 mt-1">
-            Passend zur Farbidentität des Commanders, gefiltert nach den schwächsten
-            Kategorien deines Decks. Quelle: Scryfall.
+            {constructed
+              ? `Günstige, in ${format.label} erlaubte Karten in den Farben deines Decks. Karten aus deiner Sammlung stehen vorn. Quelle: Scryfall.`
+              : "Passend zur Farbidentität des Commanders, gefiltert nach den schwächsten Kategorien deines Decks. Quelle: Scryfall."}
           </p>
 
           {suggestMsg && (
@@ -1192,22 +1200,24 @@ export function DeckDetailClient({
             <p className="text-sm text-zinc-500 mt-3">Suche Vorschläge…</p>
           )}
 
-          {suggestLoaded && !loadingSuggest && suggestGroups.length === 0 && (
+          {(suggestLoaded || suggestEmpty) && !loadingSuggest && suggestGroups.length === 0 && (
             <p className="text-sm text-emerald-400 mt-3">
-              Keine offensichtlichen Lücken gefunden – das Deck ist gut ausbalanciert.
+              {suggestEmpty
+                ? "Leg zuerst ein paar Karten ins Deck – daraus ergeben sich die Farben."
+                : "Keine offensichtlichen Lücken gefunden – das Deck ist gut ausbalanciert."}
             </p>
           )}
 
           {suggestGroups.map((group) => (
             <div key={group.category} className="mt-4">
               <p className="text-sm font-medium text-indigo-300 mb-2">
-                Mehr {group.label}
+                {group.category === "side" ? group.label : `Mehr ${group.label}`}
               </p>
               <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-3">
                 {group.cards.map((c, i) => (
                   <div
                     key={c.id}
-                    className="relative rounded-lg overflow-hidden bg-zinc-950 border border-zinc-800 group"
+                    className="relative flex flex-col rounded-lg overflow-hidden bg-zinc-950 border border-zinc-800"
                   >
                     <button
                       onClick={() => setSuggestView({ category: group.category, index: i })}
@@ -1221,12 +1231,6 @@ export function DeckDetailClient({
                           {c.name}
                         </div>
                       )}
-                    </button>
-                    <button
-                      onClick={() => addSuggestion(c.name)}
-                      className="absolute inset-x-0 bottom-0 bg-indigo-600/90 hover:bg-indigo-500 transition text-xs py-1.5 font-medium opacity-0 group-hover:opacity-100"
-                    >
-                      + Hinzufügen
                     </button>
                     {c.eur !== null && (
                       <span className="pointer-events-none absolute top-1 left-1 bg-black/70 text-[10px] rounded px-1.5 py-0.5">
@@ -1252,13 +1256,18 @@ export function DeckDetailClient({
                         ))}
                       </div>
                     )}
+                    <button
+                      onClick={() => addSuggestion(c.name, group.category === "side")}
+                      className="mt-auto w-full bg-indigo-600/90 hover:bg-indigo-500 transition text-xs py-2 font-medium"
+                    >
+                      + Hinzufügen
+                    </button>
                   </div>
                 ))}
               </div>
             </div>
           ))}
         </div>
-        )}
         </CheckSection>
         </>
       )}
@@ -1727,7 +1736,7 @@ export function DeckDetailClient({
               );
             }}
             actions={(vc) => (
-              <button onClick={() => void addSuggestion(vc.name)} className={viewerButton.primary}>
+              <button onClick={() => void addSuggestion(vc.name, group.category === "side")} className={viewerButton.primary}>
                 + Hinzufügen
               </button>
             )}
