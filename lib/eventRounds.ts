@@ -23,7 +23,7 @@ export type ParticipantDeck = {
   id: string;
   user_id: string;
   name: string;
-  commander_name: string;
+  commander_name: string | null;
   commander_image_url: string | null;
 };
 

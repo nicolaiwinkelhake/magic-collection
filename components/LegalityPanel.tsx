@@ -16,38 +16,52 @@ function loadBanned(): Promise<CardPool | null> {
   return bannedCache;
 }
 
-type DeckLegalityCard = LegalityCard & { scryfall_id: string };
+export type DeckLegalityCard = LegalityCard & { scryfall_id: string };
+
+// Status je Format und Karte für die Sitzung merken: Nach jeder Änderung am Deck
+// werden nur neue Karten abgefragt. Commander getrennt (Pauper Commander prüft sie anders).
+const statusCache = new Map<string, string>();
+const statusKey = (format: DeckFormatKey, c: DeckLegalityCard) => `${format}|${c.is_commander ? "cmd" : ""}|${c.scryfall_id}`;
 
 async function loadPool(cards: DeckLegalityCard[], format: DeckFormatKey): Promise<CardPool | null> {
-  const data = await fetch("/api/legality/cards", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      format,
-      ids: Array.from(new Set(cards.map((c) => c.scryfall_id))),
-      commanderIds: cards.filter((c) => c.is_commander).map((c) => c.scryfall_id),
+  const todo = cards.filter((c) => !statusCache.has(statusKey(format, c)));
+  if (todo.length) {
+    const data = await fetch("/api/legality/cards", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        format,
+        ids: Array.from(new Set(todo.map((c) => c.scryfall_id))),
+        commanderIds: todo.filter((c) => c.is_commander).map((c) => c.scryfall_id),
+      }),
+    })
+      .then((r) => (r.ok ? r.json() : null))
+      .catch(() => null);
+    if (!data?.status) return null;
+    for (const c of todo) if (data.status[c.scryfall_id]) statusCache.set(statusKey(format, c), data.status[c.scryfall_id]);
+  }
+  return new Map(
+    cards.flatMap((c) => {
+      const status = statusCache.get(statusKey(format, c));
+      return status ? [[c.name, status] as const] : [];
     }),
-  })
-    .then((r) => (r.ok ? r.json() : null))
-    .catch(() => null);
-  if (!data?.status) return null;
-  return new Map(cards.filter((c) => data.status[c.scryfall_id]).map((c) => [c.name, data.status[c.scryfall_id] as string]));
+  );
 }
 
 export type DeckLegality = { result: LegalityResult; format: DeckFormat; pool: "loading" | "ready" | "failed" };
 
-export function useDeckLegality(cards: DeckLegalityCard[], formatKey: string | null | undefined): DeckLegality {
+export function useDeckLegality(cards: DeckLegalityCard[], side: DeckLegalityCard[], formatKey: string | null | undefined): DeckLegality {
   const format = deckFormat(formatKey);
   const [state, setState] = useState<{ pool: CardPool | null; status: DeckLegality["pool"] }>({ pool: null, status: "loading" });
   useEffect(() => {
     let off = false;
     setState({ pool: null, status: "loading" });
-    (format.key === "commander" ? loadBanned() : loadPool(cards, format.key)).then((pool) => {
+    (format.key === "commander" ? loadBanned() : loadPool(format.commander ? cards : [...cards, ...side], format.key)).then((pool) => {
       if (!off) setState({ pool, status: pool ? "ready" : "failed" });
     });
     return () => { off = true; };
-  }, [cards, format.key]);
-  const result = useMemo(() => checkDeckLegality(cards, state.pool, format.key), [cards, state.pool, format.key]);
+  }, [cards, side, format]);
+  const result = useMemo(() => checkDeckLegality(cards, state.pool, format.key, side), [cards, side, state.pool, format.key]);
   return { result, format, pool: state.status };
 }
 

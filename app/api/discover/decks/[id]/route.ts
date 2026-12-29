@@ -20,7 +20,7 @@ export async function GET(req: Request, { params }: { params: { id: string } }) 
   if (!user) return unauthorized();
   const decks = await loadMyDecks(supabase, user.id);
   const deck = decks.find((d) => d.id === params.id);
-  if (!deck) return Response.json({ error: "Deck nicht gefunden" }, { status: 404 });
+  if (!deck?.commander_name) return Response.json({ error: "Deck nicht gefunden" }, { status: 404 });
   const query = new URL(req.url).searchParams;
   const wanted = query.get("theme"); // null = automatisch, "" = allgemein
   // Budget: "own" = nur freie Karten der Sammlung, Zahl = Kaufkarten bis x €

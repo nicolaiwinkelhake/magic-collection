@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
-import { isDeckFormat } from "@/lib/deckFormats";
+import { deckFormat, isDeckFormat } from "@/lib/deckFormats";
 import { unionIdentity } from "@/lib/colorIdentity";
 import { commanderDeckRow, resolveCommander } from "@/lib/deckCommanders";
 
@@ -17,7 +17,7 @@ export async function PATCH(
   // Eigentümerschaft sicherstellen
   const { data: deck } = await supabase
     .from("decks")
-    .select("id, commander_name, partner_name")
+    .select("id, commander_name, partner_name, format")
     .eq("id", params.id)
     .eq("user_id", user.id)
     .single();
@@ -33,6 +33,13 @@ export async function PATCH(
     format?: string;
   };
   if (format !== undefined && !isDeckFormat(format)) return NextResponse.json({ error: "Unbekanntes Format" }, { status: 400 });
+  const current = deckFormat(deck.format);
+  if (format && deckFormat(format).commander !== current.commander) {
+    return NextResponse.json({ error: "Zwischen Formaten mit und ohne Commander lässt sich ein Deck nicht umstellen." }, { status: 400 });
+  }
+  if (!current.commander && (commanderName?.trim() || partnerName?.trim())) {
+    return NextResponse.json({ error: `${current.label}-Decks haben keinen Commander.` }, { status: 400 });
+  }
   const updates: Record<string, unknown> = {};
   let commandersChanged = false;
 

@@ -2,7 +2,7 @@ import { requireUser, unauthorized } from "@/lib/apiAuth";
 import { loadCombo } from "@/lib/comboData";
 import { getCommander } from "@/lib/edhrec";
 import { alignNames } from "@/lib/edhrecNames";
-import { commandersOf, loadCardInfo, loadFriendCards, loadMyCards, loadMyDecks, loadRoles, ownership } from "@/lib/discoverData";
+import { commandersOf, loadCardInfo, loadFriendCards, loadMyCards, loadMyDecks, loadRoles, ownership, withCommander } from "@/lib/discoverData";
 import { comboCuts, comboFits } from "@/lib/comboPlan";
 
 export const maxDuration = 60;
@@ -41,7 +41,7 @@ export async function GET(req: Request, { params }: { params: { id: string } }) 
 
   const only = new URL(req.url).searchParams.get("deck");
   const { complete, candidates } = comboFits(
-    decks.filter((d) => !only || d.id === only).map((d) => ({ id: d.id, name: d.name, identity: d.color_identity, cards: d.cards })),
+    withCommander(decks).filter((d) => !only || d.id === only).map((d) => ({ id: d.id, name: d.name, identity: d.color_identity, cards: d.cards })),
     names,
     combo.identity,
   );
@@ -67,6 +67,6 @@ export async function GET(req: Request, { params }: { params: { id: string } }) 
     planned,
     /** weitere passende Decks ohne ausführlichen Plan */
     others: candidates.slice(DECKS_PLANNED, DECKS_PLANNED + 4).map((f) => ({ deckId: f.deckId, deckName: f.deckName, missing: f.missing })),
-    hasDecks: decks.length > 0,
+    hasDecks: withCommander(decks).length > 0,
   });
 }

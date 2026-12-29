@@ -27,6 +27,28 @@ function splitPrint(text: string): { name: string; set?: string; collectorNumber
   };
 }
 
+// Überschriften kopierter Listen (Arena, Moxfield, MTGO …)
+const SIDE_HEADER = /^side ?(board|deck)\s*:?\s*(\(\d+\))?\s*:?$/i;
+const MAIN_HEADER = /^(deck|main ?deck|main ?board)\s*:?\s*(\(\d+\))?\s*:?$/i;
+
+/**
+ * Trennt eine Liste in Hauptdeck und Sideboard: Zeilen nach „Sideboard“ sowie
+ * Zeilen mit „SB:“ gehören ins Sideboard; die Überschriften selbst fallen weg.
+ */
+export function splitSideboard(text: string): { main: string; side: string } {
+  const main: string[] = [];
+  const side: string[] = [];
+  let inSide = false;
+  for (const raw of text.split(/\r?\n/)) {
+    const line = raw.trim();
+    if (SIDE_HEADER.test(line)) inSide = true;
+    else if (MAIN_HEADER.test(line)) inSide = false;
+    else if (/^SB:\s*/i.test(line)) side.push(line.replace(/^SB:\s*/i, ""));
+    else (inSide ? side : main).push(line);
+  }
+  return { main: main.join("\n"), side: side.filter(Boolean).join("\n") };
+}
+
 // Parst Zeilen wie:
 //   "Sol Ring"                 -> { name: "Sol Ring", quantity: 1, foil: false }
 //   "2x Lightning Bolt"        -> { name: "Lightning Bolt", quantity: 2, foil: false }

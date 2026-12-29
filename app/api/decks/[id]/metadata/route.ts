@@ -68,5 +68,6 @@ export async function POST(_request: Request, { params }: { params: { id: string
     await supabase.from("decks").update({ color_identity: colorIdentity }).eq("id", params.id).eq("user_id", user.id);
   }
 
-  return Response.json({ updated, colorIdentity });
+  // Deck ohne Commander: gespeicherte Identität bleibt (Farben kommen aus den Karten)
+  return Response.json({ updated, colorIdentity: commanders.length ? colorIdentity : (deck.color_identity ?? []) });
 }

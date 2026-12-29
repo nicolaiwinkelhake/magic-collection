@@ -28,7 +28,8 @@ export async function GET() {
   const { data: existingDecks } = await supabase
     .from("decks")
     .select("commander_name")
-    .eq("user_id", user.id);
+    .eq("user_id", user.id)
+    .not("commander_name", "is", null);
   const existingCommanders = new Set(
     (existingDecks ?? []).map((d) => d.commander_name.toLowerCase())
   );

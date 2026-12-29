@@ -22,6 +22,29 @@ export type Release = {
 
 export const RELEASES: Release[] = [
   {
+    id: "2026-12-29c",
+    date: "2026-12-29",
+    title: "60-Karten-Decks: Standard, Modern & Co.",
+    items: [
+      {
+        icon: "🃏",
+        title: "Decks ohne Commander",
+        text: "Neu beim Anlegen: Standard, Pioneer, Modern, Legacy, Vintage und Pauper. Mit − und + änderst du die Zahl der Kopien direkt in der Kartenliste.",
+        href: "/decks",
+      },
+      {
+        icon: "🔁",
+        title: "Sideboard mit 15 Karten",
+        text: "In diesen Formaten zählt das Sideboard bei der Regelprüfung mit. Beim Import kommen Karten unter der Zeile „Sideboard“ automatisch dorthin.",
+      },
+      {
+        icon: "🔎",
+        title: "Fehlende Karten nach Anzahl",
+        text: "Hast du eine Karte einmal, brauchst sie aber viermal, zeigt das Deck jetzt „3 fehlen“. Karten im Side Deck lassen sich außerdem antippen und durchwischen.",
+      },
+    ],
+  },
+  {
     id: "2026-12-29b",
     date: "2026-12-29",
     title: "Decks: mehrere Formate",

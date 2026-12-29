@@ -3,7 +3,7 @@ import { labelFolders } from "@/lib/folderLabels";
 import { redirect, notFound } from "next/navigation";
 import { DeckDetailClient } from "@/components/DeckDetailClient";
 import { selectAll } from "@/lib/supabase/selectAll";
-import { deckCardsValue } from "@/lib/deckOverview";
+import { deckCardsValue, deckFace, missingCopies, ownedQuantities } from "@/lib/deckOverview";
 
 export const dynamic = "force-dynamic";
 
@@ -43,14 +43,11 @@ export default async function DeckDetailPage({
     .order("name", { ascending: true });
 
   // Welche Deckkarten besitzt der Nutzer bereits in seiner Sammlung?
-  const owned = await selectAll<{ name: string }>(() =>
-    supabase.from("cards").select("name").eq("user_id", user.id).order("id")
+  const owned = await selectAll<{ name: string; quantity: number }>(() =>
+    supabase.from("cards").select("name, quantity").eq("user_id", user.id).order("id")
   );
-  const ownedNames = new Set(owned.map((c) => c.name.toLowerCase()));
-
-  const missing = (deckCards ?? []).filter(
-    (c) => !c.is_commander && !ownedNames.has(c.name.toLowerCase())
-  );
+  const ownedByName = ownedQuantities(owned);
+  const missing = missingCopies(deckCards ?? [], ownedByName);
 
   // Der Deckwert-Snapshot entsteht nachts im Preis-Cron (nicht bei jedem Aufruf).
 
@@ -65,11 +62,11 @@ export default async function DeckDetailPage({
 
   return (
     <DeckDetailClient
-      deck={deck}
+      deck={deck.commander_name ? deck : { ...deck, ...deckFace(deckCards ?? []) }}
       initialCards={deckCards ?? []}
       sideCards={sideCards ?? []}
       missing={missing}
-      totalValue={deckCardsValue(deckCards ?? [], !!deck.is_test, ownedNames)}
+      totalValue={deckCardsValue(deckCards ?? [], !!deck.is_test, ownedByName)}
       valueHistory={valueHistory ?? []}
       folders={labelFolders(folders ?? [])}
       initialTab={searchParams?.tab}

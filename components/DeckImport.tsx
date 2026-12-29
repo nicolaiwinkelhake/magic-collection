@@ -6,6 +6,7 @@
 import { confirmDialog, promptDialog } from "@/lib/dialogs";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { splitSideboard } from "@/lib/parseDeckList";
 import { fileToEntries, textToEntries, type ParsedSource } from "@/lib/importSource";
 import { createFolder } from "@/lib/folderApi";
 import { ListFormatHelp } from "@/components/ListFormatHelp";
@@ -31,12 +32,15 @@ export function DeckImport({
   commanders,
   folders,
   test = false,
+  sideboard,
 }: {
   deckId: string;
   /** Testdeck: Karten standardmäßig NICHT in die Sammlung buchen */
   test?: boolean;
   /** Commander des Decks – Hinweis, wenn ein verlinktes Deck einen anderen hat */
   commanders: string[];
+  /** 60-Karten-Format: „Sideboard“ in der Liste kommt ins Sideboard; ids = bisheriges Sideboard (für „ersetzen“) */
+  sideboard?: { ids: string[] };
   folders: Array<{ id: string; name: string }>;
 }) {
   const router = useRouter();
@@ -120,17 +124,56 @@ export function DeckImport({
 
   async function handleText() {
     if (!text.trim()) return;
-    if (await run(textToEntries(text), "Liste")) setText("");
+    const parts = sideboard ? splitSideboard(text) : null;
+    if (!parts?.side) {
+      if (await run(textToEntries(parts?.main ?? text), "Liste")) setText("");
+      return;
+    }
+    const side = textToEntries(parts.side).entries;
+    // Liste nur mit Sideboard: das Hauptdeck bleibt, wie es ist
+    const ok = parts.main.trim() ? await run(textToEntries(parts.main), "Liste", side) : await importSide(side, false);
+    if (ok) setText("");
+  }
+
+  // Sideboard-Teil der Liste. Erst hinzufügen, dann (beim Ersetzen) die alten
+  // Karten löschen – so geht bei einem Fehler nichts verloren.
+  async function importSide(entries: ParsedSource["entries"], replaceOld: boolean): Promise<boolean> {
+    const url = `/api/decks/${deckId}/side`;
+    const send = (method: string, body: unknown) =>
+      fetch(url, { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }).catch(() => null);
+    setRunning({ total: sumQty(entries), attempt: 1 });
+    let res = await send("POST", { entries, addToCollection: toCollection });
+    // 503 = Scryfall kurz weg, noch nichts geschrieben → gefahrlos noch einmal
+    if (res?.status === 503) {
+      await new Promise((r) => setTimeout(r, 2000));
+      res = await send("POST", { entries, addToCollection: toCollection });
+    }
+    const data = await res?.json().catch(() => null);
+    let cleared = true;
+    if (res?.ok && replaceOld && sideboard?.ids.length) cleared = !!(await send("DELETE", { ids: sideboard.ids }))?.ok;
+    setRunning(null);
+    router.refresh();
+    if (!res?.ok) {
+      setNotice(`Sideboard nicht importiert: ${data?.error ?? "Verbindung abgebrochen"}`);
+      return false;
+    }
+    const missing = (data?.notFound as string[] | undefined) ?? [];
+    setNotice(
+      `${karten(data?.inserted ?? 0)} ins Sideboard gelegt.` +
+        (missing.length ? ` Nicht gefunden: ${missing.join(", ")}.` : "") +
+        (cleared ? "" : " Das alte Sideboard konnte nicht entfernt werden – bitte prüfen."),
+    );
+    return true;
   }
 
   // Der Server löst erst alle Karten auf und schreibt danach; meldet er 503
   // (Scryfall kurz weg), wurde noch nichts geändert → neuer Versuch gefahrlos.
-  async function run(parsed: ParsedSource, source: string): Promise<boolean> {
+  async function run(parsed: ParsedSource, source: string, side: ParsedSource["entries"] = []): Promise<boolean> {
     if (parsed.problem) {
       setNotice(parsed.problem);
       return false;
     }
-    if (replace && !(await confirmDialog({ title: "Deckliste ersetzen?", message: "Die bestehende Deckliste wird durch diese Karten ersetzt. Der Commander bleibt erhalten.", confirmLabel: "Ersetzen", danger: true }))) return false;
+    if (replace && !(await confirmDialog({ title: "Deckliste ersetzen?", message: sideboard ? `Die bestehende Deckliste wird durch diese Karten ersetzt.${side.length ? " Auch das Sideboard wird ersetzt." : ""}` : "Die bestehende Deckliste wird durch diese Karten ersetzt. Der Commander bleibt erhalten.", confirmLabel: "Ersetzen", danger: true }))) return false;
     const total = sumQty(parsed.entries);
     setNotice(null);
     showReport(null);
@@ -164,6 +207,7 @@ export function DeckImport({
         }
         showReport({ source, at: new Date().toISOString(), replaced: replace, toCollection, added: data.added ?? [], notFound, repeated: data.repeated ?? [] });
         router.refresh();
+        if (side.length) await importSide(side, replace); // Meldung steht dann im Hinweis
         return true;
       }
       return false;
@@ -247,6 +291,7 @@ export function DeckImport({
           )}
           <p className="text-sm text-zinc-400">
             Ein Kartenname pro Zeile. Menge per „2x Name“, Foil per „Name *F*“.
+            {sideboard && " Karten unter einer Zeile „Sideboard“ kommen ins Sideboard."}
           </p>
           <ListFormatHelp />
           <div className="flex gap-2">
@@ -292,7 +337,7 @@ export function DeckImport({
           <label className="flex items-start gap-2 text-sm text-zinc-400 cursor-pointer">
             <input type="checkbox" checked={replace} onChange={(e) => setReplace(e.target.checked)} disabled={busy} className="rounded mt-0.5" />
             <span>
-              Deckliste ersetzen (bisherige Karten außer dem Commander werden entfernt
+              Deckliste ersetzen ({sideboard ? "bisherige Karten" : "bisherige Karten außer dem Commander"} werden entfernt
               {toCollection ? " und aus der Sammlung abgezogen" : "; die Sammlung bleibt unverändert"})
             </span>
           </label>
