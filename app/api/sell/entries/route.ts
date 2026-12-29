@@ -1,4 +1,5 @@
 import { requireUser, unauthorized } from "@/lib/apiAuth";
+import { deleteInChunks } from "@/lib/deleteInChunks";
 
 // Verkaufspreis / Menge einer Karte im Verkauf ändern, oder sie aus dem
 // Verkauf nehmen (bleibt in der Sammlung).
@@ -48,7 +49,7 @@ export async function DELETE(request: Request) {
   const body = await request.json().catch(() => ({}));
   const ids: string[] = Array.isArray(body.ids) ? body.ids : body.id ? [body.id] : [];
   if (!ids.length) return Response.json({ error: "Eintrag fehlt" }, { status: 400 });
-  const { error } = await supabase.from("folder_entries").delete().in("id", ids).eq("user_id", user.id);
-  if (error) return Response.json({ error: error.message }, { status: 500 });
+  const { error } = await deleteInChunks(ids, (chunk) => supabase.from("folder_entries").delete().in("id", chunk).eq("user_id", user.id));
+  if (error) return Response.json({ error }, { status: 500 });
   return Response.json({ ok: true });
 }
