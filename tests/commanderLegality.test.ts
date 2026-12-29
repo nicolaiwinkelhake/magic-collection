@@ -111,3 +111,43 @@ describe("Commander-Legalität", () => {
     expect(r.legal).toBe(true);
   });
 });
+
+describe("60-Karten-Formate", () => {
+  const n = (count: number, name: string, o: Partial<LegalityCard> = {}) => Array.from({ length: count }, () => card(name, o));
+  const lands = (count: number) => Array.from({ length: count }, forest);
+
+  it("legal: 60 oder mehr Karten, 4 Kopien, kein Commander nötig", () => {
+    const r = checkDeckLegality([...n(4, "Bolt"), ...lands(58)], new Map([["Bolt", "legal"]]), "modern", n(15, "Forest", { type_line: "Basic Land — Forest" }));
+    expect(r.legal).toBe(true);
+    expect(r.checks.some((c) => c.key === "commander" || c.key === "identity")).toBe(false);
+  });
+
+  it("zu wenige Karten, zu großes Sideboard", () => {
+    const r = checkDeckLegality(lands(59), new Map(), "modern", lands(16));
+    expect(byKey(r, "size").detail).toContain("es fehlen 1");
+    expect(byKey(r, "side").ok).toBe(false);
+  });
+
+  it("4 Kopien zählen über Deck und Sideboard zusammen, Ausnahmen bleiben", () => {
+    const rats = { oracle_text: "A deck can have any number of cards named Relentless Rats." };
+    const r = checkDeckLegality([...n(3, "Bolt"), ...n(20, "Relentless Rats", rats), ...lands(40)], new Map(), "modern", n(2, "Bolt"));
+    expect(byKey(r, "singleton").cards).toEqual(["5× Bolt"]);
+  });
+
+  it("Kartenpool und Bannliste gelten auch fürs Sideboard", () => {
+    const pool = new Map([["Sol Ring", "banned"], ["Neu", "not_legal"]]);
+    const r = checkDeckLegality([...n(1, "Neu"), ...lands(60)], pool, "legacy", n(1, "Sol Ring"));
+    expect(byKey(r, "banned").cards).toEqual(["Sol Ring"]);
+    expect(byKey(r, "pool").cards).toEqual(["Neu"]);
+  });
+
+  it("Vintage: beschränkte Karten nur einmal", () => {
+    const pool = new Map([["Black Lotus", "restricted"]]);
+    expect(checkDeckLegality([...n(1, "Black Lotus"), ...lands(60)], pool, "vintage").legal).toBe(true);
+    expect(byKey(checkDeckLegality([...n(1, "Black Lotus"), ...lands(60)], pool, "vintage", n(1, "Black Lotus")), "restricted").cards).toEqual(["2× Black Lotus"]);
+  });
+
+  it("Side Deck eines Commander-Decks bleibt ohne Einfluss", () => {
+    expect(checkDeckLegality(deckOf([cmd("A")], []), new Map(), "commander", n(40, "Bolt")).legal).toBe(true);
+  });
+});

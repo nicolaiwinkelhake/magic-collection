@@ -11,7 +11,8 @@ import type { Availability, CandidateInfo, DoctorDeckCard, FriendCopy } from "@/
 export type MyDeck = {
   id: string;
   name: string;
-  commander_name: string;
+  /** null = 60-Karten-Deck: belegt Karten, gehört aber nicht in EDHREC-Auswertungen */
+  commander_name: string | null;
   partner_name: string | null;
   commander_image_url: string | null;
   color_identity: string[];
@@ -38,6 +39,9 @@ export async function loadMyDecks(supabase: SupabaseClient, userId: string): Pro
     cards: rows.filter((r) => r.deck_id === d.id),
   }));
 }
+
+/** Nur Decks mit Commander (für EDHREC-Auswertungen). */
+export const withCommander = (decks: MyDeck[]) => decks.filter((d) => d.commander_name);
 
 export function commandersOf(deck: Pick<MyDeck, "commander_name" | "partner_name">): string[] {
   return [deck.commander_name, deck.partner_name].filter((x): x is string => !!x);

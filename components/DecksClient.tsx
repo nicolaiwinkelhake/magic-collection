@@ -6,7 +6,8 @@ import Link from "next/link";
 import Image from "next/image";
 import type { Deck } from "@/lib/deckTypes";
 import { ColorIdentity, ManaPip } from "@/components/ui/Mana";
-import { DECK_FORMATS, deckFormat, type DeckFormatKey } from "@/lib/deckFormats";
+import { FormatOptions } from "@/components/ui/FormatOptions";
+import { DECK_FORMATS, deckFormat, deckSizeOk, type DeckFormatKey } from "@/lib/deckFormats";
 import { DECK_SORTS, filterSortDecks, groupDecksByColors, usedFormats, type DeckSort, type DeckStats } from "@/lib/deckOverview";
 import { formatEur } from "@/lib/format";
 import { PageHeader } from "@/components/ui/PageHeader";
@@ -155,14 +156,11 @@ export function DecksClient({
                 onChange={(e) => setNewFormat(e.target.value as DeckFormatKey)}
                 className="input appearance-none pr-8"
               >
-                {DECK_FORMATS.map((f) => (
-                  <option key={f.key} value={f.key}>
-                    {f.label}
-                  </option>
-                ))}
+                <FormatOptions formats={DECK_FORMATS} />
               </select>
               <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs text-zinc-500" aria-hidden>▼</span>
             </label>
+            {deckFormat(newFormat).commander && <>
             <input
               placeholder="Commander (exakter Kartenname)"
               aria-label="Commander"
@@ -178,7 +176,8 @@ export function DecksClient({
               onChange={(e) => setPartnerName(e.target.value)}
               className="h-11 rounded-xl bg-white/5 border border-white/10 px-3 outline-none focus:border-indigo-400/70"
             />
-            {test && (
+            </>}
+            {test && deckFormat(newFormat).commander && (
               <label className="flex items-start gap-2 text-sm cursor-pointer sm:col-span-2 lg:col-span-4">
                 <input type="checkbox" checked={cmdrOwned} onChange={(e) => setCmdrOwned(e.target.checked)} className="rounded mt-0.5" />
                 <span>
@@ -198,7 +197,7 @@ export function DecksClient({
             </button>
           </div>
           <p className="text-xs text-zinc-500">
-            {deckFormat(newFormat).label}: {deckFormat(newFormat).hint}.
+            {deckFormat(newFormat).label}: {deckFormat(newFormat).hint}
           </p>
           {error && <p className="text-red-400 text-sm">{error}</p>}
         </form>
@@ -382,13 +381,13 @@ function DeckTile({ deck, st }: { deck: Deck; st?: DeckStats }) {
       <div className="absolute inset-x-0 bottom-0 p-4">
         <p className="font-semibold text-lg leading-tight truncate drop-shadow">{deck.name}</p>
         <p className="text-sm text-zinc-300 truncate">
-          {deck.commander_name}
+          {deck.commander_name ?? "Ohne Commander"}
           {deck.partner_name && ` + ${deck.partner_name}`}
         </p>
         {st && (
           <p className="mt-1 flex items-center gap-x-2 gap-y-1 flex-wrap text-xs tabular-nums">
-            <span className={st.cards === format.size ? "text-zinc-300" : "text-amber-300"} title={st.cards === format.size ? "Deck vollständig" : `Ein ${format.label}-Deck hat ${format.size} Karten`}>
-              {st.cards}/{format.size} Karten
+            <span className={deckSizeOk(format, st.cards) ? "text-zinc-300" : "text-amber-300"} title={deckSizeOk(format, st.cards) ? "Deck vollständig" : `Ein ${format.label}-Deck hat ${format.commander ? "" : "mindestens "}${format.size} Karten`}>
+              {format.commander || st.cards < format.size ? `${st.cards}/${format.size}` : st.cards} Karten
             </span>
             <span className="text-emerald-400 font-medium">{formatEur(st.value)}</span>
             {st.missing > 0 && (

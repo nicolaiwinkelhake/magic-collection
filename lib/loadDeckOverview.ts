@@ -2,7 +2,7 @@
 import { createClient } from "@/lib/supabase/server";
 import { selectAll } from "@/lib/supabase/selectAll";
 import type { Deck } from "@/lib/deckTypes";
-import { deckStats, type DeckCardLite, type DeckStats } from "@/lib/deckOverview";
+import { deckFace, deckStats, ownedQuantities, type DeckCardLite, type DeckStats } from "@/lib/deckOverview";
 
 export async function loadDeckOverview(
   supabase: ReturnType<typeof createClient>,
@@ -17,11 +17,15 @@ export async function loadDeckOverview(
     selectAll<DeckCardLite>(() =>
       supabase
         .from("deck_cards")
-        .select("deck_id, name, foil, is_commander, price_eur, price_eur_foil")
+        .select("deck_id, name, foil, is_commander, price_eur, price_eur_foil, type_line, colors, image_url")
         .in("deck_id", ids)
         .order("id"),
     ),
-    selectAll<{ name: string }>(() => supabase.from("cards").select("name").eq("user_id", userId).order("id")),
+    selectAll<{ name: string; quantity: number }>(() => supabase.from("cards").select("name, quantity").eq("user_id", userId).order("id")),
   ]);
-  return { decks, stats: deckStats(cards, new Set(owned.map((c) => c.name.toLowerCase())), test) };
+  return {
+    // ohne Commander: Farben und Titelbild aus den Karten
+    decks: decks.map((d) => (d.commander_name ? d : { ...d, ...deckFace(cards.filter((c) => c.deck_id === d.id)) })),
+    stats: deckStats(cards, ownedQuantities(owned), test),
+  };
 }

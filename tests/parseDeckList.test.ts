@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { parseDeckList } from "@/lib/parseDeckList";
+import { parseDeckList, splitSideboard } from "@/lib/parseDeckList";
 
 describe("parseDeckList", () => {
   it("liest einen einfachen Namen", () => {
@@ -70,5 +70,16 @@ describe("parseDeckList – Druck (Set + Nummer)", () => {
   it("Nummer so, wie sie auf der Karte steht: #259 und 259/342", () => {
     expect(parseDeckList("Sol Ring (C13) #259")[0]).toMatchObject({ name: "Sol Ring", set: "c13", collectorNumber: "259" });
     expect(parseDeckList("2 Sol Ring (C13) 259/342 *F*")[0]).toMatchObject({ name: "Sol Ring", quantity: 2, foil: true, set: "c13", collectorNumber: "259" });
+  });
+});
+
+describe("splitSideboard", () => {
+  it("trennt nach Überschrift (Arena/Moxfield) und SB: (MTGO)", () => {
+    expect(splitSideboard("Deck\n4 Lightning Bolt\n\nSideboard\n2 Pyroblast\n")).toEqual({ main: "4 Lightning Bolt\n", side: "2 Pyroblast" });
+    expect(splitSideboard("4 Lightning Bolt\r\nSB: 3 Smash to Smithereens")).toEqual({ main: "4 Lightning Bolt", side: "3 Smash to Smithereens" });
+    expect(splitSideboard("SIDEBOARD (15):\n1 Opt").side).toBe("1 Opt");
+  });
+  it("ohne Sideboard bleibt alles im Deck, auch ähnliche Kartennamen", () => {
+    expect(splitSideboard("1 Decked Out\n1 Sideboard Hero")).toEqual({ main: "1 Decked Out\n1 Sideboard Hero", side: "" });
   });
 });

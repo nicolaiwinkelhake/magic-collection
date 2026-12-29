@@ -65,8 +65,8 @@ export function PlaytestClient({ cards }: { cards: PlaytestCard[] }) {
 
       {!game && (
         <p className="text-xs text-zinc-500 mt-1">
-          Simuliert eine Starthand aus {nonCommander} Karten (Commander bleibt in
-          der Command Zone). Rein zum Testen der Kurve – kein echtes Spiel.
+          Simuliert eine Starthand aus {nonCommander} Karten
+          {nonCommander < cards.length && " (Commander bleibt in der Command Zone)"}. Rein zum Testen der Kurve – kein echtes Spiel.
         </p>
       )}
 

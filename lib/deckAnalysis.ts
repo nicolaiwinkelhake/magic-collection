@@ -77,7 +77,9 @@ export function analyzeDeck(
   cards: DeckCardLike[],
   commanderColorIdentity: string[],
   roles?: RolesByName,
-  deckSize = 100
+  deckSize = 100,
+  /** false = 60-Karten-Format ohne Commander: keine Richtwerte für Ramp, Removal, Draw, Wipes */
+  hasCommander = true
 ): { stats: Record<string, number>; suggestions: DeckSuggestion[] } {
   const t = guide(deckSize);
   const nonCommander = cards.filter((c) => !c.is_commander);
@@ -117,35 +119,42 @@ export function analyzeDeck(
     });
   }
 
-  if (lands.length < t.lands && totalCards >= deckSize * 0.6) {
+  if (!hasCommander && totalCards >= deckSize && lands.length < 18) {
+    suggestions.push({
+      severity: "info",
+      message: `${lands.length} Länder sind wenig. Üblich sind 20–26 auf 60 Karten, sehr schnelle Decks kommen mit weniger aus.`,
+    });
+  }
+
+  if (hasCommander && lands.length < t.lands && totalCards >= deckSize * 0.6) {
     suggestions.push({
       severity: "warning",
       message: `Nur ${lands.length} Länder erkannt. Empfohlen sind meist ${t.landsText} für ein konsistentes Deck.`,
     });
   }
 
-  if (ramp.length < t.roles && totalCards >= deckSize * 0.6) {
+  if (hasCommander && ramp.length < t.roles && totalCards >= deckSize * 0.6) {
     suggestions.push({
       severity: "warning",
       message: `Nur ${ramp.length} Mana-Beschleuniger gefunden. ${t.rampText} Ramp-Karten sorgen für konstantere Starts.`,
     });
   }
 
-  if (removal.length < t.roles && totalCards >= deckSize * 0.6) {
+  if (hasCommander && removal.length < t.roles && totalCards >= deckSize * 0.6) {
     suggestions.push({
       severity: "warning",
       message: `Nur ${removal.length} Removal-/Interaktionskarten gefunden. ${t.rolesText} werden empfohlen, um auf Bedrohungen reagieren zu können.`,
     });
   }
 
-  if (draw.length < t.roles && totalCards >= deckSize * 0.6) {
+  if (hasCommander && draw.length < t.roles && totalCards >= deckSize * 0.6) {
     suggestions.push({
       severity: "warning",
       message: `Nur ${draw.length} Kartenzieh-Effekte gefunden. ${t.rolesText} helfen, nicht die Hand leer zu spielen.`,
     });
   }
 
-  if (wipes.length === 0 && totalCards >= deckSize * 0.6) {
+  if (hasCommander && wipes.length === 0 && totalCards >= deckSize * 0.6) {
     suggestions.push({
       severity: "info",
       message:
@@ -172,8 +181,9 @@ export function analyzeDeck(
   if (suggestions.length === 0 && totalCards >= deckSize * 0.6) {
     suggestions.push({
       severity: "info",
-      message:
-        "Die Grundstruktur (Länder, Ramp, Removal, Draw) sieht solide aus!",
+      message: hasCommander
+        ? "Die Grundstruktur (Länder, Ramp, Removal, Draw) sieht solide aus!"
+        : "Länderzahl und Manakurve sehen solide aus!",
     });
   }
 

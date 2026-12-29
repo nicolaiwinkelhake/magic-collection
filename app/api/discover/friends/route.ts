@@ -1,7 +1,7 @@
 import { requireUser, unauthorized } from "@/lib/apiAuth";
 import { getCommander } from "@/lib/edhrec";
 import { alignNames } from "@/lib/edhrecNames";
-import { commandersOf, loadFriendCards, loadMyCards, loadMyDecks, ownership } from "@/lib/discoverData";
+import { commandersOf, loadFriendCards, loadMyCards, loadMyDecks, ownership, withCommander } from "@/lib/discoverData";
 
 export const maxDuration = 60;
 
@@ -17,7 +17,7 @@ export async function GET() {
   const own = ownership(myCards, decks);
 
   const out = [];
-  for (const deck of decks) {
+  for (const deck of withCommander(decks)) {
     const edh = await getCommander(supabase, commandersOf(deck));
     if (!edh) continue;
     const inDeck = new Set(deck.cards.map((c) => c.name));

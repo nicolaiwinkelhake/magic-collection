@@ -119,7 +119,8 @@ const ROLE_TARGETS_60: typeof ROLE_TARGETS = {
   removal: { min: 4, target: 5 },
   wipe: { min: 1, target: 2 },
 };
-export const roleTargets = (deckSize: number) => (deckSize === 60 ? ROLE_TARGETS_60 : ROLE_TARGETS);
+/** Richtwerte je Deckgröße; 0 = keine (60-Karten-Formate ohne Commander sind dafür zu verschieden) */
+export const roleTargets = (deckSize: number): typeof ROLE_TARGETS => (!deckSize ? {} : deckSize === 60 ? ROLE_TARGETS_60 : ROLE_TARGETS);
 
 export function isLand(card: { type_line: string | null }): boolean {
   // Rückseiten zählen nicht: "Instant // Land" (MDFC) bleibt ein Zauber.

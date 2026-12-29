@@ -1,5 +1,5 @@
 import { requireUser, unauthorized } from "@/lib/apiAuth";
-import { commandersOf, loadMyDecks, loadRoles } from "@/lib/discoverData";
+import { commandersOf, loadMyDecks, loadRoles, withCommander } from "@/lib/discoverData";
 import { getCommander } from "@/lib/edhrec";
 import { alignNames } from "@/lib/edhrecNames";
 import { deckSynergy } from "@/lib/deckSynergy";
@@ -16,7 +16,7 @@ export const maxDuration = 60;
 export async function GET() {
   const { supabase, user } = await requireUser();
   if (!user) return unauthorized();
-  const decks = await loadMyDecks(supabase, user.id);
+  const decks = withCommander(await loadMyDecks(supabase, user.id));
   const names = decks.flatMap((d) => d.cards.map((c) => c.name));
   const roles = await loadRoles(supabase, names, 40);
   // Stimmigkeit nur aus schon gespeicherten EDHREC-Daten (keine neuen Abfragen)

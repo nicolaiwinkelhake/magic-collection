@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { deckCardsValue, deckSnapshotValues, deckStats, filterSortDecks, groupDecksByColors, usedFormats } from "@/lib/deckOverview";
+import { deckCardsValue, deckSnapshotValues, deckStats, filterSortDecks, groupDecksByColors, usedFormats, deckFace, missingCopies } from "@/lib/deckOverview";
 import type { Deck } from "@/lib/deckTypes";
 
 const deck = (id: string, name: string, cmdr: string, ci: string[], created: string) =>
@@ -14,13 +14,13 @@ const cards = [
 
 describe("deckStats", () => {
   it("zählt Karten, Wert (Foilpreis) und fehlende Karten ohne Commander", () => {
-    const s = deckStats(cards, new Set(["sol ring", "island"]));
+    const s = deckStats(cards, new Map([["sol ring", 1], ["island", 1]]));
     expect(s.a).toEqual({ cards: 3, value: 155.5, missing: 1 });
     expect(s.b).toEqual({ cards: 1, value: 0.1, missing: 0 });
   });
   it("zählt im Testdeck nur den Wert von Karten aus der Sammlung (auch beim Commander)", () => {
     const owned = new Set(["sol ring"]);
-    const s = deckStats(cards, owned, true);
+    const s = deckStats(cards, new Map([...owned].map((n) => [n, 1])), true);
     expect(s.a).toEqual({ cards: 3, value: 3.5, missing: 1 });
     expect(s.b).toEqual({ cards: 1, value: 0, missing: 1 });
     expect(deckCardsValue(cards.slice(0, 3), true, owned)).toBe(3.5);
@@ -48,7 +48,7 @@ describe("deckSnapshotValues", () => {
 
 describe("filterSortDecks", () => {
   const decks = [deck("a", "Goblins", "Krenko", ["R"], "2026-01-02"), deck("b", "Superfriends", "Atraxa", ["W", "U", "B", "G"], "2026-01-03"), deck("c", "Artefakte", "Karn", [], "2026-01-01")];
-  const stats = deckStats(cards, new Set());
+  const stats = deckStats(cards, new Map());
   it("sucht in Name und Commander", () => {
     expect(filterSortDecks(decks, stats, { query: "atra" }).map((d) => d.id)).toEqual(["b"]);
     expect(filterSortDecks(decks, stats, { query: "gob" }).map((d) => d.id)).toEqual(["a"]);
@@ -89,5 +89,22 @@ describe("Format-Filter", () => {
     expect(usedFormats(decks).map((f) => [f.format.key, f.count])).toEqual([["commander", 1], ["brawl", 1]]);
     expect(filterSortDecks(decks, {}, { format: "brawl" }).map((d) => d.id)).toEqual(["b"]);
     expect(filterSortDecks(decks, {}, { format: "commander" }).map((d) => d.id)).toEqual(["a"]);
+  });
+});
+
+describe("Decks ohne Commander", () => {
+  it("fehlende Karten zählen je Kopie, Standardländer nur ganz oder gar nicht", () => {
+    const c = (name: string, is_commander = false) => ({ name, is_commander });
+    const cards = [c("Lightning Bolt"), c("Lightning Bolt"), c("Lightning Bolt"), c("Mountain"), c("Mountain"), c("Krenko", true)];
+    expect(missingCopies(cards, new Map([["lightning bolt", 1], ["mountain", 1]])).map((x) => x.name)).toEqual(["Lightning Bolt", "Lightning Bolt"]);
+    expect(missingCopies(cards, new Map([["lightning bolt", 4]])).map((x) => x.name)).toEqual(["Mountain", "Mountain"]);
+  });
+  it("Farben aus den Zaubern, Titelbild = wertvollste Karte (keine Länder)", () => {
+    const card = (type_line: string, colors: string[], image_url: string, price_eur: number) => ({ type_line, colors, image_url, foil: false, price_eur, price_eur_foil: null });
+    expect(deckFace([card("Instant", ["R"], "bolt", 1), card("Creature", ["G", "R"], "goyf", 20), card("Land", [], "fetch", 50)])).toEqual({
+      color_identity: ["R", "G"],
+      commander_image_url: "goyf",
+    });
+    expect(deckFace([])).toEqual({ color_identity: [], commander_image_url: null });
   });
 });

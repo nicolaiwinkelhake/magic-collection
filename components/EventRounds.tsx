@@ -360,7 +360,7 @@ function RoundEditor({
                     <option value="">Deck wählen …</option>
                     {own.map((d) => (
                       <option key={d.id} value={d.id}>
-                        {d.name === d.commander_name ? d.name : `${d.name} (${d.commander_name})`}
+                        {!d.commander_name || d.name === d.commander_name ? d.name : `${d.name} (${d.commander_name})`}
                       </option>
                     ))}
                     <option value={OTHER}>Anderes Deck …</option>

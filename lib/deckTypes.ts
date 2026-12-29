@@ -2,14 +2,15 @@ export type Deck = {
   id: string;
   user_id: string;
   name: string;
-  commander_name: string;
+  /** null = Deck ohne Commander (60-Karten-Formate, Migration 073) */
+  commander_name: string | null;
   partner_name?: string | null;
   commander_image_url: string | null;
   color_identity: string[];
   created_at: string;
   /** Testdeck (Migration 060): eigener Menüpunkt, Markierung "Test Deck XY" */
   is_test?: boolean | null;
-  /** Format (Migration 072), Schlüssel siehe lib/deckFormats.ts */
+  /** Format (Migration 072/073), Schlüssel siehe lib/deckFormats.ts */
   format?: string | null;
 };
 

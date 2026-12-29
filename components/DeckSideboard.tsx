@@ -9,6 +9,8 @@ import { selectAll } from "@/lib/supabase/selectAll";
 import { addToBasket, type Basket } from "@/lib/tradeBasket";
 import { parseDeckList } from "@/lib/parseDeckList";
 import { ManaCost } from "@/components/ui/Mana";
+import { CardViewer, viewerButton } from "@/components/ui/CardViewer";
+import { SIDEBOARD_MAX } from "@/lib/deckFormats";
 import { formatEur } from "@/lib/format";
 
 // Side Deck eines Decks: Karten, die (noch) nicht im Deck sind – zum Tauschen
@@ -22,6 +24,9 @@ export type SideCard = {
   image_url: string | null;
   mana_cost: string | null;
   type_line: string | null;
+  oracle_text?: string | null;
+  colors?: string[] | null;
+  color_identity?: string[] | null;
   price_eur: number | null;
   price_eur_foil: number | null;
   set_code: string | null;
@@ -42,16 +47,21 @@ export function DeckSideboard({
   cards: initial,
   onChanged,
   isTest = false,
+  sideboard = false,
 }: {
   deckId: string;
   cards: SideCard[];
   onChanged: () => void;
   /** Testdeck: Import bucht standardmäßig nicht in die Sammlung */
   isTest?: boolean;
+  /** 60-Karten-Format: echtes Sideboard (bis 15 Karten, zählt für die Regeln) */
+  sideboard?: boolean;
 }) {
   // eigene Liste: Hinzufügen/Entfernen ohne Neuladen; Verschieben ins Deck lädt die Seite neu
   const [cards, setCards] = useState<SideCard[]>(initial);
   useEffect(() => setCards(initial), [initial]);
+  const label = sideboard ? "Sideboard" : "Side Deck";
+  const [viewKey, setViewKey] = useState<string | null>(null);
   const [query, setQuery] = useState("");
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
@@ -108,7 +118,7 @@ export function DeckSideboard({
       foil: b.card.foil,
     }));
     const n = basket.reduce((s, b) => s + b.qty, 0);
-    if (entries.length) void call("POST", { entries }, `${n} ${n === 1 ? "Karte" : "Karten"} aus der Sammlung ins Side Deck gelegt`);
+    if (entries.length) void call("POST", { entries }, `${n} ${n === 1 ? "Karte" : "Karten"} aus der Sammlung ins ${label} gelegt`);
   }
 
   async function runImport() {
@@ -143,6 +153,7 @@ export function DeckSideboard({
     }
     return Array.from(m.values()).sort((a, b) => a[0].name.localeCompare(b[0].name));
   }, [cards]);
+  const viewIndex = viewKey ? stacks.findIndex((g) => g[0].id === viewKey) : -1;
   const value = cards.reduce((s, c) => s + (priceOf(c) ?? 0), 0);
 
   async function call(
@@ -165,6 +176,7 @@ export function DeckSideboard({
     }
     if (method === "POST" && Array.isArray(data?.cards)) setCards((c) => [...c, ...data.cards]);
     if (method === "DELETE") setCards((c) => c.filter((x) => !body.ids?.includes(x.id)));
+    if (sideboard && method !== "PATCH") onChanged(); // Regelprüfung zählt das Sideboard mit
     if (method === "PATCH") {
       // Deck ändert sich → Seite neu laden, Meldung mitnehmen
       try {
@@ -184,12 +196,19 @@ export function DeckSideboard({
     <section className="surface p-4 space-y-3" aria-labelledby="side-deck-title">
       <div className="flex items-baseline justify-between gap-3">
         <h2 id="side-deck-title" className="font-medium text-lg">
-          Side Deck <span className="text-sm font-normal text-zinc-500 tabular-nums">{cards.length}</span>
+          {label}{" "}
+          <span className={`text-sm font-normal tabular-nums ${sideboard && cards.length > SIDEBOARD_MAX ? "text-rose-300" : "text-zinc-500"}`}>
+            {cards.length}
+            {sideboard && `/${SIDEBOARD_MAX}`}
+          </span>
         </h2>
         {cards.length > 0 && <span className="text-sm text-emerald-400 tabular-nums">{formatEur(value)}</span>}
       </div>
       <p className="text-xs text-zinc-500">
-        Karten zum Austauschen oder als Ideen. Sie zählen nicht zum Deck (Anzahl, Analyse, Legalität, Deckwert). Mit ↑ kommen sie ins Deck;
+        {sideboard
+          ? `Bis zu ${SIDEBOARD_MAX} Karten zum Austauschen zwischen den Spielen. Sie zählen bei der Regelprüfung mit (höchstens 4 Kopien zusammen mit dem Deck), nicht beim Deckwert.`
+          : "Karten zum Austauschen oder als Ideen. Sie zählen nicht zum Deck (Anzahl, Analyse, Legalität, Deckwert)."}{" "}
+        Mit ↑ kommen sie ins Deck;
         aus dem Deck (Reiter „Karten“) kommen sie über „Auswählen“ oder die Kartenansicht hierher.
       </p>
 
@@ -213,7 +232,7 @@ export function DeckSideboard({
             onChange={(e) => setText(e.target.value)}
             rows={6}
             placeholder={"1 Sol Ring\n2x Lightning Bolt\n1 Brainstorm (C21) 263 *F*"}
-            aria-label="Kartenliste für das Side Deck"
+            aria-label={`Kartenliste für das ${label}`}
             className="w-full rounded-xl bg-white/5 border border-white/10 p-3 text-sm outline-none focus:border-indigo-400/70 placeholder:text-zinc-600"
           />
           <p className="text-xs text-zinc-500">Eine Karte pro Zeile, wie beim Deck-Import. Kopierte Listen aus Moxfield, Archidekt & Co. gehen auch.</p>
@@ -223,13 +242,13 @@ export function DeckSideboard({
               <span className="text-zinc-200">Auch in die Sammlung buchen</span>
               <span className="block text-xs text-zinc-500">
                 {toCollection
-                  ? "Die Karten kommen ins Side Deck und zusätzlich in deine Sammlung."
-                  : "Nur ins Side Deck – deine Sammlung bleibt unverändert (z. B. wenn du die Karten schon hast oder erst planst)."}
+                  ? `Die Karten kommen ins ${label} und zusätzlich in deine Sammlung.`
+                  : `Nur ins ${label} – deine Sammlung bleibt unverändert (z. B. wenn du die Karten schon hast oder erst planst).`}
               </span>
             </span>
           </label>
           <button type="button" onClick={() => void runImport()} disabled={busy || !text.trim()} className="btn-primary w-full disabled:opacity-40">
-            {busy ? "Importiere …" : "Ins Side Deck importieren"}
+            {busy ? "Importiere …" : `Ins ${label} importieren`}
           </button>
         </div>
       )}
@@ -239,7 +258,7 @@ export function DeckSideboard({
         onChange={setQuery}
         onPick={(match) => {
           setQuery("");
-          void call("POST", { scryfallIds: [match.id] }, `${match.name} ins Side Deck gelegt`);
+          void call("POST", { scryfallIds: [match.id] }, `${match.name} ins ${label} gelegt`);
         }}
         onFallback={() => setMsg("Keine Karte gefunden – Namen prüfen.")}
         busy={busy}
@@ -261,6 +280,7 @@ export function DeckSideboard({
             const p = priceOf(c);
             return (
               <li key={c.id} className="flex items-center gap-3 px-1 py-2">
+                <button type="button" onClick={() => setViewKey(c.id)} aria-label={`${c.name} ansehen`} className="flex min-w-0 flex-1 items-center gap-3 rounded-lg text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400">
                 <span className="shrink-0 w-10 h-14 rounded-[4px] overflow-hidden bg-zinc-800">
                   {c.image_url && <Image src={c.image_url} alt="" width={40} height={56} className="w-full h-full object-cover" />}
                 </span>
@@ -280,6 +300,7 @@ export function DeckSideboard({
                     <span className="shrink-0 ml-auto tabular-nums text-emerald-400">{p != null ? formatEur(p) : "–"}</span>
                   </span>
                 </span>
+                </button>
                 <button
                   type="button"
                   disabled={busy}
@@ -293,8 +314,8 @@ export function DeckSideboard({
                 <button
                   type="button"
                   disabled={busy}
-                  onClick={() => void call("DELETE", { ids: [c.id] }, `${c.name} aus dem Side Deck entfernt`)}
-                  aria-label={`${c.name} aus dem Side Deck entfernen`}
+                  onClick={() => void call("DELETE", { ids: [c.id] }, `${c.name} aus dem ${label} entfernt`)}
+                  aria-label={`${c.name} aus dem ${label} entfernen`}
                   title={group.length > 1 ? "Eine Kopie entfernen" : "Entfernen"}
                   className="hit relative shrink-0 grid place-items-center w-8 h-8 rounded-full text-zinc-500 hover:text-white hover:bg-red-600/80 transition disabled:opacity-40"
                 >
@@ -305,6 +326,26 @@ export function DeckSideboard({
           })}
         </ul>
       )}
+      {viewIndex >= 0 && (
+        <CardViewer
+          cards={stacks.map((g) => ({ ...g[0], key: g[0].id, quantity: g.length }))}
+          index={viewIndex}
+          onIndexChange={(i) => setViewKey(stacks[i][0].id)}
+          onClose={() => setViewKey(null)}
+          actions={(v) => {
+            const c = stacks.find((g) => g[0].id === v.key)?.[0];
+            return sideboard && c?.scryfall_id ? (
+              <button
+                onClick={() => void call("POST", { entries: [{ name: c.name, scryfallId: c.scryfall_id, foil: c.foil, quantity: 1 }] }, `Weitere Kopie von ${c.name} ins ${label} gelegt`)}
+                disabled={busy}
+                className={`${viewerButton.secondary} disabled:opacity-40`}
+              >
+                + Weitere Kopie
+              </button>
+            ) : null;
+          }}
+        />
+      )}
       {browse && (
         <TradeCollectionBrowser
           title="Deine Sammlung"
@@ -313,9 +354,9 @@ export function DeckSideboard({
           basket={basket}
           onAdd={(card) => setBasket((b) => addToBasket(b, [card]))}
           onClose={closeCollection}
-          hint="Antippen legt die Karte ins Side Deck"
-          backLabel="Ins Side Deck übernehmen"
-          target="ins Side Deck"
+          hint={`Antippen legt die Karte ins ${label}`}
+          backLabel={`Ins ${label} übernehmen`}
+          target={`ins ${label}`}
         />
       )}
     </section>

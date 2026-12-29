@@ -8,9 +8,11 @@ import { Filters } from "@/components/Filters";
 import { chipCls } from "@/components/ui/FilterKit";
 import { DEFAULT_FILTERS, filterAndSortCards, setCodes, type FilterState } from "@/lib/cardFilters";
 import type { AdvField } from "@/lib/advancedFilter";
-import { DECK_FORMATS, deckFormat } from "@/lib/deckFormats";
+import { FormatOptions } from "@/components/ui/FormatOptions";
+import { copyLimit } from "@/lib/commanderLegality";
+import { deckFormat, switchableFormats } from "@/lib/deckFormats";
 import { SaltPanel } from "@/components/SaltPanel";
-import { LegalityBadge, LegalityPanel, legalityLabel, useDeckLegality } from "@/components/LegalityPanel";
+import { LegalityBadge, LegalityPanel, legalityLabel, useDeckLegality, type DeckLegalityCard } from "@/components/LegalityPanel";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { DeckImport } from "@/components/DeckImport";
@@ -46,6 +48,9 @@ import { DeckSideboard, type SideCard } from "@/components/DeckSideboard";
 import { toggle, toggleAll } from "@/lib/selection";
 
 const artCrop = (url: string) => url.replace("/normal/", "/art_crop/").replace("/large/", "/art_crop/");
+
+// feste Referenz: ein neues [] je Rendern würde die Regelprüfung endlos neu starten
+const NO_SIDE: SideCard[] = [];
 
 const DECK_TABS = [
   { key: "cards", label: "Karten" },
@@ -103,6 +108,13 @@ function CheckSection({
   );
 }
 
+/** Gleichnamige Karten zusammenfassen („3× …“) */
+function copiesByName<T extends { name: string }>(cards: T[]): T[][] {
+  const m = new Map<string, T[]>();
+  for (const c of cards) m.set(c.name, [...(m.get(c.name) ?? []), c]);
+  return Array.from(m.values());
+}
+
 type FriendOwnership = Record<string, { friendEmail: string; quantity: number }[]>;
 
 /** Felder, die Deckkarten nicht haben bzw. die im Deck keinen Sinn ergeben */
@@ -111,7 +123,7 @@ const DECK_EXCLUDE: AdvField[] = ["rarity", "quantity", "forTrade", "deck", "fol
 export function DeckDetailClient({
   deck,
   initialCards,
-  sideCards = [],
+  sideCards = NO_SIDE,
   missing = [],
   totalValue,
   valueHistory = [],
@@ -132,9 +144,20 @@ export function DeckDetailClient({
   initialTab?: string;
 }) {
   const router = useRouter();
+  // Sideboard für Regelprüfung und Kopien-Limit (60-Karten-Formate)
+  const sideRules = useMemo<DeckLegalityCard[]>(
+    () =>
+      sideCards.flatMap((c) =>
+        c.scryfall_id ? [{ scryfall_id: c.scryfall_id, name: c.name, type_line: c.type_line, oracle_text: c.oracle_text ?? null, colors: c.colors ?? null, color_identity: c.color_identity, is_commander: false }] : [],
+      ),
+    [sideCards],
+  );
   const [tab, setTabState] = useState<DeckTab>(() => toTab(initialTab) ?? "cards");
   // „Regeln & Power-Level“ im Check – öffnet sich beim Tippen auf das Legalitäts-Abzeichen
   const format = deckFormat(deck.format);
+  // 60-Karten-Format: kein Commander, bis zu 4 Kopien, Sideboard zählt mit
+  const constructed = !format.commander;
+  const sideName = constructed ? "Sideboard" : "Side Deck";
   // (ohne EDHREC-Check steht dort sonst nichts Offenes)
   const [rulesOpen, setRulesOpen] = useState(!format.edhrec);
   // Reiter je Deck merken: router.refresh (z. B. nach einem Import) baut die
@@ -207,7 +230,7 @@ export function DeckDetailClient({
       actions: [
         { icon: "➕", label: "Karte hinzufügen", hint: "Name oder Set + Nummer" },
         { icon: "📥", label: "Karten importieren", hint: "Liste einfügen oder Datei (Moxfield, Archidekt …)" },
-        { icon: "☑️", label: "Mehrere auswählen", hint: "Entfernen oder ins Side Deck verschieben" },
+        { icon: "☑️", label: "Mehrere auswählen", hint: `Entfernen oder ins ${sideName} verschieben` },
         { icon: "📋", label: "Deckliste kopieren", hint: "Zum Einfügen in Moxfield oder Archidekt" },
         { icon: "💾", label: "Als .txt speichern" },
       ],
@@ -237,7 +260,13 @@ export function DeckDetailClient({
   // buchen (wie beim Import), im Testdeck nur ins Deck (dann „fehlt“).
   async function addCard(pick: { name: string; scryfallId?: string }) {
     const name = pick.name;
-    if (!BASIC_LAND.test(name) && initialCards.some((c) => c.name.toLowerCase() === name.toLowerCase())) {
+    const same = [...initialCards, ...sideRules].filter((c) => c.name.toLowerCase() === name.toLowerCase());
+    if (constructed) {
+      if (same.length && same.length >= copyLimit(same[0], 4)) {
+        showError(`„${name}“ ist schon ${same.length}× im Deck (Sideboard zählt mit)`);
+        return;
+      }
+    } else if (!BASIC_LAND.test(name) && initialCards.some((c) => c.name.toLowerCase() === name.toLowerCase())) {
       showError(`„${name}“ ist schon im Deck`);
       return;
     }
@@ -381,8 +410,16 @@ export function DeckDetailClient({
   const listHref = deck.is_test ? "/testdecks" : "/decks";
   // Testdecks dürfen Karten enthalten, die man (noch) nicht besitzt – sie
   // werden in der Kartenliste als "fehlt" markiert, nicht in die Sammlung gebucht.
-  const missingNames = useMemo(() => new Set(missing.map((c) => c.name.toLowerCase())), [missing]);
-  const isMissing = (name: string) => !!deck.is_test && missingNames.has(name.toLowerCase());
+  // In 60-Karten-Decks auch sonst: Kopien lassen sich dort ohne Sammlung erhöhen.
+  const missingByName = useMemo(() => {
+    const m = new Map<string, number>();
+    for (const c of missing) m.set(c.name.toLowerCase(), (m.get(c.name.toLowerCase()) ?? 0) + 1);
+    return m;
+  }, [missing]);
+  const missingLabel = (name: string, copies: number) => {
+    const n = deck.is_test || constructed ? missingByName.get(name.toLowerCase()) ?? 0 : 0;
+    return !n ? null : copies > 1 && constructed ? `${n} ${n === 1 ? "fehlt" : "fehlen"}` : "fehlt";
+  };
   const [movingKind, setMovingKind] = useState(false);
   async function toggleTest() {
     setMovingKind(true);
@@ -446,7 +483,7 @@ export function DeckDetailClient({
 
   // Sofort entfernen, mit „Rückgängig“ in der Einblendung (fügt denselben
   // Druck wieder hinzu, ohne die Sammlung anzufassen).
-  async function removeDeckCard(cardId: string, cardName: string) {
+  async function removeDeckCard(cardId: string, cardName: string): Promise<boolean> {
     const card = initialCards.find((c) => c.id === cardId);
     const res = await fetch(`/api/decks/${deck.id}/cards`, {
       method: "DELETE",
@@ -456,7 +493,7 @@ export function DeckDetailClient({
     if (!res?.ok) {
       const data = await res?.json().catch(() => ({}));
       showError(`Fehler beim Entfernen: ${data?.error ?? res?.status ?? "Verbindung"}`);
-      return;
+      return false;
     }
     router.refresh();
     showToast(`„${cardName}“ aus dem Deck entfernt`, {
@@ -477,7 +514,62 @@ export function DeckDetailClient({
           }
         : undefined,
     });
+    return true;
   }
+
+  // 60-Karten-Formate: Kopien im Deck per − / + ändern (nur Deck, Sammlung unverändert).
+  // Gesperrt, bis die neue Liste da ist – sonst träfe ein zweiter Tipp dieselbe Kopie.
+  const [stepping, setStepping] = useState(false);
+  useEffect(() => setStepping(false), [initialCards]);
+  const copiesOf = (name: string) => [...initialCards, ...sideCards].filter((c) => c.name === name).length;
+  const canAddCopy = (card: DeckCard) => copiesOf(card.name) < copyLimit(card, 4);
+  async function addCopy(card: DeckCard) {
+    if (stepping || !canAddCopy(card)) return;
+    setStepping(true);
+    const res = await fetch(`/api/decks/${deck.id}/cards`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        entries: [{ name: card.name, quantity: 1, scryfallId: card.scryfall_id, foil: !!card.foil }],
+        addToCollection: false,
+      }),
+    }).catch(() => null);
+    if (!res?.ok) {
+      setStepping(false);
+      const data = await res?.json().catch(() => null);
+      showError(data?.error ?? "Kopie konnte nicht hinzugefügt werden");
+      return;
+    }
+    router.refresh();
+  }
+  async function removeCopy(card: DeckCard) {
+    if (stepping) return;
+    setStepping(true);
+    if (!(await removeDeckCard(card.id, card.name))) setStepping(false);
+  }
+  const stepper = (card: DeckCard, count: number) => (
+    <span className="flex shrink-0 items-center rounded-full bg-white/[0.06]">
+      <button
+        type="button"
+        onClick={() => void removeCopy(card)}
+        disabled={stepping}
+        aria-label={count > 1 ? `Eine Kopie von ${card.name} entfernen` : `${card.name} aus dem Deck entfernen`}
+        className="grid place-items-center w-9 h-9 rounded-full text-zinc-300 hover:bg-white/10 disabled:opacity-40"
+      >
+        {count > 1 ? "−" : "✕"}
+      </button>
+      <span className="min-w-[1.25rem] text-center text-sm font-semibold tabular-nums">{count}</span>
+      <button
+        type="button"
+        onClick={() => void addCopy(card)}
+        disabled={stepping || !canAddCopy(card)}
+        aria-label={`Weitere Kopie von ${card.name}`}
+        className="grid place-items-center w-9 h-9 rounded-full text-zinc-300 hover:bg-white/10 disabled:opacity-40"
+      >
+        +
+      </button>
+    </span>
+  );
 
   // Auswahl beenden, wenn der Reiter wechselt
   useEffect(() => {
@@ -564,15 +656,15 @@ export function DeckDetailClient({
     fetch(`/api/decks/${deck.id}/metadata`, { method: "POST" })
       .then((r) => (r.ok ? r.json() : null))
       .then((d) => {
-        if (d && (d.updated > 0 || d.colorIdentity?.join() !== (deck.color_identity ?? []).join())) router.refresh();
+        if (d && (d.updated > 0 || (deck.commander_name && d.colorIdentity?.join() !== (deck.color_identity ?? []).join()))) router.refresh();
       })
       .catch(() => {});
   }, [initialCards, deck.id]);
 
-  const legality = useDeckLegality(initialCards, deck.format);
+  const legality = useDeckLegality(initialCards, sideRules, deck.format);
   const { stats, suggestions } = useMemo(
-    () => analyzeDeck(initialCards, deck.color_identity ?? [], roles, format.size),
-    [initialCards, deck.color_identity, roles, format.size]
+    () => analyzeDeck(initialCards, constructed ? [] : deck.color_identity ?? [], roles, format.size, format.commander),
+    [initialCards, deck.color_identity, roles, format]
   );
 
   const categories = useMemo(
@@ -696,7 +788,7 @@ export function DeckDetailClient({
           {deck.commander_image_url && (
             <Image
               src={deck.commander_image_url}
-              alt={deck.commander_name}
+              alt={deck.commander_name ?? ""}
               width={96}
               height={134}
               className="hidden sm:block w-24 h-auto rounded-[6px] shadow-xl shadow-black/60 ring-1 ring-white/10"
@@ -719,7 +811,7 @@ export function DeckDetailClient({
             </div>
             <h1 className="mt-1 text-2xl sm:text-3xl font-semibold leading-tight drop-shadow">{deck.name}</h1>
             <p className="text-sm text-zinc-300 truncate">
-              {deck.commander_name}
+              {deck.commander_name ?? format.label}
               {deck.partner_name && <> + {deck.partner_name}</>}
             </p>
             <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
@@ -731,7 +823,7 @@ export function DeckDetailClient({
                   {missing.length ? `${missing.length} fehlen dir` : "alles vorhanden"}
                 </span>
               )}
-              {format.edhrec && (
+              {format.edhrec && deck.commander_name && (
               <Link
                 href={`/commanders/${encodeURIComponent(deck.commander_name)}${
                   deck.partner_name ? `?partner=${encodeURIComponent(deck.partner_name)}` : ""
@@ -759,14 +851,11 @@ export function DeckDetailClient({
           <div className="space-y-1">
             <label className="text-sm text-zinc-400" htmlFor="deck-format">Format</label>
             <select id="deck-format" value={newFormat} onChange={(e) => setNewFormat(e.target.value)} className="input">
-              {DECK_FORMATS.map((f) => (
-                <option key={f.key} value={f.key}>
-                  {f.label}
-                </option>
-              ))}
+              <FormatOptions formats={switchableFormats(format)} />
             </select>
             <p className="text-xs text-zinc-500">{deckFormat(newFormat).hint}. Die Karten im Deck bleiben unverändert.</p>
           </div>
+          {!constructed && <>
           <div className="space-y-1">
             <label className="text-sm text-zinc-400">
               Commander tauschen (optional)
@@ -774,7 +863,7 @@ export function DeckDetailClient({
             <input
               value={newCommander}
               onChange={(e) => setNewCommander(e.target.value)}
-              placeholder={deck.commander_name}
+              placeholder={deck.commander_name ?? ""}
               className="input"
             />
           </div>
@@ -796,6 +885,7 @@ export function DeckDetailClient({
               </label>
             )}
           </div>
+          </>}
           <div className="rounded-xl bg-white/[0.04] border border-white/10 p-3 flex flex-wrap items-center gap-2 justify-between">
             <p className="text-sm text-zinc-300 min-w-0 flex-1 basis-48">
               {deck.is_test
@@ -849,7 +939,7 @@ export function DeckDetailClient({
               {"short" in t ? (
                 <>
                   <span className="min-[400px]:hidden">{t.short}</span>
-                  <span className="hidden min-[400px]:inline">{t.label}</span>
+                  <span className="hidden min-[400px]:inline">{sideName}</span>
                 </>
               ) : (
                 t.label
@@ -942,9 +1032,11 @@ export function DeckDetailClient({
         </>}
         </CheckSection>
 
-        <CheckSection title="Combos">
-          <DeckCombosPanel deckId={deck.id} />
-        </CheckSection>
+        {!constructed && (
+          <CheckSection title="Combos">
+            <DeckCombosPanel deckId={deck.id} />
+          </CheckSection>
+        )}
 
         <CheckSection title="Baubarkeit aus deiner Sammlung" badge={missing.length ? `${missing.length} fehlen` : "komplett"}>
         {/* Baubarkeit aus der Sammlung */}
@@ -1009,10 +1101,10 @@ export function DeckDetailClient({
                               {cat} ({grouped[cat].length})
                             </h3>
                             <ul className="text-sm text-zinc-300 space-y-0.5">
-                              {grouped[cat].map((c) => (
-                                <li key={c.id} className="flex justify-between">
-                                  <span>{c.name}</span>
-                                  <span className="text-zinc-500">{formatEur(c.price_eur)}</span>
+                              {copiesByName(grouped[cat]).map((copies) => (
+                                <li key={copies[0].id} className="flex justify-between gap-2">
+                                  <span className="min-w-0">{copies.length > 1 && `${copies.length}× `}{copies[0].name}</span>
+                                  <span className="shrink-0 text-zinc-500">{formatEur(copies[0].price_eur)}</span>
                                 </li>
                               ))}
                             </ul>
@@ -1028,7 +1120,7 @@ export function DeckDetailClient({
 
         </CheckSection>
 
-        <CheckSection title="Weitere Kennzahlen" hint="Rollen, Manabasis, Kurve, Vorschläge von Scryfall">
+        <CheckSection title="Weitere Kennzahlen" hint={constructed ? "Rollen, Manabasis, Kurve" : "Rollen, Manabasis, Kurve, Vorschläge von Scryfall"}>
         {/* Analyse */}
         <div className="surface p-4 space-y-4">
           <h2 className="font-medium text-lg">📊 Deck-Analyse</h2>
@@ -1044,7 +1136,7 @@ export function DeckDetailClient({
             </div>
           </div>
 
-          <RoleOverview cards={initialCards} roles={roles} pending={rolesPending} deckSize={format.size} />
+          <RoleOverview cards={initialCards} roles={roles} pending={rolesPending} deckSize={constructed ? 0 : format.size} />
 
           <div className="space-y-2">
             {suggestions.map((s, i) => (
@@ -1067,7 +1159,8 @@ export function DeckDetailClient({
           <ManaBasePanel cards={initialCards} />
         </div>
         <DeckCharts cards={initialCards} />
-        {/* Scryfall-basierte Kartenvorschläge */}
+        {/* Scryfall-basierte Kartenvorschläge (nach Farbidentität des Commanders) */}
+        {!constructed && (
         <div className="surface p-4">
           <div className="flex items-center justify-between">
             <h2 className="font-medium">Kartenvorschläge</h2>
@@ -1165,7 +1258,7 @@ export function DeckDetailClient({
             </div>
           ))}
         </div>
-
+        )}
         </CheckSection>
         </>
       )}
@@ -1217,6 +1310,7 @@ export function DeckDetailClient({
               test={!!deck.is_test}
               commanders={[deck.commander_name, deck.partner_name].filter((c): c is string => !!c)}
               folders={folders}
+              sideboard={constructed ? { ids: sideCards.map((c) => c.id) } : undefined}
             />
           </div>
         )}
@@ -1304,13 +1398,13 @@ export function DeckDetailClient({
                             )}
                           </span>
                           <span className="min-w-0 flex-1">
-                            <span className="flex items-center gap-2">
-                              {count > 1 && <span className="text-xs text-zinc-500 tabular-nums">{count}×</span>}
+                            <span className={`flex items-center gap-x-2 ${constructed ? "flex-wrap gap-y-0.5" : ""}`}>
+                              {count > 1 && (!constructed || selectMode) && <span className="text-xs text-zinc-500 tabular-nums">{count}×</span>}
                               <span className="truncate text-sm font-medium">{card.name}</span>
                               <ManaCost cost={card.mana_cost} size="xs" />
-                              {isMissing(card.name) && (
+                              {missingLabel(card.name, count) && (
                                 <span className="shrink-0 rounded bg-amber-500/15 border border-amber-400/30 px-1 text-[10px] font-semibold text-amber-300" title="Nicht in deiner Sammlung">
-                                  fehlt
+                                  {missingLabel(card.name, count)}
                                 </span>
                               )}
                             </span>
@@ -1336,10 +1430,11 @@ export function DeckDetailClient({
                             )}
                           </span>
                           </button>
-                          <span className="shrink-0 text-sm tabular-nums text-emerald-400">
+                          <span className={`shrink-0 text-sm tabular-nums text-emerald-400 ${constructed ? "max-sm:hidden" : ""}`}>
                             {(card.foil ? card.price_eur_foil ?? card.price_eur : card.price_eur) != null ? formatEur((card.foil ? card.price_eur_foil ?? card.price_eur : card.price_eur)!) : "–"}
                           </span>
-                          {!card.is_commander && !selectMode && (
+                          {constructed && !selectMode && stepper(card, count)}
+                          {!constructed && !card.is_commander && !selectMode && (
                             <button
                               onClick={() => removeDeckCard(card.id, card.name)}
                               title={count > 1 ? "Eine Kopie aus dem Deck entfernen" : "Aus Deck entfernen"}
@@ -1387,16 +1482,17 @@ export function DeckDetailClient({
                               </div>
                             )}
                             <QuantityBadge count={count} />
-                            {isMissing(card.name) && (
+                            {missingLabel(card.name, count) && (
                               <span className="absolute bottom-1.5 left-1.5 rounded-md bg-amber-500/95 px-1 py-0.5 text-[10px] font-bold text-zinc-950 ring-1 ring-white/30" title="Nicht in deiner Sammlung">
-                                fehlt
+                                {missingLabel(card.name, count)}
                               </span>
                             )}
                           </button>
                           {selectMode && !card.is_commander && (
                             <SelectCheck selected={selected.has(card.id)} className="pointer-events-none absolute top-1.5 left-1.5 z-10" />
                           )}
-                          {!card.is_commander && !selectMode && (
+                          {constructed && !selectMode && <span className="mt-1.5 flex justify-center">{stepper(card, count)}</span>}
+                          {!constructed && !card.is_commander && !selectMode && (
                             <button
                               onClick={() => removeDeckCard(card.id, card.name)}
                               title={count > 1 ? "Eine Kopie aus dem Deck entfernen" : "Aus Deck entfernen"}
@@ -1434,7 +1530,7 @@ export function DeckDetailClient({
         </>
       )}
 
-      {tab === "side" && <DeckSideboard deckId={deck.id} cards={sideCards} isTest={!!deck.is_test} onChanged={() => router.refresh()} />}
+      {tab === "side" && <DeckSideboard deckId={deck.id} cards={sideCards} isTest={!!deck.is_test} sideboard={constructed} onChanged={() => router.refresh()} />}
 
       {tab === "test" && (
         <>
@@ -1502,7 +1598,7 @@ export function DeckDetailClient({
             }}
             onConfirm={() => void removeSelected()}
             secondary={{
-              label: "→ Side Deck",
+              label: `→ ${sideName}`,
               onClick: () =>
                 void moveToSide(
                   viewerStacks.filter((st) => selected.has(st[0].id) && !st[0].is_commander).flatMap((st) => st.map((c) => c.id)),
@@ -1557,6 +1653,11 @@ export function DeckDetailClient({
             return (
               <>
               {printButtons}
+              {constructed && (
+                <button onClick={() => void addCopy(head)} disabled={stepping || !canAddCopy(head)} className={`${viewerButton.secondary} disabled:opacity-40`}>
+                  + Weitere Kopie
+                </button>
+              )}
               <button
                 onClick={() => {
                   setViewKey(null);
@@ -1564,7 +1665,7 @@ export function DeckDetailClient({
                 }}
                 className={viewerButton.secondary}
               >
-                {(c.quantity ?? 1) > 1 ? "Eine Kopie ins Side Deck" : "Ins Side Deck"}
+                {(c.quantity ?? 1) > 1 ? `Eine Kopie ins ${sideName}` : `Ins ${sideName}`}
               </button>
               <button
                 onClick={() => {
