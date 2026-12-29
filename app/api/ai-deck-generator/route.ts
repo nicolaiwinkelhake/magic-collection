@@ -4,13 +4,17 @@ import { fetchCardByName, fetchGameChangerNames } from "@/lib/scryfall";
 import { findCombos } from "@/lib/commanderSpellbook";
 import { analyzeBracket } from "@/lib/bracket";
 import { selectAll } from "@/lib/supabase/selectAll";
+import { BASIC_LANDS, canLead, fitsColors, type PoolCard } from "@/lib/aiDeck";
+import { constructedDeck } from "@/lib/aiConstructed";
+import { jsonResponse, ndjsonStream, runClaude, type Send } from "@/lib/aiStream";
+import { deckFormat, isDeckFormat, type DeckFormatKey } from "@/lib/deckFormats";
+import { formatStatus } from "@/lib/legalityServer";
 
 // Die Generierung ist in zwei Phasen gesplittet (Commander-Wahl, Deckbau),
 // damit jeder einzelne Request sicher unter Vercels 300s-Limit bleibt -
 // ein kombinierter Aufruf lief bei grossen Sammlungen dagegen.
 export const maxDuration = 300;
 
-const BASIC_LANDS = new Set(["plains", "island", "swamp", "mountain", "forest", "wastes"]);
 const MAX_COMBO_LINES = 40;
 
 // Offizielle Commander-Bracket-Kriterien (Beta, Stand Februar 2026).
@@ -56,114 +60,21 @@ const BUILD_GUIDELINES =
   "Blick und respektiere STRIKT die Farbidentität des Commanders: keine Karte mit Farben " +
   "außerhalb seiner Farbidentität.";
 
-function fitsColorIdentity(cardColors: string[] | null, identity: string[]): boolean {
-  if (!cardColors || cardColors.length === 0) return true;
-  return cardColors.every((c) => identity.includes(c));
-}
+const SMALL_GUIDELINES =
+  "Grundgerüst (59 Karten + Commander): 23-26 Länder, 5-7 Ramp-Karten, 5-7 Karten Kartenvorteil, " +
+  "5-7 Interaktion, der Rest günstige Bedrohungen und Synergie zum Commander. Respektiere STRIKT die " +
+  "Farbidentität des Commanders.";
 
-function jsonResponse(body: unknown, status: number) {
-  return new Response(JSON.stringify(body), {
-    status,
-    headers: { "Content-Type": "application/json" },
-  });
-}
-
-type PoolCard = {
-  name: string;
-  image_url: string | null;
-  type_line: string | null;
-  cmc: number | null;
-  colors: string[] | null;
-  oracle_text: string | null;
-  quantity: number;
-  available: number;
+// Formate mit Commander außer Commander selbst: kein Bracket, eigener Kartenpool
+const VARIANT_RULES: Partial<Record<DeckFormatKey, string>> = {
+  brawl: "Brawl (Arena): 1 gegen 1, 25 Leben, 100 Karten inkl. Commander, jede Karte einmal. Schneller als Commander: niedrige Kurve, viel günstige Interaktion.",
+  standardbrawl: "Standard Brawl: 1 gegen 1, 25 Leben, 60 Karten inkl. Commander, jede Karte einmal, nur Standard-Karten. Niedrige Kurve, günstige Interaktion.",
+  paupercommander: "Pauper Commander: 30 Leben, 100 Karten inkl. Commander, alle Karten außer dem Commander sind Commons, Commander ist eine Uncommon-Kreatur. Spiele werden über Kartenvorteil, Synergie und Kampfschaden entschieden.",
+  duel: "Duel Commander: 1 gegen 1, 20 Leben, 100 Karten inkl. Commander, eigene Bannliste. Sehr niedrige Kurve, Tempo und günstige Interaktion.",
 };
 
-// NDJSON-Stream mit Status-Lebenszeichen. Der gesamte Ablauf ist in try/catch
-// gekapselt, damit jeder unerwartete Fehler als "error"-Event beim Client
-// ankommt statt als kommentarlos abgebrochener Stream.
-function ndjsonStream(run: (send: (obj: unknown) => void) => Promise<void>) {
-  const encoder = new TextEncoder();
-  const stream = new ReadableStream({
-    async start(controller) {
-      const send = (obj: unknown) => controller.enqueue(encoder.encode(JSON.stringify(obj) + "\n"));
-      try {
-        await run(send);
-      } catch (e) {
-        try {
-          send({ type: "error", error: e instanceof Error ? e.message : "Unerwarteter Fehler" });
-        } catch {
-          // Stream bereits geschlossen - nichts mehr zu tun.
-        }
-      }
-      controller.close();
-    },
-  });
-  return new Response(stream, {
-    headers: { "Content-Type": "application/x-ndjson; charset=utf-8" },
-  });
-}
-
-// Bricht den Claude-Aufruf ab, BEVOR Vercel die Function hart killt -
-// so bekommt der Client eine klare Fehlermeldung statt eines toten Streams.
-const CLAUDE_TIMEOUT_MS = 260_000;
-
-// Claude-Aufruf mit Lebenszeichen an den Client bei JEDEM Stream-Event (auch
-// während der Thinking-Phase) - sonst schlägt dessen Idle-Timeout fälschlich zu.
-// Die Statusmeldung zeigt den Token-Fortschritt, damit sichtbar ist, dass und
-// wie schnell Claude tatsächlich arbeitet.
-async function runClaude(
-  anthropic: Anthropic,
-  send: (obj: unknown) => void,
-  params: Parameters<Anthropic["messages"]["stream"]>[0],
-  workingMessage: string
-) {
-  const anthropicStream = anthropic.messages.stream(params);
-  const started = Date.now();
-  let lastTick = started;
-  let charCount = 0;
-  anthropicStream.on("streamEvent", (event) => {
-    if (event.type === "content_block_delta") {
-      const delta = event.delta as { text?: string; thinking?: string };
-      charCount += delta.text?.length ?? delta.thinking?.length ?? 0;
-    }
-    const now = Date.now();
-    if (now - lastTick > 5000) {
-      lastTick = now;
-      const seconds = Math.round((now - started) / 1000);
-      const tokens = Math.round(charCount / 4);
-      send({ type: "status", message: `${workingMessage} (${seconds}s, ~${tokens} Tokens erzeugt)` });
-    }
-  });
-
-  let timedOut = false;
-  const watchdog = setTimeout(() => {
-    timedOut = true;
-    anthropicStream.abort();
-  }, CLAUDE_TIMEOUT_MS);
-
-  let response;
-  try {
-    response = await anthropicStream.finalMessage();
-  } catch (e) {
-    if (timedOut) {
-      throw new Error(
-        `Claude hat das Zeitbudget (${Math.round(CLAUDE_TIMEOUT_MS / 1000)}s) überschritten - bitte nochmal versuchen.`
-      );
-    }
-    throw e;
-  } finally {
-    clearTimeout(watchdog);
-  }
-
-  if (response.stop_reason === "refusal") throw new Error("Anfrage wurde abgelehnt");
-  if (response.stop_reason === "max_tokens") {
-    throw new Error("Antwort wurde abgeschnitten (zu lang) - bitte nochmal versuchen.");
-  }
-  const textBlock = response.content.find((b) => b.type === "text");
-  if (!textBlock || textBlock.type !== "text") throw new Error("Keine Antwort erhalten");
-  return textBlock.text;
-}
+// Zeit für die Kartenpool-Abfrage vom Claude-Budget abziehen (Vercel: 300 s)
+const VARIANT_TIMEOUT_MS = 215_000;
 
 export async function POST(request: Request) {
   const supabase = createClient();
@@ -173,15 +84,21 @@ export async function POST(request: Request) {
   if (!user) return jsonResponse({ error: "Nicht angemeldet" }, 401);
 
   const body = await request.json().catch(() => ({}));
-  const bracket = Number(body?.bracket);
+  if (body?.format !== undefined && !isDeckFormat(body.format)) return jsonResponse({ error: "Unbekanntes Format" }, 400);
+  const format = deckFormat(body?.format);
+  const isCommander = format.key === "commander"; // nur hier: Bracket, Game Changer
+  const bracket = isCommander ? Number(body?.bracket) : 0;
   const commanderName: string | undefined = body?.commanderName?.trim() || undefined;
-  if (!BRACKET_RULES[bracket]) {
+  if (isCommander && !BRACKET_RULES[bracket]) {
     return jsonResponse({ error: "Bracket (2-5) erforderlich" }, 400);
   }
 
   // Seitenweise: ohne Blättern sah der Generator nur 1000 Sammlungszeilen.
   const collectionCards = await selectAll<{
     name: string;
+    scryfall_id: string | null;
+    color_identity: string[] | null;
+    rarity: string | null;
     image_url: string | null;
     type_line: string | null;
     cmc: number | null;
@@ -191,7 +108,7 @@ export async function POST(request: Request) {
   }>(() =>
     supabase
       .from("cards")
-      .select("name, image_url, type_line, cmc, colors, oracle_text, quantity")
+      .select("name, scryfall_id, image_url, type_line, cmc, colors, color_identity, rarity, oracle_text, quantity")
       .eq("user_id", user.id)
       .order("id")
   );
@@ -224,12 +141,13 @@ export async function POST(request: Request) {
   // Je Kartenname zusammenfassen: Exemplare können auf mehrere Zeilen
   // verteilt sein (Ordner, Foil, verschiedene Drucke) – sonst würden
   // verbaute Karten mehrfach abgezogen bzw. die Karte doppelt angeboten.
-  const byName = new Map<string, (typeof collectionCards)[number]>();
+  const byName = new Map<string, Omit<PoolCard, "available">>();
   for (const c of collectionCards) {
     const key = c.name.toLowerCase();
     const prev = byName.get(key);
-    if (prev) byName.set(key, { ...prev, quantity: prev.quantity + c.quantity });
-    else byName.set(key, { ...c });
+    const uncommon = c.rarity === "uncommon" || !!prev?.uncommon;
+    if (prev) byName.set(key, { ...prev, uncommon, quantity: prev.quantity + c.quantity });
+    else byName.set(key, { ...c, uncommon });
   }
 
   const pool: PoolCard[] = Array.from(byName.values())
@@ -252,20 +170,52 @@ export async function POST(request: Request) {
     );
   }
 
-  const bracketInfo = BRACKET_RULES[bracket];
   const anthropic = new Anthropic();
+
+  // 60-Karten-Formate: kein Commander, dafür Kopien und Sideboard
+  if (!format.commander) {
+    const colors = Array.from(new Set(Array.isArray(body?.colors) ? body.colors : [])).filter((c): c is string => typeof c === "string" && /^[WUBRG]$/.test(c));
+    if (colors.length > 3) return jsonResponse({ error: "Höchstens drei Farben wählen." }, 400);
+    return ndjsonStream((send) => constructedDeck({ supabase, userId: user.id, anthropic, send, format, colors, pool }));
+  }
+
+  const bracketInfo = isCommander ? BRACKET_RULES[bracket] : { name: format.label, rules: VARIANT_RULES[format.key] ?? "" };
+  const slots = format.size - 1; // Karten neben dem Commander
+  const claudeTimeout = isCommander ? undefined : VARIANT_TIMEOUT_MS;
+  const goal = isCommander
+    ? `Du kennst das offizielle Bracket-System (Beta 2026). Ziel-Bracket: ${bracketInfo.name}. Regeln: ${bracketInfo.rules}`
+    : `Format: ${bracketInfo.rules} Der Pool enthält nur Karten, die in diesem Format erlaubt sind.`;
+
+  // Varianten: nur im Format erlaubte Karten (Commander-Pool wie bisher ungeprüft).
+  const noLead = new Set<string>(); // Duel: nur als Commander verboten („restricted“)
+  const leadOnly = new Set<string>(); // Pauper Commander: Uncommons nur als Commander
+  async function legalOnly(cards: PoolCard[], send: Send): Promise<PoolCard[]> {
+    if (isCommander) return cards;
+    send({ type: "status", message: `Prüfe, welche Karten in ${format.label} erlaubt sind...` });
+    const ids = cards.filter((c) => c.scryfall_id).map((c) => c.scryfall_id as string);
+    const status = await formatStatus(ids, format.key, [], (done, all) =>
+      send({ type: "status", message: `Prüfe, welche Karten in ${format.label} erlaubt sind (${done}/${all})...` }),
+    );
+    if (!status) throw new Error("Scryfall ist gerade nicht erreichbar - bitte später nochmal versuchen.");
+    return cards.filter((c) => {
+      const s = c.scryfall_id ? status[c.scryfall_id] : undefined;
+      if (s === "restricted") noLead.add(c.name);
+      if (s === "legal" || s === "restricted") return true;
+      if (format.key !== "paupercommander" || s === "banned" || !c.uncommon) return false;
+      leadOnly.add(c.name);
+      return true;
+    });
+  }
 
   // ---------------------------------------------------------------
   // Phase 1: Commander-Wahl (kein commanderName im Request).
   // Kompakter Prompt (Pool ohne Oracle-Texte), kleiner Output - schnell.
   // ---------------------------------------------------------------
   if (!commanderName) {
-    const candidates = pool.filter(
-      (c) => /Legendary/.test(c.type_line ?? "") && /Creature|Planeswalker/.test(c.type_line ?? "")
-    );
+    const candidates = pool.filter((c) => canLead(c, format));
     if (candidates.length === 0) {
       return jsonResponse(
-        { error: "Keine freie legendäre Kreatur/Planeswalker als Commander-Kandidat in deiner Sammlung gefunden." },
+        { error: `Keine freie Karte in deiner Sammlung gefunden, die in ${format.label} Commander sein kann.` },
         400
       );
     }
@@ -276,12 +226,19 @@ export async function POST(request: Request) {
         message: `Phase 1/2: Wähle den besten Commander (${candidates.length} Kandidaten, ${pool.length} freie Karten)...`,
       });
 
-      const gameChangerNames = await fetchGameChangerNames().catch(() => [] as string[]);
+      const legal = await legalOnly(pool, send);
+      const leaders = legal.filter((c) => canLead(c, format) && !noLead.has(c.name));
+      if (!leaders.length) {
+        send({ type: "error", error: `Keine freie Karte gefunden, die in ${format.label} Commander sein darf.` });
+        return;
+      }
+
+      const gameChangerNames = isCommander ? await fetchGameChangerNames().catch(() => [] as string[]) : [];
       const gcSet = new Set(gameChangerNames.map((n) => n.toLowerCase()));
 
       send({ type: "status", message: "Suche verifizierte Combos in deiner Sammlung..." });
       const nonBasicNames = Array.from(
-        new Set(pool.filter((c) => !BASIC_LANDS.has(c.name.toLowerCase())).map((c) => c.name))
+        new Set(legal.filter((c) => !leadOnly.has(c.name) && !BASIC_LANDS.has(c.name.toLowerCase())).map((c) => c.name))
       );
       const poolCombos = await findCombos(nonBasicNames, []);
       const comboSummary = (poolCombos?.included ?? [])
@@ -289,7 +246,7 @@ export async function POST(request: Request) {
         .map((c) => `${c.cards.join(" + ")} => ${c.produces.join(", ")}`)
         .join("\n");
 
-      const candidateList = candidates
+      const candidateList = leaders
         .map((c) => {
           const colors = (c.colors ?? []).join("") || "C";
           const deckHint = existingCommanders.has(c.name.toLowerCase()) ? " [hat schon ein Deck]" : "";
@@ -299,7 +256,8 @@ export async function POST(request: Request) {
 
       // Bewusst OHNE Oracle-Texte: für die Farb-/Synergie-Abschätzung reichen
       // Name, Typ und Farben - das halbiert die Prompt-Größe dieser Phase.
-      const poolOverview = pool
+      const poolOverview = legal
+        .filter((c) => !leadOnly.has(c.name))
         .map((c) => {
           const gc = gcSet.has(c.name.toLowerCase()) ? " [GC]" : "";
           return `${c.name}${gc} | ${c.type_line ?? "?"} | ${(c.colors ?? []).join("") || "C"}`;
@@ -330,7 +288,7 @@ export async function POST(request: Request) {
                   },
                   reasoning: {
                     type: "string",
-                    description: "2-4 Sätze Deutsch: warum dieser Commander mit diesem Pool im Ziel-Bracket am stärksten ist.",
+                    description: "2-4 Sätze Deutsch: warum dieser Commander mit diesem Pool am stärksten ist.",
                   },
                   alternativeCommanders: {
                     type: "array",
@@ -352,12 +310,12 @@ export async function POST(request: Request) {
             },
           },
           system:
-            "Du bist ein erfahrener Magic: The Gathering Commander-Experte und kennst das offizielle " +
-            `Bracket-System (Beta 2026). Ziel-Bracket: ${bracketInfo.name}. Regeln: ${bracketInfo.rules}\n\n` +
+            `Du bist ein erfahrener Magic: The Gathering Deckbau-Experte für ${format.label}. ${goal}\n\n` +
             "Du bekommst die Commander-Kandidaten des Nutzers (mit Oracle-Text), eine kompakte Übersicht " +
             "seines freien Kartenpools (Name, Typ, Farben; [GC] = Game Changer) und verifizierte Combos aus " +
             "dem Pool. Wähle den Kandidaten, mit dem sich aus diesem Pool das stärkste Deck für das " +
-            "Ziel-Bracket bauen lässt: genug passende Synergie-Karten in seiner Farbidentität, nutzbare " +
+            `${isCommander ? "Ziel-Bracket" : "Format"} bauen lässt: genug` +
+            " passende Synergie-Karten in seiner Farbidentität, nutzbare " +
             "Combos, klarer Gameplan. Bevorzuge Kandidaten ohne [hat schon ein Deck]. Wähle NUR Namen aus " +
             "der Kandidatenliste.",
           messages: [
@@ -370,7 +328,8 @@ export async function POST(request: Request) {
             },
           ],
         },
-        "Claude bewertet die Commander-Kandidaten..."
+        "Claude bewertet die Commander-Kandidaten...",
+        claudeTimeout
       );
 
       const parsed: {
@@ -379,7 +338,7 @@ export async function POST(request: Request) {
         alternativeCommanders: { name: string; reasoning: string }[];
       } = JSON.parse(text);
 
-      const chosen = candidates.find((c) => c.name.toLowerCase() === parsed.commanderName?.toLowerCase());
+      const chosen = leaders.find((c) => c.name.toLowerCase() === parsed.commanderName?.toLowerCase());
       if (!chosen) {
         send({ type: "error", error: "Claude hat einen Commander gewählt, der nicht in deiner Sammlung ist - bitte nochmal versuchen." });
         return;
@@ -388,7 +347,7 @@ export async function POST(request: Request) {
       const alternativeCommanders = (parsed.alternativeCommanders ?? [])
         .filter((a) => a?.name && a.name.toLowerCase() !== chosen.name.toLowerCase())
         .map((a) => {
-          const match = candidates.find((c) => c.name.toLowerCase() === a.name.toLowerCase());
+          const match = leaders.find((c) => c.name.toLowerCase() === a.name.toLowerCase());
           return match ? { name: match.name, imageUrl: match.image_url, reasoning: a.reasoning } : null;
         })
         .filter((a): a is { name: string; imageUrl: string | null; reasoning: string } => a !== null)
@@ -410,29 +369,40 @@ export async function POST(request: Request) {
   // ---------------------------------------------------------------
   const { card, imageUrl, error } = await fetchCardByName(commanderName);
   if (!card) return jsonResponse({ error: error ?? "Commander nicht gefunden" }, 404);
+  if (!isCommander) {
+    const status = await formatStatus([card.id], format.key, [card.id]);
+    if (!status) return jsonResponse({ error: "Scryfall ist gerade nicht erreichbar - bitte später nochmal versuchen." }, 503);
+    if (status[card.id] !== "legal") return jsonResponse({ error: `${card.name} darf in ${format.label} nicht Commander sein.` }, 400);
+  }
   const identity = card.color_identity ?? card.colors ?? [];
   const commander = { name: card.name, imageUrl, identity, oracle: card.oracle_text ?? "" };
 
-  const deckPool = pool
+  const colorPool = pool
     .filter((c) => c.name.toLowerCase() !== card.name.toLowerCase())
-    .filter((c) => fitsColorIdentity(c.colors, identity));
+    .filter((c) => fitsColors(c, identity));
 
-  if (deckPool.length < 20) {
+  if (colorPool.length < 20) {
     return jsonResponse(
       {
-        error: `Zu wenige freie, farblich passende Karten für ${card.name} (${deckPool.length} gefunden, mindestens 20 nötig).`,
+        error: `Zu wenige freie, farblich passende Karten für ${card.name} (${colorPool.length} gefunden, mindestens 20 nötig).`,
       },
       400
     );
   }
 
   return ndjsonStream(async (send) => {
+    // Pauper Commander: Uncommons im Pool kommen nur als Commander infrage
+    const deckPool = await legalOnly(format.key === "paupercommander" ? colorPool.map((c) => ({ ...c, uncommon: false })) : colorPool, send);
+    if (deckPool.length < 20) {
+      send({ type: "error", error: `Zu wenige freie, in ${format.label} erlaubte Karten für ${commander.name} (${deckPool.length} gefunden, mindestens 20 nötig).` });
+      return;
+    }
     send({
       type: "status",
       message: `Phase 2/2: Baue ${bracketInfo.name}-Deck für ${commander.name} (${deckPool.length} passende Karten)...`,
     });
 
-    const gameChangerNames = await fetchGameChangerNames().catch(() => [] as string[]);
+    const gameChangerNames = isCommander ? await fetchGameChangerNames().catch(() => [] as string[]) : [];
     const gcSet = new Set(gameChangerNames.map((n) => n.toLowerCase()));
 
     send({ type: "status", message: "Suche verifizierte Combos für diesen Pool..." });
@@ -485,8 +455,9 @@ export async function POST(request: Request) {
                 },
                 bracketJustification: {
                   type: "string",
-                  description:
-                    "2-3 Sätze Deutsch: warum das Deck ins Ziel-Bracket passt (Game-Changer-Anzahl, Combos, Tempo) " +
+                  description: !isCommander
+                    ? `2-3 Sätze Deutsch: wie gut das Deck zum Format ${format.label} passt.`
+                    : "2-3 Sätze Deutsch: warum das Deck ins Ziel-Bracket passt (Game-Changer-Anzahl, Combos, Tempo) " +
                     "und wo es innerhalb des Brackets steht.",
                 },
                 improvementAdvice: {
@@ -499,7 +470,7 @@ export async function POST(request: Request) {
                 },
                 cards: {
                   type: "array",
-                  description: "Die 99 Karten des Decks (ohne Commander). Basics dürfen quantity > 1 haben.",
+                  description: `Die ${slots} Karten des Decks (ohne Commander). Basics dürfen quantity > 1 haben.`,
                   items: {
                     type: "object",
                     properties: {
@@ -524,14 +495,15 @@ export async function POST(request: Request) {
           },
         },
         system:
-          "Du bist ein erfahrener Magic: The Gathering Commander-Deckbuilder und kennst das offizielle " +
-          `Bracket-System (Beta 2026). Ziel-Bracket: ${bracketInfo.name}. Regeln: ${bracketInfo.rules}\n\n` +
-          `${BUILD_GUIDELINES}\n\n` +
-          "Baue das Deck (genau bis zu 99 Karten inkl. Standardländern, ohne Commander) AUSSCHLIESSLICH aus " +
+          `Du bist ein erfahrener Magic: The Gathering Deckbuilder für ${format.label}. ${goal}\n\n` +
+          `${format.size === 100 ? BUILD_GUIDELINES : SMALL_GUIDELINES}\n\n` +
+          `Baue das Deck (genau bis zu ${slots} Karten inkl. Standardländern, ohne Commander) AUSSCHLIESSLICH aus ` +
           "der Pool-Liste - erfinde keine Karten. Standardländer (Plains/Island/Swamp/Mountain/Forest/Wastes) " +
           "dürfen mehrfach vorkommen (bis zur angegebenen Anzahl x…), alle anderen Karten genau einmal. " +
-          "Karten mit [GC] sind offizielle Game Changer - halte das Limit des Ziel-Brackets strikt ein. " +
-          "Wenn der Pool das Ziel-Bracket nicht voll hergibt (z. B. cEDH ohne Fast Mana), baue das " +
+          (isCommander
+            ? "Karten mit [GC] sind offizielle Game Changer - halte das Limit des Ziel-Brackets strikt ein. "
+            : "") +
+          "Wenn der Pool nicht genug hergibt (z. B. cEDH ohne Fast Mana), baue das " +
           "bestmögliche Deck und sag das ehrlich in bracketJustification und improvementAdvice.",
         messages: [
           {
@@ -544,7 +516,8 @@ export async function POST(request: Request) {
           },
         ],
       },
-      `Claude baut das Deck für ${commander.name}...`
+      `Claude baut das Deck für ${commander.name}...`,
+      claudeTimeout
     );
 
     const parsed: {
@@ -568,11 +541,13 @@ export async function POST(request: Request) {
       seen.add(key);
       const isBasic = BASIC_LANDS.has(key);
       const quantity = isBasic
-        ? Math.min(Math.max(1, Math.floor(entry.quantity ?? 1)), match.available, 99 - totalCount)
+        ? Math.min(Math.max(1, Math.floor(entry.quantity ?? 1)), match.available, slots - totalCount)
         : 1;
       if (quantity < 1) continue;
       cards.push({
         name: match.name,
+        scryfall_id: match.scryfall_id,
+        image_url: match.image_url,
         quantity,
         category: entry.category,
         type_line: match.type_line,
@@ -580,14 +555,14 @@ export async function POST(request: Request) {
         colors: match.colors,
       });
       totalCount += quantity;
-      if (totalCount >= 99) break;
+      if (totalCount >= slots) break;
     }
 
-    send({ type: "status", message: "Verifiziere Bracket-Einstufung und Combos..." });
+    send({ type: "status", message: isCommander ? "Verifiziere Bracket-Einstufung und Combos..." : "Suche Combos im Deck..." });
 
     // Unabhängige, regelbasierte Gegenprüfung der Bracket-Einstufung
     // (Game Changer, Massen-Landzerstörung, bekannte 2-Karten-Combos).
-    const bracketCheck = analyzeBracket(
+    const bracketCheck = !isCommander ? null : analyzeBracket(
       [
         ...cards.map((c) => ({
           name: c.name,
@@ -611,9 +586,10 @@ export async function POST(request: Request) {
       commander: { name: commander.name, imageUrl: commander.imageUrl, colorIdentity: identity },
       deckName: parsed.deckName,
       strategy: parsed.strategy,
-      targetBracket: bracket,
+      format: format.key,
+      targetBracket: isCommander ? bracket : null,
       bracketJustification: parsed.bracketJustification,
-      bracketCheck: {
+      bracketCheck: bracketCheck && {
         bracket: bracketCheck.bracket,
         label: bracketCheck.label,
         gameChangers: bracketCheck.gameChangers,
@@ -633,7 +609,7 @@ export async function POST(request: Request) {
         user_id: user.id,
         kind: "deck_generator",
         title: `${parsed.deckName} (${commander.name})`,
-        params: { bracket, commanderName: commander.name },
+        params: { format: format.key, ...(isCommander ? { bracket } : {}), commanderName: commander.name },
         result: deckResult,
         model: "claude-sonnet-4-6",
       })

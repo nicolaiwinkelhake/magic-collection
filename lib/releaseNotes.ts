@@ -22,6 +22,24 @@ export type Release = {
 
 export const RELEASES: Release[] = [
   {
+    id: "2026-12-29e",
+    date: "2026-12-29",
+    title: "KI-Decks für alle Formate",
+    items: [
+      {
+        icon: "🔮",
+        title: "Format wählen, Deck bauen lassen",
+        text: "Der AI Deck Generator baut jetzt auch Brawl, Pauper Commander, Duel Commander sowie Standard, Pioneer, Modern, Legacy, Vintage und Pauper – aus deinen freien Karten, bei 60-Karten-Decks samt Sideboard.",
+        href: "/ai-deck-generator",
+      },
+      {
+        icon: "🛠️",
+        title: "Keine doppelten Karten mehr",
+        text: "„Deck erstellen“ hat die Karten bisher ein zweites Mal in deine Sammlung gebucht. Das ist behoben. Die Karten eines Vorschlags lassen sich jetzt antippen.",
+      },
+    ],
+  },
+  {
     id: "2026-12-29d",
     date: "2026-12-29",
     title: "Kartenvorschläge für 60-Karten-Decks",
