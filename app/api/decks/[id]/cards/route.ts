@@ -3,6 +3,7 @@ import { createClient } from "@/lib/supabase/server";
 import { fetchCollectionWithRetry, getPrices, type ScryfallCard } from "@/lib/scryfall";
 import { samePrintFamily } from "@/lib/cardMove";
 import { resolveCards, ResolveUnavailableError, type ResolveInput } from "@/lib/resolveCards";
+import { deleteInChunks } from "@/lib/deleteInChunks";
 
 export const maxDuration = 60;
 
@@ -285,15 +286,10 @@ export async function DELETE(
   const body = await request.json().catch(() => ({}));
   const ids: string[] = Array.isArray(body.cardIds) ? body.cardIds : body.cardId ? [body.cardId] : [];
   if (!ids.length) return NextResponse.json({ error: "Keine Karten angegeben" }, { status: 400 });
-  const { error } = await supabase
-    .from("deck_cards")
-    .delete()
-    .in("id", ids)
-    .eq("deck_id", params.id)
-    .eq("user_id", user.id)
-    .eq("is_commander", false);
-
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+  const { error } = await deleteInChunks(ids, (chunk) =>
+    supabase.from("deck_cards").delete().in("id", chunk).eq("deck_id", params.id).eq("user_id", user.id).eq("is_commander", false),
+  );
+  if (error) return NextResponse.json({ error }, { status: 500 });
   return NextResponse.json({ ok: true });
 }
 

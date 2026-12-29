@@ -216,7 +216,8 @@ export function CardGrid({
   async function removeCards(ids: string[]) {
     setBusy(true);
     setErrorMsg(null);
-    setLocal((prev) => prev.filter((c) => !ids.includes(c.id)));
+    const gone = new Set(ids);
+    setLocal((prev) => prev.filter((c) => !gone.has(c.id)));
     setEditing(null);
     setSelected(new Set());
     setSelectMode(false);
@@ -225,10 +226,15 @@ export function CardGrid({
       method: "DELETE",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ ids }),
-    });
+    }).catch(() => null);
     setBusy(false);
-    if (!res.ok) {
-      revert("Löschen fehlgeschlagen – Stand zurückgesetzt.");
+    if (!res?.ok) {
+      const data = await res?.json().catch(() => null);
+      revert(
+        data?.deleted > 0
+          ? `Nur ${data.deleted} von ${ids.length} Einträgen entfernt – bitte den Rest erneut auswählen.`
+          : "Löschen fehlgeschlagen – Stand zurückgesetzt.",
+      );
       return;
     }
     haptic("tap");
