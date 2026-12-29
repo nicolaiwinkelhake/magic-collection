@@ -22,6 +22,18 @@ export type Release = {
 
 export const RELEASES: Release[] = [
   {
+    id: "2026-12-29f",
+    date: "2026-12-29",
+    title: "Deck-Check aufgeräumt",
+    items: [
+      {
+        icon: "🧹",
+        title: "Nur noch Combos",
+        text: "Die Liste „Häufig in vergleichbaren Decks eurer Gruppe“ im Deck-Check ist weg. Combos und „Nur eine Karte fehlt“ bleiben.",
+      },
+    ],
+  },
+  {
     id: "2026-12-29e",
     date: "2026-12-29",
     title: "KI-Decks für alle Formate",
