@@ -2,7 +2,12 @@
 // nach dem Antippen, während der Server die Seite vorbereitet. Ohne es
 // bleibt die alte Seite stehen, bis alles geladen ist – das fühlt sich
 // an, als hätte die App den Tipp nicht bemerkt.
-export default function Loading() {
+//
+// Wird je Bereich über app/<bereich>/loading.tsx eingebunden, NICHT über
+// app/loading.tsx: Next 14 vergisst das oberste Gerüst beim ersten
+// router.refresh() und hängt die Seite neu ein – offene Dialoge, Eingaben und
+// geladene Vorschläge gingen verloren (tests/rootLoading.test.ts).
+export function PageSkeleton() {
   return (
     <main className="page max-w-5xl" data-loading aria-busy="true" aria-label="Seite wird geladen">
       <div className="animate-pulse space-y-4">

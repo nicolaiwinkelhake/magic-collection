@@ -3,9 +3,13 @@ import { createClient } from "@/lib/supabase/server";
 import { fetchSuggestions, sleep } from "@/lib/scryfall";
 import { weakCategories } from "@/lib/deckAnalysis";
 import { deckFormat } from "@/lib/deckFormats";
-import type { CardRole } from "@/lib/cardRoles";
+import { deckFace, ownedQuantities } from "@/lib/deckOverview";
+import { selectAll } from "@/lib/supabase/selectAll";
+import { isLand, type CardRole } from "@/lib/cardRoles";
 import {
   buildSuggestionUrl,
+  constructedCategories,
+  ownedFirst,
   CATEGORY_LABEL,
   type SuggestionCategory,
 } from "@/lib/scryfallSearch";
@@ -35,7 +39,13 @@ export async function GET(
 
   const format = deckFormat(deck.format);
   const cards = deckCards ?? [];
-  const excludeNames = cards.map((c) => c.name);
+  const { data: sideCards } = format.commander
+    ? { data: [] as { name: string }[] }
+    : await supabase.from("deck_side_cards").select("name").eq("deck_id", params.id);
+  const excludeNames = [...cards, ...(sideCards ?? [])].map((c) => c.name);
+
+  // Ohne Commander kommen die Farben aus den Karten – ein leeres Deck hat noch keine
+  if (!format.commander && !cards.some((c) => !isLand(c))) return NextResponse.json({ suggestions: [], empty: true });
 
   // Gecachte Scryfall-Rollen nutzen (genauer als die Text-Muster).
   const { data: roleRows } = await supabase
@@ -44,19 +54,30 @@ export async function GET(
     .in("name", Array.from(new Set(excludeNames)).slice(0, 300));
   const roles = new Map((roleRows ?? []).map((r) => [r.name as string, r.roles as CardRole[]]));
 
-  // Schwache Kategorien bestimmen (max. 3, um Scryfall-Anfragen zu begrenzen)
-  const weak = weakCategories(
-    cards.map((c) => ({
+  // Schwache Kategorien bestimmen (max. 3 bzw. 4, um Scryfall-Anfragen zu begrenzen)
+  const deckLike = cards.map((c) => ({
       name: c.name,
       type_line: c.type_line,
       oracle_text: c.oracle_text,
       cmc: c.cmc,
       colors: c.colors,
       is_commander: c.is_commander,
-    })),
-    roles,
-    format.size
-  ).slice(0, 3);
+    }));
+  const weak: SuggestionCategory[] = format.commander
+    ? weakCategories(deckLike, roles, format.size).slice(0, 3)
+    : constructedCategories(deckLike, sideCards?.length ?? 0, roles);
+  const identity = format.commander
+    ? (deck.color_identity ?? [])
+    : deckFace(cards.map((c) => ({ ...c, image_url: null, foil: false, price_eur: null, price_eur_foil: null }))).color_identity;
+  // 60-Karten-Formate: eigene Karten zuerst, daher die ganze Sammlung kennen
+  const collection = format.commander
+    ? null
+    : ownedQuantities(
+        await selectAll<{ name: string; quantity: number }>(() =>
+          supabase.from("cards").select("name, quantity").eq("user_id", user.id).order("id"),
+        ),
+      );
+  const taken = new Set<string>();
 
   const rawResult: Array<{
     category: SuggestionCategory;
@@ -65,8 +86,10 @@ export async function GET(
   }> = [];
 
   for (const category of weak) {
-    const url = buildSuggestionUrl(category, deck.color_identity ?? [], format.key);
-    const suggestions = await fetchSuggestions(url, excludeNames, 6);
+    const url = buildSuggestionUrl(category, identity, format.key);
+    const suggestions = collection
+      ? ownedFirst(await fetchSuggestions(url, excludeNames, 175), collection, taken, 6)
+      : await fetchSuggestions(url, excludeNames, 6);
     rawResult.push({ category, label: CATEGORY_LABEL[category], cards: suggestions });
     await sleep(120); // Scryfall-freundliches Tempo
   }
