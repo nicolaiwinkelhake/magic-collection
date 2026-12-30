@@ -243,7 +243,7 @@ Jetzt (`lib/importJob.ts`, `components/ImportForm.tsx`, `/api/import/batch`,
 Architektur-Review dokumentiert in `ARCHITECTURE.md` (Befunde-Tabelle).
 Umgesetzt: zentrale zustandsbereinigte Bewertung (`lib/valuation.ts`, ersetzt
 3 duplizierte Rechnungen; Anzeige + Cron nutzen sie), Zwei-Karten-Combo-
-Erkennung im Bracket (`lib/combos.ts`, kuratierte Liste, hebt auf mind. B3),
+Erkennung im Bracket (`lib/combos.ts`, kuratierte Liste, hebt auf mind. B4),
 zentraler Auth-Helfer (`lib/apiAuth.ts`), Bulk-Löschen (`DELETE /api/cards`
 mit `ids[]` + Mehrfachauswahl im CardGrid), optimistische Updates mit
 Fehler-Rollback im CardGrid, Kartenvorschau (Großansicht), A11y-Runde
@@ -270,9 +270,8 @@ und der nächtliche Preis-Cron (`app/api/cron/prices`, `vercel.json`,
 Commander-Bracket-Rechner (`lib/bracket.ts`, `/api/decks/[id]/bracket`):
 regelbasierte Power-Level-Einstufung nach dem offiziellen 5-Stufen-System,
 gestützt auf die Game-Changers-Liste von Scryfall (`is:gamechanger`). Durch
-Unit-Tests abgesichert (`tests/bracket.test.ts`). Bewusste Vereinfachung:
-Zwei-Karten-Combos werden noch nicht datenbankgestützt erkannt – möglicher
-Ausbau über Commander Spellbook.
+Unit-Tests abgesichert (`tests/bracket.test.ts`). Combos, Landzerstörung und
+Extrazüge ergänzt Commander Spellbook. Regelstand: 14.12.2026.
 
 ## Härtung (Betriebsreife)
 
@@ -333,6 +332,7 @@ pro Deck (nach Farbidentität und schwächsten Kategorien). Dazu Unit-Tests
 
 ## Änderungsprotokoll (neueste zuerst)
 
+- **2026-12-30** Commander-Brackets nach dem offiziellen Update vom 14.12.2026 (`lib/bracket.ts`): neue Namen, 4–6 Game Changer → 4, ab 7 → 5; „Permanent Fast Mana“ (Liste `FAST_MANA_GAME_CHANGERS`, bei Updates prüfen) 1–3 → 4, ab 4 → 5; Zwei-Karten-Combos und mehr als ein Extrazug → 4; Massen-Landzerstörung → 5. Bracket 1 wird nicht automatisch vergeben (Absicht). Behoben: `/estimate-bracket` von Commander Spellbook liefert Gründe je Regel (`reasons`) statt `cards` – Landzerstörung und Extrazüge kamen dadurch leer an; ein unbekanntes Format gilt jetzt als Ausfall. „Contextual“-Combos sind nur ein Hinweis, außer sie stehen in `lib/combos.ts`. AI Deck Generator: neue Regeln im Prompt, Markierung `[GC-Mana]`, Gegenprüfung mit Spellbook-Daten. Nächste offizielle Termine: 8.3., 21.6., 4.10., 13.12.2027. Keine Migration.
 - **2026-12-29** Großansicht an allen Stellen mit Kartenbildern (gemeldet: Smart Match ließ sich nicht antippen). Neuer Baustein `components/ui/useCardViewer.tsx`: `useCardViewer()` (öffnet den `CardViewer` auf eigener Ebene über allen Dialogen) und `ZoomButton` (Lupe, wo ein Tipp auf das Bild schon etwas auswählt: Druckauswahl, Commander-Auswahl im AI Deck Generator, Sammlung → Side Deck). Nachgerüstet: Smart Match, Meine Wünsche, entfernte/abgelehnte Trade-Karten, Durchschnitts-Deck, Combo-Seite, Commander-Kopf, Deck-Kopf (ab sm), Neues Deck, „Schwächste Karten“, Testhand, Wunschlisten-Abgleich, Kartensuche, Scan-Stapel (Bild öffnete bisher die Druckauswahl; die bleibt über „Druck ändern“). `tests/cardZoom.test.ts` schlägt an, sobald eine Komponente Kartenbilder ohne Großansicht zeigt (Ausnahmen dort mit Begründung). Keine Migration.
 - **2026-12-29** Deck-Check: Abschnitt „Häufig in vergleichbaren Decks eurer Gruppe“ entfernt (Nutzerwunsch), Bereich heißt jetzt „Combos“. `/api/decks/[id]/combos` liefert `staples`/`comparable` nicht mehr. Die DB-Funktion `group_deck_staples` bleibt ungenutzt bestehen. Keine Migration.
 - **2026-12-29** Deck-Formate, Teil 3b: AI Deck Generator für alle Formate. Mit Commander: gleicher Zwei-Phasen-Weg, außerhalb von Commander ohne Bracket, dafür Pool vorab auf im Format erlaubte Karten gefiltert (`formatStatus` in `lib/legalityServer.ts`, auch von `/api/legality/cards` genutzt). Ohne Commander: `lib/aiConstructed.ts` (ein Aufruf; bis zu drei Farben oder automatisch `bestColors`), Antwort wird in `lib/aiDeck.ts` auf Besitz, 4 Kopien über Deck + Sideboard, Vintage-Beschränkung und 60/15 Karten begrenzt; fehlende Karten füllen Standardländer auf (gelten als vorhanden, höchstens 27 Länder). `canLead` legt fest, wer Commander sein darf (Planeswalker nur in Brawl oder mit Regeltext). Stream-Helfer in `lib/aiStream.ts`. Behoben: „Deck erstellen“ buchte die Karten ein zweites Mal in die Sammlung. Karten im Vorschlag öffnen den `CardViewer`. Geprüft mit simulierter KI-Antwort und echter Scryfall-Abfrage, 360/390 px; ein echter Claude-Aufruf steht aus (kein Schlüssel in der Entwicklungsumgebung).

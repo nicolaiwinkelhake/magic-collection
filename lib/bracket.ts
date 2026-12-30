@@ -1,12 +1,16 @@
-// Commander-Bracket-Einstufung (offizielles 5-Stufen-System, Beta 2025/26).
-// Rein funktional und testbar. Die Einstufung folgt dem offiziellen
-// Entscheidungsbaum: zuerst Anzahl der "Game Changer", dann Massen-
-// Landzerstörung und schnelle Zwei-Karten-Combos, sonst Signale wie
-// schnelle Manabeschleunigung/Tutoren.
+// Commander-Bracket-Einstufung nach dem offiziellen 5-Stufen-System (Beta),
+// Stand 14. Dezember 2026:
+// https://magic.wizards.com/en/news/announcements/commander-brackets-beta-update-december-14-2026
 //
-// Die Liste der Game-Changer-Karten stammt von Scryfall (is:gamechanger)
-// und wird der App als Datensatz übergeben, damit sie ohne fest
-// codierte Kartennamen aktuell gehalten werden kann.
+//   1 Exhibition / 2 Battlecruiser: keine Game Changer, keine Zwei-Karten-Combos,
+//     höchstens ein Extrazug, keine Massen-Landzerstörung
+//   3 Clash: wie 2, aber bis zu 3 Game Changer (kein dauerhaftes schnelles Mana)
+//   4 High-Power: bis zu 6 Game Changer, davon höchstens 3 schnelles Mana;
+//     Combos und Extrazüge erlaubt, keine Massen-Landzerstörung
+//   5 Unlimited: keine Einschränkungen (enthält cEDH)
+//
+// Rein funktional und testbar. Die Game-Changer-Liste kommt von Scryfall
+// (is:gamechanger) und wird übergeben, damit sie aktuell bleibt.
 
 import { detectCombos, formatCombo } from "@/lib/combos";
 
@@ -17,13 +21,17 @@ export type BracketCardLike = {
   is_commander: boolean;
 };
 
+export type Bracket = 1 | 2 | 3 | 4 | 5;
+
 export type BracketResult = {
-  bracket: 1 | 2 | 3 | 4;
+  bracket: Bracket;
   label: string;
   gameChangers: string[];
   reasons: string[];
   signals: {
     gameChangerCount: number;
+    /** Game Changer der Kategorie „Permanent Fast Mana“ */
+    fastManaGameChangers: string[];
     massLandDenial: string[];
     fastMana: string[];
     tutors: string[];
@@ -32,38 +40,65 @@ export type BracketResult = {
   };
 };
 
-// Zusätzliche, verlässlichere Daten (Commander Spellbook): offizielle
-// Listen für Game Changer/Massen-Landzerstörung/Extrazüge und echte
-// Zwei-Karten-Combos statt der kuratierten Liste.
+// Zusätzliche, verlässlichere Daten von Commander Spellbook
+// (siehe bracketExtras in lib/commanderSpellbook.ts).
 export type BracketExtras = {
   gameChangers?: string[];
+  fastManaGameChangers?: string[];
   massLandDenial?: string[];
   extraTurns?: string[];
+  /** Karten, bei denen mehrere Extrazüge unwahrscheinlich sind (z. B. Ral Zarek) – zählen nicht */
+  unlikelyExtraTurns?: string[];
   twoCardCombos?: string[][];
+  /** Zwei-Karten-Combos, die noch etwas voraussetzen: nur Hinweis */
+  contextualCombos?: string[][];
+  /** Combos mit unendlich vielen Extrazügen */
+  extraTurnCombos?: string[][];
 };
 
-export const BRACKET_LABEL: Record<number, string> = {
-  1: "Bracket 1 – Exhibition (ultra-casual)",
-  2: "Bracket 2 – Core (Precon-Niveau)",
-  3: "Bracket 3 – Upgraded (getunt)",
-  4: "Bracket 4 – Optimized (High-Power)",
+export const BRACKET_LABEL: Record<Bracket, string> = {
+  1: "Bracket 1 – Exhibition (Themendecks)",
+  2: "Bracket 2 – Battlecruiser (gemütlich)",
+  3: "Bracket 3 – Clash (getunt)",
+  4: "Bracket 4 – High-Power",
+  5: "Bracket 5 – Unlimited (inkl. cEDH)",
 };
 
-// Muster für Massen-Landzerstörung (erzwingt mindestens Bracket 4)
-const MASS_LAND_DENIAL = [
-  /destroy all lands/i,
-  /each player sacrifices? .*lands?/i,
-  /destroy target land.*for each/i,
+// Offizielle Kategorie „Permanent Fast Mana“ der Game-Changer-Liste
+// (14.12.2026). Scryfall kennt die Kategorien nicht, darum hier gepflegt;
+// Commander Spellbook ergänzt spätere Neuzugänge.
+export const FAST_MANA_GAME_CHANGERS = [
+  "Ancient Tomb",
+  "Chrome Mox",
+  "Gaea's Cradle",
+  "Gemstone Caverns",
+  "Grim Monolith",
+  "Lion's Eye Diamond",
+  "Mana Vault",
+  "Mishra's Workshop",
+  "Mox Amber",
+  "Mox Diamond",
+  "Mox Opal",
+  "Serra's Sanctum",
 ];
 
-// Grobe Heuristik für schnelle Manabeschleunigung (Signalzählung)
+const MASS_LAND_DENIAL = [
+  /destroy all (?:(?!except)[^.])*\blands\b/i,
+  /each player sacrifices (?:all|two|three|four|five|six|seven|x)\b[^.]*\blands\b/i,
+];
+
+const EXTRA_TURN = /\btakes? (?:an|two|three|that many|x) extra turns?\b/i;
+// Eine einzelne Karte, die gleich mehrere Extrazüge gibt (z. B. Time Stretch)
+const MULTI_EXTRA_TURN = /\btakes? (?:two|three|that many|x) extra turns\b/i;
+
+// Grobe Heuristik für schnelle Manabeschleunigung (nur Hinweis)
 const FAST_MANA = [
   /add .*mana.*(?:that|which) .*doesn't empty/i,
   /add \{c\}\{c\}/i,
   /search your library for a .*land card.*onto the battlefield/i,
 ];
 
-// Tutoren (Signalzählung)
+// Tutoren (nur Hinweis)
 const TUTOR = [
   /search your library for a(?:n)? .*card.*(?:hand|onto the battlefield|top)/i,
 ];
@@ -73,98 +108,113 @@ function matchesAny(text: string | null, patterns: RegExp[]): boolean {
   return patterns.some((p) => p.test(text));
 }
 
+// Vorderseite in Kleinbuchstaben: „Tergrid, God of Fright // …“ und
+// „Tergrid, God of Fright“ sind dieselbe Karte.
+export function bracketKey(name: string): string {
+  return name.split(" // ")[0].trim().toLowerCase();
+}
+
+function uniqueNames(names: string[]): string[] {
+  const seen = new Map<string, string>();
+  for (const n of names) if (!seen.has(bracketKey(n))) seen.set(bracketKey(n), n);
+  return Array.from(seen.values());
+}
+
 export function analyzeBracket(
   cards: BracketCardLike[],
   gameChangerNames: string[],
   extras: BracketExtras = {}
 ): BracketResult {
-  const gcSet = new Set([...gameChangerNames, ...(extras.gameChangers ?? [])].map((n) => n.toLowerCase()));
+  const gcSet = new Set([...gameChangerNames, ...(extras.gameChangers ?? [])].map(bracketKey));
+  const fastSet = new Set([...FAST_MANA_GAME_CHANGERS, ...(extras.fastManaGameChangers ?? [])].map(bracketKey));
 
-  const gameChangers = Array.from(
-    new Set(cards.filter((c) => gcSet.has(c.name.toLowerCase())).map((c) => c.name))
+  const gameChangers = uniqueNames(cards.filter((c) => gcSet.has(bracketKey(c.name))).map((c) => c.name));
+  const fastManaGameChangers = gameChangers.filter((n) => fastSet.has(bracketKey(n)));
+
+  // Die Textsuche ist nur Ersatz, wenn Spellbook ausfällt: Sie träfe z. B. auch
+  // Ajani Vengeant (letzte Fähigkeit) oder Emrakul (Extrazug für den Gegner).
+  const massLandDenial = uniqueNames(
+    extras.massLandDenial ?? cards.filter((c) => matchesAny(c.oracle_text, MASS_LAND_DENIAL)).map((c) => c.name)
   );
 
-  const massLandDenial = Array.from(
-    new Set([
-      ...cards.filter((c) => matchesAny(c.oracle_text, MASS_LAND_DENIAL)).map((c) => c.name),
-      ...(extras.massLandDenial ?? []),
-    ])
-  );
-  const extraTurns = Array.from(new Set(extras.extraTurns ?? []));
+  const unlikely = new Set((extras.unlikelyExtraTurns ?? []).map(bracketKey));
+  const extraTurnCards = cards.filter((c) => !unlikely.has(bracketKey(c.name)) && matchesAny(c.oracle_text, [EXTRA_TURN]));
+  // Spellbook meldet Extrazug-Karten erst ab zwei – eine einzelne findet der Text.
+  const turnsFromText = uniqueNames(extraTurnCards.map((c) => c.name));
+  const extraTurns =
+    extras.extraTurns === undefined || (extras.extraTurns.length === 0 && turnsFromText.length === 1)
+      ? turnsFromText
+      : uniqueNames(extras.extraTurns);
+  const multiTurn = extraTurnCards.filter((c) => matchesAny(c.oracle_text, [MULTI_EXTRA_TURN])).map((c) => c.name);
 
-  const fastMana = cards
-    .filter((c) => matchesAny(c.oracle_text, FAST_MANA))
-    .map((c) => c.name);
-
+  const fastMana = cards.filter((c) => matchesAny(c.oracle_text, FAST_MANA)).map((c) => c.name);
   const tutors = cards
-    .filter(
-      (c) =>
-        matchesAny(c.oracle_text, TUTOR) &&
-        !c.type_line?.toLowerCase().includes("land")
-    )
+    .filter((c) => matchesAny(c.oracle_text, TUTOR) && !c.type_line?.toLowerCase().includes("land"))
     .map((c) => c.name);
 
-  // Zwei-Karten-Combos: Erkennung über eine kuratierte Liste bekannter
-  // Kombinationen (lib/combos.ts). Nicht erschöpfend – vollständiger
-  // Abgleich wäre über Commander Spellbook möglich.
-  const comboTexts = [
-    ...detectCombos(cards.map((c) => c.name)).map(formatCombo),
-    ...(extras.twoCardCombos ?? []).map((pair) => pair.join(" + ")),
-  ];
-  const combos = Array.from(new Set(comboTexts));
-  const twoCardCombo = combos.length > 0;
+  // Kuratierte Liste (lib/combos.ts) plus Commander Spellbook. Der Schlüssel
+  // ist unabhängig von der Reihenfolge der Karten.
+  const comboKey = (names: string[]) => names.map(bracketKey).sort().join("|");
+  const comboTexts = new Map<string, string>();
+  for (const p of detectCombos(cards.map((c) => c.name))) comboTexts.set(comboKey([p.a, p.b]), formatCombo(p));
+  for (const names of extras.twoCardCombos ?? []) {
+    if (!comboTexts.has(comboKey(names))) comboTexts.set(comboKey(names), names.join(" + "));
+  }
+  const combos = Array.from(comboTexts.values());
+  const contextual = (extras.contextualCombos ?? []).filter((names) => !comboTexts.has(comboKey(names)));
 
   const gcCount = gameChangers.length;
+  const fastCount = fastManaGameChangers.length;
   const reasons: string[] = [];
-  let bracket: 1 | 2 | 3 | 4;
+  let bracket: Bracket = 2;
+  const atLeast = (b: Bracket, reason: string) => {
+    if (b > bracket) bracket = b;
+    reasons.push(reason);
+  };
 
   if (massLandDenial.length > 0) {
-    bracket = 4;
-    reasons.push(
-      `Massen-Landzerstörung erkannt (${massLandDenial.join(", ")}) – erzwingt mindestens Bracket 4.`
-    );
-  } else if (gcCount >= 4) {
-    bracket = 4;
-    reasons.push(`${gcCount} Game Changer (4+) → Bracket 4.`);
-  } else if (gcCount >= 1) {
-    bracket = 3;
-    reasons.push(
-      `${gcCount} Game Changer (1–3) → mindestens Bracket 3: ${gameChangers.join(", ")}.`
-    );
-  } else {
-    // Keine Game Changer → Bracket 1 oder 2. Bracket 1 ist bewusst
-    // ultra-casual; ohne weitere Signale ordnen wir als Bracket 2 (Core) ein.
-    bracket = 2;
-    reasons.push("Keine Game Changer – casual (Bracket 1–2).");
+    atLeast(5, `Massen-Landzerstörung (${massLandDenial.join(", ")}) ist nur in Bracket 5 vorgesehen.`);
   }
 
-  // Zusätzliche Signale anmerken (verschieben die Stufe nicht automatisch,
-  // geben dem Nutzer aber Kontext für ein manuelles Hochstufen).
+  if (gcCount > 6) atLeast(5, `${gcCount} Game Changer (mehr als 6) → Bracket 5.`);
+  else if (gcCount > 3) atLeast(4, `${gcCount} Game Changer (4–6) → mindestens Bracket 4.`);
+  else if (gcCount > 0) atLeast(3, `${gcCount} Game Changer (1–3) → mindestens Bracket 3.`);
+  else reasons.push("Keine Game Changer.");
+
+  if (fastCount > 3) {
+    atLeast(5, `${fastCount} Game Changer mit schnellem Mana (mehr als 3) → Bracket 5: ${fastManaGameChangers.join(", ")}.`);
+  } else if (fastCount > 0) {
+    atLeast(4, `Schnelles Mana von der Game-Changer-Liste (${fastManaGameChangers.join(", ")}) → mindestens Bracket 4.`);
+  }
+
+  if (combos.length > 0) {
+    atLeast(4, `Zwei-Karten-Combo(s) → mindestens Bracket 4: ${combos.join("; ")}.`);
+  }
+  if (contextual.length > 0) {
+    reasons.push(
+      `Mögliche Zwei-Karten-Combo(s) mit weiteren Voraussetzungen: ${contextual.map((c) => c.join(" + ")).join("; ")}. Sind sie geplant, gehört das Deck in Bracket 4.`
+    );
+  }
+
+  const turnCombos = extras.extraTurnCombos ?? [];
+  if (turnCombos.length > 0) {
+    atLeast(4, `Combo mit unendlich vielen Extrazügen → mindestens Bracket 4: ${turnCombos.map((c) => c.join(" + ")).join("; ")}.`);
+  }
+  if (extraTurns.length >= 2) {
+    atLeast(4, `${extraTurns.length} Extrazug-Karten (${extraTurns.join(", ")}) → mindestens Bracket 4.`);
+  } else if (multiTurn.length > 0) {
+    atLeast(4, `${multiTurn[0]} gibt mehrere Extrazüge → mindestens Bracket 4.`);
+  } else if (extraTurns.length === 1) {
+    reasons.push(
+      `Eine Extrazug-Karte (${extraTurns[0]}) ist überall in Ordnung – außer du willst sie mehrfach nutzen, dann Bracket 4.`
+    );
+  }
+
+  // Verschiebt die Stufe nicht, hilft aber beim eigenen Einordnen.
   if (bracket < 4 && (fastMana.length >= 2 || tutors.length >= 3)) {
     reasons.push(
       `Viele Tempo-Signale (schnelle Manabeschleunigung: ${fastMana.length}, Tutoren: ${tutors.length}) – ggf. eine Stufe höher einordnen.`
     );
-  }
-
-  // Bekannte Zwei-Karten-Combos heben das Deck auf mindestens Bracket 3.
-  if (twoCardCombo) {
-    reasons.push(
-      `Zwei-Karten-Combo(s) im Deck: ${combos.join("; ")}.`
-    );
-    if (bracket < 3) {
-      bracket = 3;
-      reasons.push("Zwei-Karten-Combo → mindestens Bracket 3.");
-    }
-  }
-
-  // Extrazüge: in Bracket 1–2 nur vereinzelt und nicht verkettet erlaubt.
-  if (extraTurns.length >= 2) {
-    reasons.push(
-      `${extraTurns.length} Extrazug-Karten (${extraTurns.join(", ")}) – mehrere Extrazüge sprechen gegen Bracket 1–2.`
-    );
-    if (bracket < 3) bracket = 3;
-  } else if (extraTurns.length === 1) {
-    reasons.push(`Extrazug-Karte: ${extraTurns[0]} (einzeln unkritisch).`);
   }
 
   return {
@@ -174,11 +224,12 @@ export function analyzeBracket(
     reasons,
     signals: {
       gameChangerCount: gcCount,
+      fastManaGameChangers,
       massLandDenial,
       fastMana,
       tutors,
       extraTurns,
-      twoCardCombo,
+      twoCardCombo: combos.length > 0,
     },
   };
 }

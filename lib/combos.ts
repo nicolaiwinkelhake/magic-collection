@@ -1,7 +1,6 @@
 // Erkennung bekannter Zwei-Karten-Combos für den Commander-Bracket-Rechner.
-// Bewusst als kuratierte Liste der berüchtigtsten Kombinationen umgesetzt –
-// nicht erschöpfend. Ein vollständiger Abgleich wäre später über die
-// Commander-Spellbook-Datenbank möglich (Datennutzung vorher klären).
+// Kuratierte Liste der berüchtigtsten Kombinationen – greift auch, wenn
+// Commander Spellbook (lib/commanderSpellbook.ts) nicht erreichbar ist.
 
 export type ComboPair = { a: string; b: string };
 

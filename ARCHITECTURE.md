@@ -32,7 +32,7 @@ und halten State – mehr nicht.
 | 1 | Wertberechnung existierte 3× (CollectionClient, Cron, Deck) mit leicht abweichenden Regeln (Foil-Fallback ja/nein) | Fehlerquelle | ✅ Zentralisiert in `lib/valuation.ts`, inkl. Zustandsfaktor, getestet |
 | 2 | Zustand (NM–DMG) wurde erfasst, floss aber nicht in den Wert ein | Inkonsequent | ✅ `cardValue` bewertet zustandsbereinigt (NM 100 % … DMG 40 %); Sammlung + Cron nutzen sie |
 | 3 | Auth-Boilerplate (~8 Zeilen) in jeder API-Route wiederholt | Duplikation | ✅ `lib/apiAuth.ts` (`requireUser`/`unauthorized`), in der Karten-Route angewendet; Muster für alle künftigen Routen |
-| 4 | Bracket-Rechner: Zwei-Karten-Combos gar nicht erkannt (dokumentierte Lücke) | Feature-Lücke | ✅ Kuratierte Combo-Liste (`lib/combos.ts`, 20 berüchtigte Paare), hebt auf mind. Bracket 3, getestet |
+| 4 | Bracket-Rechner: Zwei-Karten-Combos gar nicht erkannt (dokumentierte Lücke) | Feature-Lücke | ✅ Kuratierte Combo-Liste (`lib/combos.ts`, 20 berüchtigte Paare), hebt auf mind. Bracket 4, getestet |
 | 5 | Jede Änderung wartete auf den Server-Roundtrip | Träge UX | ✅ Optimistische Updates im CardGrid (sofort anzeigen, bei Fehler zurückrollen) |
 | 6 | Keine Bulk-Operationen | UX-Lücke | ✅ Mehrfachauswahl + Bulk-Löschen (UI + `DELETE /api/cards` mit `ids[]`) |
 | 7 | Doppelseitige Karten: Bild-Auflösung | Geprüft | ✅ Bereits korrekt (`card_faces`-Fallback in `getImageUrl`) – kein Handlungsbedarf |

@@ -1,8 +1,8 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { createClient } from "@/lib/supabase/server";
 import { fetchCardByName, fetchGameChangerNames } from "@/lib/scryfall";
-import { findCombos } from "@/lib/commanderSpellbook";
-import { analyzeBracket } from "@/lib/bracket";
+import { bracketExtras, estimateBracketFlags, findCombos } from "@/lib/commanderSpellbook";
+import { analyzeBracket, BRACKET_LABEL, bracketKey, FAST_MANA_GAME_CHANGERS } from "@/lib/bracket";
 import { selectAll } from "@/lib/supabase/selectAll";
 import { BASIC_LANDS, canLead, fitsColors, type PoolCard } from "@/lib/aiDeck";
 import { constructedDeck } from "@/lib/aiConstructed";
@@ -17,39 +17,45 @@ export const maxDuration = 300;
 
 const MAX_COMBO_LINES = 40;
 
-// Offizielle Commander-Bracket-Kriterien (Beta, Stand Februar 2026).
+// Offizielle Commander-Bracket-Kriterien (Beta, Stand 14. Dezember 2026).
 // Quelle: Commander Format Panel / magic.wizards.com, Game Changers via Scryfall.
 const BRACKET_RULES: Record<number, { name: string; rules: string }> = {
   2: {
-    name: "Bracket 2 – Core (Precon-Niveau)",
+    name: BRACKET_LABEL[2],
     rules:
-      "KEINE Game-Changer-Karten (im Pool mit [GC] markiert). Keine 2-Karten-Infinite-Combos, " +
-      "keine Massen-Landzerstörung, keine verketteten Extrazüge, Tutoren nur vereinzelt. " +
-      "Spiele sollen 8+ Züge dauern. Fokus: rundes, synergetisches Deck mit klarem Thema.",
+      "KEINE Game-Changer-Karten (im Pool mit [GC] oder [GC-Mana] markiert). Keine 2-Karten-Combos, " +
+      "keine Massen-Landzerstörung, höchstens EINE Extrazug-Karte. Rund acht Züge Aufbau, wenig früher " +
+      "Druck, Siege bauen sich über mehrere Züge auf. Fokus: rundes, synergetisches Deck mit klarem Gameplan.",
   },
   3: {
-    name: "Bracket 3 – Upgraded (getunt)",
+    name: BRACKET_LABEL[3],
     rules:
-      "Maximal DREI Game-Changer-Karten ([GC]). 2-Karten-Infinite-Combos nur, wenn sie " +
-      "realistisch erst ab Zug 6+ ausgeführt werden können. Keine Massen-Landzerstörung, " +
-      "keine verketteten Extrazüge. Effiziente Manabasis, dichte Synergien, klare Wincons - " +
-      "Spiele enden ab Zug 6.",
+      "Maximal DREI Game-Changer-Karten ([GC]), aber KEINE mit [GC-Mana] (schnelles Mana). Keine " +
+      "2-Karten-Combos (egal in welchem Zug), keine Massen-Landzerstörung, höchstens EINE Extrazug-Karte. " +
+      "Effiziente Manabasis, dichte Synergien, Interaktion, klare Wincons - rund sieben Züge Aufbau.",
   },
   4: {
-    name: "Bracket 4 – Optimized (High Power)",
+    name: BRACKET_LABEL[4],
     rules:
-      "Keine Einschränkungen: beliebig viele Game Changer, schnelles Mana, Tutoren und frühe " +
-      "2-Karten-Combos sind erlaubt und erwünscht, wenn sie das Deck stärker machen. " +
-      "Ziel: so stark und konsistent wie mit diesem Pool möglich, Spiele enden ab Zug 4.",
+      "Maximal SECHS Game-Changer-Karten insgesamt ([GC] und [GC-Mana] zusammen), davon höchstens DREI mit " +
+      "[GC-Mana]. Keine Massen-Landzerstörung. 2-Karten-Combos, Extrazüge und Tutoren sind erlaubt und " +
+      "erwünscht, wenn sie das Deck stärker machen. Explosiv und gut abgestimmt, rund fünf Züge Aufbau.",
   },
   5: {
-    name: "Bracket 5 – cEDH (kompetitiv)",
+    name: BRACKET_LABEL[5],
     rules:
-      "Maximale Effizienz und Konsistenz: niedrige Mana-Kurve, kompakte Combo-Wincons, viel " +
+      "Keine Einschränkungen. Maximale Effizienz und Konsistenz: niedrige Mana-Kurve, kompakte Combo-Wincons, viel " +
       "billige Interaktion (Counter, Removal), Fast Mana und Tutoren maximieren. Baue das " +
       "objektiv stärkste Deck, das dieser Pool hergibt - Themen sind egal, nur Gewinnen zählt.",
   },
 };
+
+// Markierung im Pool; schnelles Mana hat ab Dezember 2026 ein eigenes Limit.
+function gameChangerTag(names: string[]): (name: string) => string {
+  const all = new Set(names.map(bracketKey));
+  const fast = new Set(FAST_MANA_GAME_CHANGERS.map(bracketKey));
+  return (name) => (!all.has(bracketKey(name)) ? "" : fast.has(bracketKey(name)) ? " [GC-Mana]" : " [GC]");
+}
 
 // Allgemeines Deckbau-Grundgerüst, an dem sich der Vorschlag orientieren soll.
 const BUILD_GUIDELINES =
@@ -234,7 +240,7 @@ export async function POST(request: Request) {
       }
 
       const gameChangerNames = isCommander ? await fetchGameChangerNames().catch(() => [] as string[]) : [];
-      const gcSet = new Set(gameChangerNames.map((n) => n.toLowerCase()));
+      const gcTag = gameChangerTag(gameChangerNames);
 
       send({ type: "status", message: "Suche verifizierte Combos in deiner Sammlung..." });
       const nonBasicNames = Array.from(
@@ -259,7 +265,7 @@ export async function POST(request: Request) {
       const poolOverview = legal
         .filter((c) => !leadOnly.has(c.name))
         .map((c) => {
-          const gc = gcSet.has(c.name.toLowerCase()) ? " [GC]" : "";
+          const gc = gcTag(c.name);
           return `${c.name}${gc} | ${c.type_line ?? "?"} | ${(c.colors ?? []).join("") || "C"}`;
         })
         .join("\n");
@@ -312,7 +318,7 @@ export async function POST(request: Request) {
           system:
             `Du bist ein erfahrener Magic: The Gathering Deckbau-Experte für ${format.label}. ${goal}\n\n` +
             "Du bekommst die Commander-Kandidaten des Nutzers (mit Oracle-Text), eine kompakte Übersicht " +
-            "seines freien Kartenpools (Name, Typ, Farben; [GC] = Game Changer) und verifizierte Combos aus " +
+            "seines freien Kartenpools (Name, Typ, Farben; [GC] = Game Changer, [GC-Mana] = Game Changer mit schnellem Mana) und verifizierte Combos aus " +
             "dem Pool. Wähle den Kandidaten, mit dem sich aus diesem Pool das stärkste Deck für das " +
             `${isCommander ? "Ziel-Bracket" : "Format"} bauen lässt: genug` +
             " passende Synergie-Karten in seiner Farbidentität, nutzbare " +
@@ -403,7 +409,7 @@ export async function POST(request: Request) {
     });
 
     const gameChangerNames = isCommander ? await fetchGameChangerNames().catch(() => [] as string[]) : [];
-    const gcSet = new Set(gameChangerNames.map((n) => n.toLowerCase()));
+    const gcTag = gameChangerTag(gameChangerNames);
 
     send({ type: "status", message: "Suche verifizierte Combos für diesen Pool..." });
     const nonBasicNames = Array.from(
@@ -418,7 +424,7 @@ export async function POST(request: Request) {
     const cardList = deckPool
       .map((c) => {
         const colors = (c.colors ?? []).join("") || "C";
-        const gc = gcSet.has(c.name.toLowerCase()) ? " [GC]" : "";
+        const gc = gcTag(c.name);
         const qty = c.available > 1 ? ` (x${c.available})` : "";
         const text = c.oracle_text ? ` | ${c.oracle_text.slice(0, 140).replace(/\n/g, " ")}` : "";
         return `${c.name}${gc}${qty} | ${c.type_line ?? "?"} | CMC ${c.cmc ?? 0} | ${colors}${text}`;
@@ -501,7 +507,7 @@ export async function POST(request: Request) {
           "der Pool-Liste - erfinde keine Karten. Standardländer (Plains/Island/Swamp/Mountain/Forest/Wastes) " +
           "dürfen mehrfach vorkommen (bis zur angegebenen Anzahl x…), alle anderen Karten genau einmal. " +
           (isCommander
-            ? "Karten mit [GC] sind offizielle Game Changer - halte das Limit des Ziel-Brackets strikt ein. "
+            ? "Karten mit [GC] und [GC-Mana] sind offizielle Game Changer - halte die Limits des Ziel-Brackets strikt ein. "
             : "") +
           "Wenn der Pool nicht genug hergibt (z. B. cEDH ohne Fast Mana), baue das " +
           "bestmögliche Deck und sag das ehrlich in bracketJustification und improvementAdvice.",
@@ -560,8 +566,14 @@ export async function POST(request: Request) {
 
     send({ type: "status", message: isCommander ? "Verifiziere Bracket-Einstufung und Combos..." : "Suche Combos im Deck..." });
 
-    // Unabhängige, regelbasierte Gegenprüfung der Bracket-Einstufung
-    // (Game Changer, Massen-Landzerstörung, bekannte 2-Karten-Combos).
+    const finalNames = cards.map((c) => c.name);
+    const [combos, bracketFlags] = await Promise.all([
+      findCombos(finalNames, [commander.name]),
+      isCommander ? estimateBracketFlags(finalNames, [commander.name]) : null,
+    ]);
+
+    // Unabhängige, regelbasierte Gegenprüfung der Bracket-Einstufung –
+    // dieselben Regeln und Daten wie auf der Deck-Seite.
     const bracketCheck = !isCommander ? null : analyzeBracket(
       [
         ...cards.map((c) => ({
@@ -572,12 +584,8 @@ export async function POST(request: Request) {
         })),
         { name: commander.name, type_line: "Legendary Creature", oracle_text: null, is_commander: true },
       ],
-      gameChangerNames
-    );
-
-    const combos = await findCombos(
-      cards.map((c) => c.name),
-      [commander.name]
+      gameChangerNames,
+      bracketExtras(bracketFlags, combos)
     );
 
     const deckResult = {

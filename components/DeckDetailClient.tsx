@@ -394,6 +394,7 @@ export function DeckDetailClient({
     label: string;
     gameChangers: string[];
     reasons: string[];
+    spellbook?: boolean;
     signals: {
       gameChangerCount: number;
       massLandDenial: string[];
@@ -1002,8 +1003,8 @@ export function DeckDetailClient({
             )}
           </div>
           <p className="text-xs text-zinc-500 mt-1">
-            Offizielles 5-Stufen-System (Beta). Basiert auf der Game-Changers-Liste
-            von Scryfall.
+            Offizielles 5-Stufen-System (Beta), Stand 14. Dezember 2026. Game Changer
+            von Scryfall, Combos und Extrazüge von Commander Spellbook.
           </p>
 
           {loadingBracket && (
@@ -1040,9 +1041,11 @@ export function DeckDetailClient({
               )}
 
               <p className="text-xs text-zinc-500">
-                Hinweis: Zwei-Karten-Combos werden über eine kuratierte Liste
-                bekannter Kombinationen erkannt – nicht erschöpfend. Ungewöhnliche
-                Combos bei Bedarf selbst prüfen.
+                {bracket.spellbook === false &&
+                  "Commander Spellbook war nicht erreichbar – Combos und Landzerstörung sind evtl. unvollständig. "}
+                Das ist die niedrigste Stufe, die zu den Regeln passt. Entscheidend ist,
+                wie das Deck spielt: Bracket 1 ist für reine Themendecks, und ein sehr
+                schnelles Deck kann höher gehören.
               </p>
             </div>
           )}

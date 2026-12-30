@@ -43,12 +43,12 @@ describe("Bracket-Integration", () => {
     is_commander: false,
   });
 
-  it("Combo ohne Game Changer hebt auf mindestens Bracket 3", () => {
+  it("Combo ohne Game Changer hebt auf Bracket 4", () => {
     const res = analyzeBracket(
       [card("Exquisite Blood"), card("Sanguine Bond")],
       [] // keine Game Changer
     );
-    expect(res.bracket).toBeGreaterThanOrEqual(3);
+    expect(res.bracket).toBe(4);
     expect(res.signals.twoCardCombo).toBe(true);
   });
 
