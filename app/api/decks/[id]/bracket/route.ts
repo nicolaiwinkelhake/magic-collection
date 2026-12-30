@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { fetchGameChangerNames } from "@/lib/scryfall";
 import { analyzeBracket } from "@/lib/bracket";
-import { estimateBracketFlags, findCombos } from "@/lib/commanderSpellbook";
+import { bracketExtras, estimateBracketFlags, findCombos } from "@/lib/commanderSpellbook";
 
 export const maxDuration = 60;
 
@@ -49,12 +49,7 @@ export async function GET(
       is_commander: c.is_commander,
     })),
     gameChangerNames,
-    {
-      gameChangers: flags?.gameChangers,
-      massLandDenial: flags?.massLandDenial,
-      extraTurns: flags?.extraTurns,
-      twoCardCombos: (combos?.included ?? []).filter((c) => c.cards.length === 2).map((c) => c.cards),
-    }
+    bracketExtras(flags, combos)
   );
 
   return NextResponse.json({ ...result, spellbook: flags !== null });

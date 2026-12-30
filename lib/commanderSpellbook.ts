@@ -2,6 +2,8 @@
 // https://backend.commanderspellbook.com/find-my-combos
 // Liefert echte, verifizierte Combos statt Karten-Texte von der KI "erraten" zu lassen.
 
+import type { BracketExtras } from "@/lib/bracket";
+
 const API_URL = "https://backend.commanderspellbook.com/find-my-combos";
 const MAX_MAIN_CARDS = 600;
 const FETCH_TIMEOUT_MS = 12000;
@@ -199,9 +201,16 @@ export async function getComboVariant(id: string): Promise<ComboDetail | null> {
   }
 }
 
-// Karten-Merkmale für die Bracket-Einstufung (Commander Spellbook pflegt die
-// offiziellen Listen: Game Changer, Massen-Landzerstörung, Extrazüge).
-export type BracketFlags = { gameChangers: string[]; massLandDenial: string[]; extraTurns: string[] };
+// Regeln aus /estimate-bracket. Seit Dezember 2026 liefert Spellbook Gründe je
+// Regel (Karten oder Combo-Varianten) statt Merkmalen je Karte.
+export type BracketFlags = Array<{ rule: string; cards: string[]; variants: string[] }>;
+
+export function toBracketFlags(data: unknown): BracketFlags | null {
+  const reasons = (data as { reasons?: unknown } | null)?.reasons;
+  // Unbekanntes Format wie einen Ausfall behandeln, nicht wie „nichts gefunden“
+  if (!Array.isArray(reasons)) return null;
+  return reasons.map((r) => ({ rule: String(r?.rule ?? ""), cards: r?.cards ?? [], variants: r?.variants ?? [] }));
+}
 
 export async function estimateBracketFlags(
   mainCardNames: string[],
@@ -211,29 +220,48 @@ export async function estimateBracketFlags(
   try {
     const res = await fetch("https://backend.commanderspellbook.com/estimate-bracket", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", "User-Agent": "MagicCollectionApp/1.0" },
       body: JSON.stringify({
         main: main.map((card) => ({ card, quantity: 1 })),
         commanders: commanderNames.map((card) => ({ card, quantity: 1 })),
       }),
       signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
     });
-    if (!res.ok) return null;
-    const data = await res.json();
-    const cards = (data?.cards ?? []) as Array<{
-      card: { name: string };
-      gameChanger?: boolean;
-      massLandDenial?: boolean;
-      extraTurn?: boolean;
-    }>;
-    return {
-      gameChangers: cards.filter((c) => c.gameChanger).map((c) => c.card.name),
-      massLandDenial: cards.filter((c) => c.massLandDenial).map((c) => c.card.name),
-      extraTurns: cards.filter((c) => c.extraTurn).map((c) => c.card.name),
-    };
+    if (!res.ok) {
+      console.warn("Commander Spellbook (Bracket): HTTP", res.status);
+      return null;
+    }
+    const flags = toBracketFlags(await res.json());
+    if (!flags) console.warn("Commander Spellbook (Bracket): unbekanntes Antwortformat");
+    return flags;
   } catch {
     return null;
   }
+}
+
+// Spellbook-Antworten für analyzeBracket aufbereiten. Ohne Bracket-Regeln
+// (Ausfall) werden gefundene Zwei-Karten-Combos nur als Hinweis gezeigt.
+export function bracketExtras(flags: BracketFlags | null, combos: ComboSearchResult | null): BracketExtras {
+  const included = combos?.included ?? [];
+  if (!flags) return { contextualCombos: included.filter((c) => c.cards.length === 2).map((c) => c.cards) };
+  const byId = new Map(included.map((c) => [c.id, c.cards]));
+  const cards = (...rules: string[]) => flags.filter((f) => rules.includes(f.rule)).flatMap((f) => f.cards);
+  const variants = (rule: string) =>
+    flags
+      .filter((f) => f.rule === rule)
+      .flatMap((f) => f.variants)
+      .map((id) => byId.get(id) ?? [`Combo ${id} (Commander Spellbook)`]);
+  const fast = cards("fast_mana_game_changers", "too_many_fast_mana_game_changers");
+  return {
+    gameChangers: [...cards("game_changers", "many_game_changers", "too_many_game_changers"), ...fast],
+    fastManaGameChangers: fast,
+    massLandDenial: cards("mass_land_denial"),
+    extraTurns: cards("extra_turn_cards"),
+    unlikelyExtraTurns: cards("unlikely_extra_turns"),
+    twoCardCombos: variants("two_card_combo"),
+    contextualCombos: variants("contextual_two_card_combo"),
+    extraTurnCombos: variants("infinite_extra_turns"),
+  };
 }
 
 // Deckliste aus einem Link (Moxfield, Archidekt, TappedOut …) über Commander

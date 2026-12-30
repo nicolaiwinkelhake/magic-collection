@@ -83,26 +83,27 @@ const COLOR_LABEL: [string, string][] = [["W", "Weiß"], ["U", "Blau"], ["B", "S
 
 const CATEGORY_ORDER = ["Land", "Kreatur", "Ramp", "Removal", "Kartenvorteil", "Wincon", "Synergie", "Sonstiges"];
 
+// Stand: offizielles Bracket-Update vom 14.12.2026
 const BRACKETS: { value: number; label: string; description: string }[] = [
   {
     value: 2,
-    label: "2 · Core",
-    description: "Precon-Niveau: keine Game Changer, keine 2-Karten-Combos. Gemütliche Runden (8+ Züge).",
+    label: "2 · Battlecruiser",
+    description: "Gemütlich: keine Game Changer, keine 2-Karten-Combos. Rund acht Züge Aufbau.",
   },
   {
     value: 3,
-    label: "3 · Upgraded",
-    description: "Getunt: bis zu 3 Game Changer, Combos erst ab Zug 6. Der Sweet Spot der meisten Runden.",
+    label: "3 · Clash",
+    description: "Getunt: bis zu 3 Game Changer, aber kein schnelles Mana von der Liste und keine 2-Karten-Combos. Rund sieben Züge Aufbau.",
   },
   {
     value: 4,
-    label: "4 · Optimized",
-    description: "High Power: alles erlaubt - Fast Mana, Tutoren, frühe Combos. Spiele enden ab Zug 4.",
+    label: "4 · High-Power",
+    description: "Stark: bis zu 6 Game Changer (höchstens 3 mit schnellem Mana), Combos und Extrazüge erlaubt. Rund fünf Züge Aufbau.",
   },
   {
     value: 5,
-    label: "5 · cEDH",
-    description: "Kompetitiv: maximale Konsistenz, so schnell wie möglich gewinnen. Themen egal.",
+    label: "5 · Unlimited",
+    description: "Keine Grenzen, inklusive cEDH: so stark und schnell wie möglich. Themen egal.",
   },
 ];
 

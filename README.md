@@ -60,8 +60,8 @@ Bilder werden live von [Scryfall](https://scryfall.com) geladen.
   (mit Bestätigungslink), abmelden.
 - **Power-Level / Commander-Bracket**: pro Deck eine Einstufung ins offizielle
   5-Stufen-System (Beta) – regelbasiert auf der Game-Changers-Liste von Scryfall
-  (`is:gamechanger`), inkl. Begründung und erkannten Game Changern. Zwei-Karten-
-  Combos werden bewusst noch nicht automatisch erkannt.
+  (`is:gamechanger`), inkl. Begründung und erkannten Game Changern. Combos,
+  Landzerstörung und Extrazüge kommen von Commander Spellbook. Regelstand: 14.12.2026.
 - **Kartendetails**: Zustand (NM–DMG) und Sprache pro Karte, im Karten-Editor
   einstellbar und im CSV-Export enthalten.
 - **Set-Fortschritt** (`/sets`): pro Set, wie viele verschiedene Karten du besitzt,
@@ -77,7 +77,7 @@ Bilder werden live von [Scryfall](https://scryfall.com) geladen.
   `lib/valuation.ts`, überall dieselbe Rechnung (Anzeige + Cron-Snapshots).
 - **Zwei-Karten-Combos im Bracket**: kuratierte Liste bekannter Combos
   (Thassa's Oracle + Demonic Consultation u. v. m.) hebt Decks auf mindestens
-  Bracket 3 und wird in der Begründung ausgewiesen.
+  Bracket 4 und wird in der Begründung ausgewiesen.
 - **Bulk-Aktionen**: in der Sammlung „Auswählen" antippen, mehrere Karten
   markieren und gemeinsam löschen.
 - **Optimistische Oberfläche**: Änderungen an Karten (Menge, Foil, Zustand,

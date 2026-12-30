@@ -77,12 +77,12 @@ describe("analyzeBracket mit Spellbook-Daten", () => {
       extraTurns: ["Time Warp", "Temporal Manipulation"],
       twoCardCombos: [["A", "B"]],
     });
-    expect(r.bracket).toBe(3);
+    expect(r.bracket).toBe(4);
     expect(r.signals.extraTurns).toHaveLength(2);
     expect(r.reasons.join(" ")).toContain("A + B");
   });
 
-  it("Massen-Landzerstörung aus Spellbook → Bracket 4", () => {
-    expect(analyzeBracket([card("Armageddon")], [], { massLandDenial: ["Armageddon"] }).bracket).toBe(4);
+  it("Massen-Landzerstörung aus Spellbook → Bracket 5", () => {
+    expect(analyzeBracket([card("Armageddon")], [], { massLandDenial: ["Armageddon"] }).bracket).toBe(5);
   });
 });

@@ -22,6 +22,29 @@ export type Release = {
 
 export const RELEASES: Release[] = [
   {
+    id: "2026-12-30",
+    date: "2026-12-30",
+    title: "Neue Commander-Brackets",
+    items: [
+      {
+        icon: "⚖️",
+        title: "Brackets nach den Regeln vom 14. Dezember",
+        text: "Die Stufen heißen jetzt Exhibition, Battlecruiser, Clash, High-Power und Unlimited. Zwei-Karten-Combos, mehrere Extrazüge und schnelles Mana von der Game-Changer-Liste führen zu Bracket 4, mehr als sechs Game Changer oder Massen-Landzerstörung zu Bracket 5. Berechne deine Decks im Check neu – manche rutschen eine Stufe höher.",
+        href: "/decks",
+      },
+      {
+        icon: "🔮",
+        title: "AI Deck Generator zieht mit",
+        text: "Die Ziel-Brackets folgen den neuen Regeln, und das fertige Deck wird jetzt genauso streng geprüft wie auf der Deck-Seite.",
+      },
+      {
+        icon: "🛠️",
+        title: "Erkennung repariert",
+        text: "Manche Landzerstörung und Extrazüge wurden zuletzt nicht erkannt, weil unsere Datenquelle ihr Format geändert hatte.",
+      },
+    ],
+  },
+  {
     id: "2026-12-29g",
     date: "2026-12-29",
     title: "Karten überall groß ansehen",
