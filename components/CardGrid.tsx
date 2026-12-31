@@ -17,6 +17,7 @@ import type { Card, Folder } from "@/lib/types";
 import { FolderPicker } from "@/components/ui/FolderPicker";
 import { withFolder } from "@/lib/folders";
 import { copiesInDecks, deckUseLabel, type DeckUse } from "@/lib/deckUsage";
+import { versionsOf, visibleVersions } from "@/lib/cardVersions";
 import { groupCards, type GroupKey } from "@/lib/collectionGroups";
 import { SwipeSheet } from "@/components/ui/SwipeSheet";
 import { SelectionBar } from "@/components/ui/SelectionBar";
@@ -28,6 +29,7 @@ import { STAMP_LABEL, type CardTradeMark, type StampState } from "@/lib/tradeMar
 
 export function CardGrid({
   cards,
+  allCards,
   groupBy = "none",
   folders = [],
   onFoldersChanged,
@@ -50,6 +52,8 @@ export function CardGrid({
   /** eigene Darstellung statt Raster (z. B. Gewinner/Verlierer); Antippen öffnet das gewohnte Kartendetail */
   renderList?: (open: (card: Card) => void) => ReactNode;
   cards: Card[];
+  /** ungefilterte Sammlung: im Kartendetail zu allen Versionen wechseln, auch zu ausgeblendeten */
+  allCards?: Card[];
   /** eigene Decks – Karten lassen sich hineinlegen */
   decks?: DeckOption[];
   /** in welchen eigenen Decks steckt der Eintrag (nach card.id) */
@@ -81,11 +85,22 @@ export function CardGrid({
   const router = useRouter();
 
   // Optimistische lokale Kopie: Änderungen sofort anzeigen, Server folgt.
-  const [local, setLocal] = useState<Card[]>(cards);
-  useEffect(() => setLocal(cards), [cards]);
+  // Mit `allCards` umfasst sie die ganze Sammlung, gezeigt wird nur `cards`.
+  const source = allCards ?? cards;
+  const [local, setLocal] = useState<Card[]>(source);
+  useEffect(() => setLocal(source), [source]);
+  const listed = useMemo(() => {
+    if (!allCards) return local;
+    const byId = new Map(local.map((c) => [c.id, c]));
+    return cards.flatMap((c) => byId.get(c.id) ?? []);
+  }, [allCards, cards, local]);
 
   const [view, setView] = useCardView(true);
   const [editing, setEditing] = useState<Card | null>(null);
+  // Listenplatz, von dem aus geblättert wird – bleibt stehen, wenn man im
+  // Detail zu einer anderen Version wechselt (die evtl. ausgefiltert ist).
+  const [anchorId, setAnchorId] = useState<string | null>(null);
+  const [allVersions, setAllVersions] = useState(false);
   const [preview, setPreview] = useState<Card | null>(null);
   // Ändert sich die Karte von außen (z. B. andere Version im Katalog), das offene Detail mitziehen
   useEffect(() => setEditing((e) => (e ? local.find((c) => c.id === e.id) ?? e : e)), [local]);
@@ -106,7 +121,7 @@ export function CardGrid({
 
   function revert(message: string) {
     haptic("error");
-    setLocal(cards);
+    setLocal(source);
     setErrorMsg(message);
     router.refresh();
   }
@@ -151,6 +166,7 @@ export function CardGrid({
         : without.map((c) => (c.id === oldId ? card : c));
     });
     setEditing((e) => (e && (e.id === oldId || e.id === card.id) ? card : e));
+    setAnchorId((id) => (id === oldId ? card.id : id));
   }
 
   // Ordner-Zuordnung wurde gespeichert: lokal übernehmen, Kennzahlen der
@@ -242,6 +258,8 @@ export function CardGrid({
   }
 
   function openCard(card: Card) {
+    setAnchorId(card.id);
+    setAllVersions(false);
     setEditing(card);
   }
 
@@ -439,11 +457,12 @@ export function CardGrid({
   // Gruppen und Raster nur neu bauen, wenn sich Karten/Ansicht/Auswahl
   // ändern – nicht beim Blättern im Kartendetail (sonst wird bei jedem
   // Wischen das ganze Raster mit tausenden Karten neu gerendert).
-  const groups = useMemo(() => groupCards(local, groupBy), [local, groupBy]);
+  const groups = useMemo(() => groupCards(listed, groupBy), [listed, groupBy]);
 
   // Durch die Sammlung blättern: Reihenfolge wie angezeigt (inkl. Gruppen).
   const ordered = useMemo(() => groups.flatMap((g) => g.cards), [groups]);
-  const editIndex = editing ? ordered.findIndex((c) => c.id === editing.id) : -1;
+  const editIndex = editing ? ordered.findIndex((c) => c.id === anchorId) : -1;
+  const versions = useMemo(() => (editing && !noStock ? versionsOf(editing, local) : []), [editing, local, noStock]);
   const folderNames = (c: Card) =>
     folders
       .filter((f) => c.folder_ids?.includes(f.id))
@@ -510,7 +529,7 @@ export function CardGrid({
       )
   ), [shown, groupBy, view, selectMode, selected, deckUses, ownerDeckUses, ownerName, owned, ownerLabels, tradeMarks, percentOf]);
 
-  if (!local.length) {
+  if (!listed.length) {
     return (
       <EmptyState
         icon="🔍"
@@ -525,7 +544,7 @@ export function CardGrid({
       {renderList ? (
         <>
           {errorMsg && <p className="text-sm text-red-400 mb-2">{errorMsg}</p>}
-          {renderList(setEditing)}
+          {renderList(openCard)}
         </>
       ) : (
       <>
@@ -606,7 +625,8 @@ export function CardGrid({
         <SwipeSheet
           index={editIndex}
           count={ordered.length}
-          onIndexChange={(i) => setEditing(ordered[i])}
+          onIndexChange={(i) => openCard(ordered[i])}
+          contentKey={editing.id}
           onClose={() => setEditing(null)}
           title={editing.name}
           subtitle={editing.name_de || undefined}
@@ -614,7 +634,7 @@ export function CardGrid({
           closeDisabled={busy}
           keyboardDisabled={!!preview || !!printFor || !!folderIds}
         >
-            <div className="px-4 pt-3 pb-4 sm:p-4 grid gap-4 sm:gap-5 sm:grid-cols-[minmax(0,260px)_1fr]">
+            <div key={editing.id} className="px-4 pt-3 pb-4 sm:p-4 grid gap-4 sm:gap-5 sm:grid-cols-[minmax(0,260px)_1fr]">
               {/* Bild */}
               <div className="mx-auto w-[78%] max-w-[300px] sm:w-full sm:max-w-none">
                 {editing.image_url ? (
@@ -680,6 +700,18 @@ export function CardGrid({
                 </div>
                 {!noStock && editing.condition !== "NM" && (
                   <p className="text-xs text-amber-400 -mt-2">Bestandswert zustandsbereinigt ({editing.condition}).</p>
+                )}
+
+                {versions.length > 1 && (
+                  <VersionList
+                    title={readOnly ? "Versionen in dieser Sammlung" : "Deine Versionen"}
+                    versions={versions}
+                    currentId={editing.id}
+                    expanded={allVersions}
+                    onExpand={() => setAllVersions(true)}
+                    onPick={setEditing}
+                    disabled={busy}
+                  />
                 )}
 
                 {noStock ? null : readOnly ? (
@@ -996,6 +1028,84 @@ export function CardGrid({
         </div>
       )}
     </>
+  );
+}
+
+const VERSIONS_SHOWN = 5;
+
+/** Alle Einträge derselben Karte (Editionen, Foils); Antippen zeigt diese Version. */
+function VersionList({
+  title,
+  versions,
+  currentId,
+  expanded,
+  onExpand,
+  onPick,
+  disabled,
+}: {
+  title: string;
+  versions: Card[];
+  currentId: string;
+  expanded: boolean;
+  onExpand: () => void;
+  onPick: (card: Card) => void;
+  disabled: boolean;
+}) {
+  const shown = expanded ? versions : visibleVersions(versions, currentId, VERSIONS_SHOWN);
+  const copies = versions.reduce((n, c) => n + c.quantity, 0);
+  return (
+    <section aria-label={title} className="rounded-xl bg-white/5 overflow-hidden">
+      <h3 className="flex items-baseline justify-between gap-3 px-3 pt-2.5 pb-1.5 text-sm text-zinc-300">
+        {title}
+        <span className="shrink-0 text-xs text-zinc-500 tabular-nums">{copies} Karten</span>
+      </h3>
+      <ul className="divide-y divide-white/5">
+        {shown.map((c) => {
+          const current = c.id === currentId;
+          const noPrice = c.price_eur == null && c.price_eur_foil == null;
+          return (
+            <li key={c.id}>
+              <button
+                type="button"
+                onClick={() => onPick(c)}
+                disabled={disabled || current}
+                aria-current={current || undefined}
+                aria-label={`Version ${(c.set_code ?? "?").toUpperCase()} ${c.collector_number ?? ""}${c.foil ? " Foil" : ""} ${current ? "wird angezeigt" : "ansehen"}`}
+                className={`flex w-full items-center gap-3 px-3 py-2 text-left ${current ? "bg-indigo-500/15" : "hover:bg-white/5 disabled:opacity-50"}`}
+              >
+                <span className="relative shrink-0 w-9 h-[50px] rounded-[4px] overflow-hidden bg-zinc-800">
+                  {c.image_url && <Image src={c.image_url} alt="" width={36} height={50} className="w-full h-full object-cover" />}
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="flex items-center gap-1.5 text-sm">
+                    <RarityDot rarity={c.rarity} />
+                    <span className="uppercase font-medium">{c.set_code ?? "?"}</span>
+                    {c.collector_number && <span className="truncate text-zinc-400">#{c.collector_number}</span>}
+                  </span>
+                  <span className="flex flex-wrap gap-x-1.5 text-xs text-zinc-500">
+                    <span>{c.quantity}×</span>
+                    {c.foil && <span className="text-fuchsia-300">Foil</span>}
+                    <span>{c.condition}</span>
+                    <span>{c.language}</span>
+                  </span>
+                </span>
+                <span className="shrink-0 text-right">
+                  <span className={`block text-sm font-medium tabular-nums ${noPrice ? "text-zinc-500" : "text-emerald-400"}`}>
+                    {noPrice ? "–" : formatEur(cardValue({ ...c, quantity: 1 }))}
+                  </span>
+                  {current && <span className="block text-xs text-indigo-300">Angezeigt</span>}
+                </span>
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+      {shown.length < versions.length && (
+        <button type="button" onClick={onExpand} className="w-full border-t border-white/5 px-3 py-2.5 text-sm text-indigo-300 hover:bg-white/5">
+          Alle {versions.length} Versionen zeigen
+        </button>
+      )}
+    </section>
   );
 }
 

@@ -18,6 +18,7 @@ export function SwipeSheet({
   label,
   closeDisabled = false,
   keyboardDisabled = false,
+  contentKey,
   children,
 }: {
   index: number;
@@ -31,6 +32,8 @@ export function SwipeSheet({
   closeDisabled?: boolean;
   /** z. B. solange eine Vollbild-Vorschau darüber liegt */
   keyboardDisabled?: boolean;
+  /** wechselt der Inhalt ohne Blättern (andere Version): wieder oben anfangen */
+  contentKey?: string;
   children: ReactNode;
 }) {
   const [slideDir, setSlideDir] = useState<-1 | 0 | 1>(0);
@@ -79,7 +82,7 @@ export function SwipeSheet({
   // Beim Blättern wieder oben anfangen.
   useEffect(() => {
     sheetRef.current?.scrollTo({ top: 0 });
-  }, [index]);
+  }, [index, contentKey]);
 
   function onTouchStart(e: React.TouchEvent) {
     const t = e.touches[0];

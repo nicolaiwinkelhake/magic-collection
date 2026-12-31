@@ -414,6 +414,7 @@ export function SharedClient({ owners, notSharing = [] }: { owners: Owner[]; not
               <CardGrid
                 key={selected}
                 cards={filtered}
+                allCards={cards}
                 groupBy={filters.group}
                 readOnly
                 owned={ownedCounts}

@@ -260,6 +260,7 @@ export function StatsClient({
         ) : (
           <CardGrid
             cards={moverCards}
+            allCards={owned}
             folders={folders}
             deckUses={deckUses}
             decks={decks}
