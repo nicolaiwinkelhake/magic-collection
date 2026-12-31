@@ -319,7 +319,7 @@ export function CollectionClient({
         />
       </div>
 
-      <CardGrid cards={filteredCards} groupBy={filters.group} folders={folders} deckUses={deckUses} decks={decks} percentOf={percentOf} onFoldersChanged={() => router.refresh()} />
+      <CardGrid cards={filteredCards} allCards={initialCards} groupBy={filters.group} folders={folders} deckUses={deckUses} decks={decks} percentOf={percentOf} onFoldersChanged={() => router.refresh()} />
     </main>
   );
 }

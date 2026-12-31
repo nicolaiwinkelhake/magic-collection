@@ -22,6 +22,19 @@ export type Release = {
 
 export const RELEASES: Release[] = [
   {
+    id: "2026-12-31",
+    date: "2026-12-31",
+    title: "Zwischen deinen Versionen wechseln",
+    items: [
+      {
+        icon: "🗂️",
+        title: "Deine Versionen im Kartendetail",
+        text: "Hast du eine Karte in mehreren Editionen oder auch als Foil, listet das Kartendetail jetzt alle mit Set, Anzahl und Preis auf. Ein Tipp zeigt die jeweilige Version – auch wenn ein Filter sie gerade ausblendet. Geht auch in den Sammlungen deiner Freunde.",
+        href: "/collection",
+      },
+    ],
+  },
+  {
     id: "2026-12-30",
     date: "2026-12-30",
     title: "Neue Commander-Brackets",
